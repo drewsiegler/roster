@@ -58,6 +58,21 @@ struct RecordsModelTests {
         #expect(try vault.records.record(id: second.id)?.email == nil)
     }
 
+    /// A view can outlast its record for a moment.
+    @Test func typingMeantForAnotherRecordIsIgnored() async throws {
+        let first = try vault.records.create(.person, name: "First")
+        let second = try vault.records.create(.person, name: "Second")
+        let model = try await openModel(selecting: second)
+        model.type("555-0100", in: .phone, of: first.id)
+        model.draftNotes("Late", of: first.id)
+        model.saveDrafts()
+        for record in [first, second] {
+            #expect(try vault.records.record(id: record.id)?.phone == nil)
+            #expect(try vault.records.record(id: record.id)?.notes == "")
+        }
+        #expect(model.text(of: .name, in: first) == "First")
+    }
+
     @Test func aBlankNameIsNotSaved() async throws {
         let record = try vault.records.create(.person, name: "Sample")
         let model = try await openModel(selecting: record)

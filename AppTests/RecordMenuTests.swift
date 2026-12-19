@@ -74,6 +74,90 @@ struct RecordMenuTests {
         window.close()
     }
 
+    // MARK: Rows that are about to move
+
+    /// Renames A to Z and presses Tab, so the rows are about to become B, C, Z but still show A's row first.
+    private func renameFirstRow() async throws {
+        window.makeFirstResponder(controller.table)
+        controller.edit(.name, row: 0)
+        (window.firstResponder as? NSTextView)?.insertText("Z", replacementRange: NSRange(location: 0, length: 1))
+        #expect(controller.control(NSTextField(), textView: NSTextView(), doCommandBy: #selector(NSResponder.insertTab)))
+        #expect(controller.editing != nil)
+        #expect(try await eventually { controller.pending?.rows.map(\.name) == ["B", "C", "Z"] })
+        #expect(controller.content.rows.map(\.name) == ["Z", "B", "C"])
+    }
+
+    @Test func rightClickingWhileRowsWaitToMoveActsOnTheClickedRecord() async throws {
+        try await renameFirstRow()
+        let menu = menu(clicking: 1)
+        #expect(selected == ["B"])
+        choose("Archive", in: menu)
+        #expect(try await eventually { records.rows.map(\.name) == ["C", "Z"] })
+        window.close()
+    }
+
+    /// The window gives the table the keyboard before the table finds out which row was clicked.
+    @Test func clickingWhileRowsWaitToMoveSelectsTheClickedRecord() async throws {
+        controller.isClicking = { true }
+        try await renameFirstRow()
+        window.makeFirstResponder(controller.table)
+        controller.table.selectRowIndexes([1], byExtendingSelection: false)
+        #expect(selected == ["B"])
+        // The second half of a double-click lands on the same row.
+        try await Task.sleep(for: .milliseconds(100))
+        controller.open(row: 1, column: controller.table.column(withIdentifier: .init("name")))
+        #expect(controller.editing?.id == records.rows.first { $0.name == "B" }?.id)
+        window.makeFirstResponder(controller.table)
+        #expect(try await eventually { controller.content.rows.map(\.name) == ["B", "C", "Z"] })
+        #expect(controller.table.selectedRowIndexes == [0])
+        #expect(selected == ["B"])
+        window.close()
+    }
+
+    /// The same, when the new rows arrive after the click.
+    @Test func rowsStayPutBetweenTheClicksOfADoubleClick() async throws {
+        controller.isClicking = { true }
+        window.makeFirstResponder(controller.table)
+        controller.edit(.name, row: 0)
+        (window.firstResponder as? NSTextView)?.insertText("Z", replacementRange: NSRange(location: 0, length: 1))
+        window.makeFirstResponder(controller.table)
+        controller.table.selectRowIndexes([1], byExtendingSelection: false)
+        #expect(try await eventually { records.rows.map(\.name) == ["B", "C", "Z"] })
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(controller.content.rows.map(\.name) == ["Z", "B", "C"])
+        #expect(try await eventually { controller.content.rows.map(\.name) == ["B", "C", "Z"] })
+        #expect(selected == ["B"])
+        window.close()
+    }
+
+    /// Choosing from a menu doesn't move the cursor out of a cell.
+    @Test func aFilterShowsWhileACellIsOpen() async throws {
+        try vault.records.setEngagement(2, for: [records.rows[0].id])
+        #expect(try await eventually { controller.content.rows[0].engagementRank == 2 })
+        window.makeFirstResponder(controller.table)
+        controller.edit(.name, row: 0)
+        (window.firstResponder as? NSTextView)?.insertText("Alpha", replacementRange: NSRange(location: 0, length: 1))
+        records.query.minimumEngagement = 1
+        #expect(try await eventually { controller.content.rows.map(\.name) == ["Alpha"] })
+        #expect(controller.editing == nil)
+        #expect(try vault.records.record(id: records.rows[0].id)?.name == "Alpha")
+        window.close()
+    }
+
+    @Test func aPopoverClosesWhenItsRecordDoes() async throws {
+        let tags = controller.table.column(withIdentifier: .init("tags"))
+        window.orderFront(nil)
+        controller.open(row: 0, column: tags)
+        #expect(controller.popover != nil)
+        records.newRecord()
+        #expect(try await eventually { controller.popover == nil })
+        controller.open(row: 0, column: tags)
+        #expect(controller.popover != nil)
+        controller.table.selectRowIndexes([1], byExtendingSelection: false)
+        #expect(controller.popover == nil)
+        window.close()
+    }
+
     @Test func archivedRowsAreDimmed() async throws {
         let second = records.rows[1].id
         try vault.records.archive([second])

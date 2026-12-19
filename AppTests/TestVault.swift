@@ -1,5 +1,6 @@
 import Foundation
 import RosterKit
+@testable import Roster
 
 /// A real encrypted database in a temporary directory.
 @MainActor
@@ -25,6 +26,15 @@ final class TestVault {
         try database.close()
         return try AppDatabase(url: url, key: key)
     }
+}
+
+/// Typing in the record that's open, which is all most tests need.
+extension RecordsModel {
+    var notes: String { detail.map { notes(of: $0) } ?? "" }
+    func text(of field: RecordField) -> String { detail.map { text(of: field, in: $0) } ?? "" }
+    func type(_ text: String, in field: RecordField) { if let detail { type(text, in: field, of: detail.id) } }
+    func draftNotes(_ text: String) { if let detail { draftNotes(text, of: detail.id) } }
+    func discardDraft(of field: RecordField) { if let detail { discardDraft(of: field, in: detail.id) } }
 }
 
 /// A key store that never touches the Keychain.

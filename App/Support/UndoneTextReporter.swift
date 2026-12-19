@@ -6,21 +6,32 @@ import AppKit
 /// this, the screen would show the undone text while Roster kept the old text and saved it.
 @MainActor
 final class UndoneTextReporter: NSObject {
+    /// The text views that share the undo history in use, with what they said before it started.
+    private var before: [(view: NSTextView, text: String)] = []
+
     override init() {
         super.init()
+        for name in [Notification.Name.NSUndoManagerWillUndoChange, .NSUndoManagerWillRedoChange] {
+            NotificationCenter.default.addObserver(self, selector: #selector(textMayChange), name: name, object: nil)
+        }
         for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
             NotificationCenter.default.addObserver(self, selector: #selector(textMayHaveChanged), name: name, object: nil)
         }
     }
 
-    /// Undo doesn't say which text it changed, so this tells every text view that shares the history.
-    @objc private func textMayHaveChanged(_ notification: Notification) {
+    @objc private func textMayChange(_ notification: Notification) {
         guard let undoManager = notification.object as? UndoManager else { return }
-        for window in NSApp.windows {
-            for view in Self.textViews(in: window.contentView) where view.undoManager === undoManager {
-                view.didChangeText()
-            }
-        }
+        before = NSApp.windows.flatMap { Self.textViews(in: $0.contentView) }
+            .filter { $0.undoManager === undoManager }
+            .map { ($0, $0.string) }
+    }
+
+    /// Only text that undo changed gets reported. Undoing a change to a record can open that record, and a view that's
+    /// about to go would report the text of the one before it.
+    @objc private func textMayHaveChanged(_ notification: Notification) {
+        let changed = before.filter { $0.view.string != $0.text }
+        before = []
+        for (view, _) in changed { view.didChangeText() }
     }
 
     /// Includes the one that's typing in a text field.

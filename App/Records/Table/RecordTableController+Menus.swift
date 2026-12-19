@@ -10,8 +10,10 @@ extension RecordTableController: NSMenuDelegate {
     /// - Parameter row: -1 for the empty space under the rows.
     func fill(_ menu: NSMenu, clicking row: Int) {
         menu.removeAllItems()
+        // Closing the open cell can move the rows, so remember which record was clicked and not just where.
+        let clicked = content.rows.indices.contains(row) ? content.rows[row].id : nil
         finishEditing()
-        guard let records, content.rows.indices.contains(row) else { return }
+        guard let records, let row = content.rows.firstIndex(where: { $0.id == clicked }) else { return }
         if !table.selectedRowIndexes.contains(row) { table.selectRowIndexes([row], byExtendingSelection: false) }
 
         func add(_ title: String, _ action: @escaping () -> Void) { menu.addItem(ClosureMenuItem(title: title, action: action)) }

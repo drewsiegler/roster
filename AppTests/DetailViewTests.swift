@@ -105,6 +105,97 @@ struct DetailViewTests {
         window.close()
     }
 
+    // MARK: Undoing a change to a record that isn't open
+
+    /// Two records with notes, with the second one open and everything sharing the window's undo history.
+    private func openOther() async throws -> (other: Record, undo: UndoManager) {
+        let undo = try #require(window.undoManager)
+        undo.groupsByEvent = false
+        records.undoManager = undo
+        try vault.records.setNotes("Notes of Sample", for: record.id)
+        let other = try vault.records.create(.person, name: "Other")
+        try vault.records.setNotes("Notes of Other", for: other.id)
+        #expect(try await eventually { records.rows.count == 2 })
+        return (other, undo)
+    }
+
+    private func show(_ record: Record) async throws -> NSTextView {
+        records.selection = [record.id]
+        let notes = try vault.records.record(id: record.id)?.notes
+        #expect(try await eventually { views(NSTextView.self).contains { !$0.isFieldEditor && $0.string == notes } })
+        return try #require(views(NSTextView.self).first { !$0.isFieldEditor && $0.string == notes })
+    }
+
+    /// Long enough for notes to save themselves.
+    private func savedNotes(_ record: Record) async throws -> String? {
+        try await Task.sleep(for: .milliseconds(800))
+        records.saveDrafts()
+        return try vault.records.record(id: record.id)?.notes
+    }
+
+    @Test(arguments: ["Notes of Other", ""])
+    func undoingAChangeToAnotherRecordLeavesBothNotesAlone(notes: String) async throws {
+        let (other, undo) = try await openOther()
+        try vault.records.setNotes(notes, for: other.id)
+        records.edit(.phone, to: "555-0100", for: [record.id])
+        _ = try await show(other)
+        undo.undo()
+        #expect(records.selection == [record.id])
+        #expect(try await savedNotes(record) == "Notes of Sample")
+        #expect(try await savedNotes(other) == notes)
+        #expect(try vault.records.record(id: record.id)?.phone == nil)
+        undo.redo()
+        #expect(try await savedNotes(record) == "Notes of Sample")
+        #expect(try vault.records.record(id: record.id)?.phone == "555-0100")
+        window.close()
+    }
+
+    @Test func undoingNotesFromAnotherRecordPutsThemBackWhereTheyWere() async throws {
+        let (other, undo) = try await openOther()
+        let notes = try await show(record)
+        window.makeFirstResponder(notes)
+        notes.selectAll(nil)
+        undo.beginUndoGrouping()
+        type("Typed", into: notes)
+        undo.endUndoGrouping()
+        _ = try await show(other)
+        #expect(try vault.records.record(id: record.id)?.notes == "Typed")
+        undo.undo()
+        #expect(try await savedNotes(record) == "Notes of Sample")
+        #expect(try await savedNotes(other) == "Notes of Other")
+        window.close()
+    }
+
+    @Test func undoingNotesAfterComingBackToTheRecordSticks() async throws {
+        let (other, undo) = try await openOther()
+        let notes = try await show(record)
+        window.makeFirstResponder(notes)
+        notes.selectAll(nil)
+        undo.beginUndoGrouping()
+        type("Typed", into: notes)
+        undo.endUndoGrouping()
+        _ = try await show(other)
+        _ = try await show(record)
+        undo.undo()
+        #expect(try await savedNotes(record) == "Notes of Sample")
+        #expect(try await savedNotes(other) == "Notes of Other")
+        window.close()
+    }
+
+    @Test func undoingAnArchiveLeavesNotesAlone() async throws {
+        let (other, undo) = try await openOther()
+        records.query.scope = .includingArchived
+        #expect(try await eventually { records.rows.count == 2 })
+        _ = try await show(record)
+        records.archiveTargets()
+        _ = try await show(other)
+        undo.undo()
+        #expect(try await savedNotes(record) == "Notes of Sample")
+        #expect(try await savedNotes(other) == "Notes of Other")
+        #expect(try vault.records.record(id: record.id)?.archivedAt == nil)
+        window.close()
+    }
+
     /// These send text to other parts of macOS, which can keep it or send it off the Mac.
     @Test func macOSDoesNotReadWhatIsTyped() async throws {
         let notes = try await notesView()

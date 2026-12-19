@@ -146,18 +146,19 @@ private final class QuietTokenFieldCell: NSTokenFieldCell {
 /// The tags cell's popover.
 struct TagEditor: View {
     let records: RecordsModel
+    let record: Record
     let onDone: () -> Void
 
     var body: some View {
         TagField(
-            text: Binding { records.text(of: .tags) } set: { records.type($0, in: .tags) },
+            text: Binding { records.text(of: .tags, in: record) } set: { records.type($0, in: .tags, of: record.id) },
             suggestions: records.tags.map(\.tag.name), startsEditing: true
         ) {
             records.saveDrafts()
         } onReturn: {
             onDone()
         } onCancel: {
-            records.discardDraft(of: .tags)
+            records.discardDraft(of: .tags, in: record.id)
             onDone()
         }
         .frame(width: 280)

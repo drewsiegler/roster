@@ -32,8 +32,8 @@ extension RecordTableController: NSTextFieldDelegate {
     }
 
     func controlTextDidChange(_ notification: Notification) {
-        guard let editing, let records, records.detail?.id == editing.id, let text = textField(row: editing.row, field: editing.field) else { return }
-        records.type(text.currentEditor()?.string ?? text.stringValue, in: editing.field)
+        guard let editing, let text = textField(row: editing.row, field: editing.field) else { return }
+        records?.type(text.currentEditor()?.string ?? text.stringValue, in: editing.field, of: editing.id)
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
@@ -50,6 +50,7 @@ extension RecordTableController: NSTextFieldDelegate {
     /// Return, Tab and clicking somewhere else all end up here.
     func controlTextDidEndEditing(_ notification: Notification) {
         guard let editing else { return }
+        if isClicking() { holdRows() }
         records?.saveDrafts()
         stopEditing()
         if let saved = records?.detail?.row, saved.id == editing.id, saved != content.rows[editing.row] {
@@ -75,7 +76,7 @@ extension RecordTableController: NSTextFieldDelegate {
 
     private func cancelEditing() {
         guard let editing else { return }
-        records?.discardDraft(of: editing.field)
+        records?.discardDraft(of: editing.field, in: editing.id)
         stopEditing()
         redraw(editing.row)
         showPending()
@@ -98,10 +99,6 @@ extension RecordTableController: NSTextFieldDelegate {
         }
         text.isEditable = false
         text.delegate = nil
-    }
-
-    private func showPending() {
-        if let pending { show(pending) }
     }
 
     private func textField(row: Int, field: RecordField) -> NSTextField? {

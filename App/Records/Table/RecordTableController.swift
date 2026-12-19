@@ -9,6 +9,8 @@ final class RecordTableController: NSObject {
         var rows: [RecordRow] = []
         /// Nil until the first list has loaded.
         var section: RecordsModel.Section?
+        /// What the rows were found with.
+        var query = RecordQuery()
         var columns: [TableLayout.Column] = []
         var sort = RecordSort()
         var selection: Set<String> = []
@@ -33,15 +35,20 @@ final class RecordTableController: NSObject {
         guard let table = self?.table else { return }
         menu.popUp(positioning: current, at: cell.origin, in: table)
     }
+    /// True while Drew is clicking. Tests replace it, because macOS ignores clicks in an app that isn't in front.
+    var isClicking: () -> Bool = { NSApp.currentEvent?.type == .leftMouseDown }
     /// How many single rows have been redrawn, for the tests.
     private(set) var reloadedRows = 0
 
     var content = Content()
     var editing: Editing?
-    /// What arrived while a cell was being edited. Rows move only when editing ends.
+    /// What arrived while the rows had to stay where they are: while a cell is being edited, and during a double-click.
     var pending: Content?
-    /// The open calendar.
+    /// Set while a click that ended editing may become a double-click.
+    var hold: Task<Void, Never>?
+    /// The open calendar or tag editor, and whose it is.
     var popover: NSPopover?
+    var popoverRecord: String?
     /// True while Tab goes from one cell to the next.
     var isMovingEditor = false
     var isUpdating = false
@@ -90,14 +97,32 @@ final class RecordTableController: NSObject {
 
     func update(_ new: Content) {
         if let editing {
-            if new.section == content.section, new.selection == [editing.id] {
+            if new.section == content.section, new.query == content.query, new.selection == [editing.id] {
                 pending = new
                 return
             }
             // Drew went somewhere else, and the model has already saved what was typed.
             stopEditing()
+        } else if hold != nil, new.section == content.section, new.query == content.query, new.selection == content.selection {
+            pending = new
+            return
         }
         show(new)
+    }
+
+    /// Keeps the rows where they are until a double-click would be over, so both clicks land on the same record.
+    func holdRows() {
+        hold?.cancel()
+        hold = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(NSEvent.doubleClickInterval))
+            guard let self, !Task.isCancelled else { return }
+            hold = nil
+            if editing == nil { showPending() }
+        }
+    }
+
+    func showPending() {
+        if hold == nil, let pending { show(pending) }
     }
 
     func show(_ new: Content) {
@@ -109,7 +134,7 @@ final class RecordTableController: NSObject {
         let wasInSight = table.selectedRowIndexes.contains { showing.contains($0) }
         content = new
         pending = nil
-        if isNewList { popover?.close() }
+        if isNewList || new.selection != popoverRecord.map({ [$0] }) { popover?.close() }
         if new.columns != old.columns { arrangeColumns(new.columns) }
         let sort = [NSSortDescriptor(key: new.sort.field.rawValue, ascending: new.sort.ascending)]
         if table.sortDescriptors != sort { table.sortDescriptors = sort }
@@ -189,6 +214,7 @@ extension RecordTableController: NSTableViewDataSource, NSTableViewDelegate {
     func tableViewSelectionDidChange(_ notification: Notification) {
         guard !isUpdating else { return }
         content.selection = Set(table.selectedRowIndexes.filter(content.rows.indices.contains).map { content.rows[$0].id })
+        if content.selection != popoverRecord.map({ [$0] }) { popover?.close() }
         records?.selection = content.selection
     }
 }

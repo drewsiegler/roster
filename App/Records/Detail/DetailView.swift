@@ -31,7 +31,7 @@ private struct RecordDetailView: View {
                 ForEach(RecordField.fields(for: record.kind).filter(isShown), id: \.self) { row($0) }
             }
             Section("Notes") {
-                TextEditor(text: Binding { records.notes } set: { records.draftNotes($0) })
+                TextEditor(text: Binding { records.notes(of: record) } set: { records.draftNotes($0, of: record.id) })
                     .font(.body)
                     .scrollContentBackground(.hidden)
                     .frame(minHeight: 160)
@@ -94,7 +94,7 @@ private struct RecordDetailView: View {
                 TagField(text: text(.tags), suggestions: records.tags.map(\.tag.name), isPlain: true) {
                     records.saveDrafts()
                 } onCancel: {
-                    records.discardDraft(of: .tags)
+                    records.discardDraft(of: .tags, in: record.id)
                 }
             }
         case .category:
@@ -103,7 +103,7 @@ private struct RecordDetailView: View {
                 Menu {
                     ForEach(record.kind.suggestedCategories, id: \.self) { category in
                         Button(category) {
-                            records.type(category, in: .category)
+                            records.type(category, in: .category, of: record.id)
                             records.saveDrafts()
                         }
                     }
@@ -135,7 +135,7 @@ private struct RecordDetailView: View {
     }
 
     private func text(_ field: RecordField) -> Binding<String> {
-        Binding { records.text(of: field) } set: { records.type($0, in: field) }
+        Binding { records.text(of: field, in: record) } set: { records.type($0, in: field, of: record.id) }
     }
 
     /// For menus and dates, which save as soon as they change.

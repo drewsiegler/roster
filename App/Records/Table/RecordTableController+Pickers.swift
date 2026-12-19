@@ -25,15 +25,15 @@ extension RecordTableController: NSPopoverDelegate {
             openMenu(menu, menu.items.first { $0.state == .on }, table.frameOfCell(atColumn: column, row: row))
         case .date, .dateTime:
             table.selectRowIndexes([row], byExtendingSelection: false)
-            openPopover(at: table.frameOfCell(atColumn: column, row: row)) { done in
+            openPopover(for: record.id, at: table.frameOfCell(atColumn: column, row: row)) { done in
                 DateEditor(title: field.title, isDay: style == .date, value: record[field]) { [weak self] in
                     self?.records?.edit(field, to: $0, for: [record.id])
                 } onDone: { done() }
             }
         case .tags:
             table.selectRowIndexes([row], byExtendingSelection: false)
-            guard let records, records.detail?.id == record.id else { return }
-            openPopover(at: table.frameOfCell(atColumn: column, row: row)) { done in TagEditor(records: records, onDone: done) }
+            guard let records, let detail = records.detail, detail.id == record.id else { return }
+            openPopover(for: record.id, at: table.frameOfCell(atColumn: column, row: row)) { done in TagEditor(records: records, record: detail, onDone: done) }
         case .readOnly:
             break
         }
@@ -52,7 +52,7 @@ extension RecordTableController: NSPopoverDelegate {
     }
 
     /// - Parameter content: Gets a closure that closes the popover.
-    private func openPopover(at cell: NSRect, @ViewBuilder _ content: (@escaping () -> Void) -> some View) {
+    private func openPopover(for id: String, at cell: NSRect, @ViewBuilder _ content: (@escaping () -> Void) -> some View) {
         guard table.window != nil else { return }
         popover?.close()
         let popover = NSPopover()
@@ -64,16 +64,22 @@ extension RecordTableController: NSPopoverDelegate {
             rootView: content { [weak popover] in popover?.close() }.background { if let protection { ScreenShareProtected(protection: protection) } })
         popover.show(relativeTo: cell, of: table, preferredEdge: .maxY)
         self.popover = popover
+        popoverRecord = id
     }
 
     func popoverDidClose(_ notification: Notification) {
-        if notification.object as? NSPopover === popover { popover = nil }
+        guard notification.object as? NSPopover === popover else { return }
+        popover = nil
+        popoverRecord = nil
     }
 
     /// Closes anything that's open over the table. What was changed in it is saved already.
     func close() {
         popover?.close()
         popover = nil
+        popoverRecord = nil
+        hold?.cancel()
+        hold = nil
         stopEditing()
     }
 }

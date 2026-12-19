@@ -40,6 +40,8 @@ final class RecordsModel {
     private(set) var rows: [RecordRow] = []
     /// The section `rows` came from, which trails `section` while a new list loads. Nil until the first one has.
     private(set) var rowsSection: Section?
+    /// What the rows were found with.
+    private(set) var rowsQuery = RecordQuery()
     private(set) var counts: [RecordKind: Int] = [:]
     private(set) var tags: [TagUse] = []
     private(set) var levels: [RecordKind: [EngagementLevel]] = [:]
@@ -126,6 +128,7 @@ final class RecordsModel {
         query = RecordQuery()
         rows = []
         rowsSection = nil
+        rowsQuery = RecordQuery()
         counts = [:]
         tags = []
         problem = nil
@@ -186,6 +189,8 @@ final class RecordsModel {
 
     private func queryChanged() {
         guard !isClosed else { return }
+        // The table closes the open cell when a new list arrives.
+        saveDrafts()
         if layout.sort != query.sort {
             layout.sort = query.sort
             layoutChanged()
@@ -196,10 +201,12 @@ final class RecordsModel {
     private func observeRows() {
         rowsTask?.cancel()
         let section = section
+        let query = query
         var isFirst = true
         rowsTask = follow(records.observeRows(query)) { model, rows in
             model.rows = rows
             model.rowsSection = section
+            model.rowsQuery = query
             // Only a new list drops what it isn't showing. An edit that takes a record out of a search leaves it open.
             if isFirst { model.selection.formIntersection(Set(rows.map(\.id) + [model.newRecord?.id].compactMap(\.self))) }
             isFirst = false
@@ -404,11 +411,19 @@ final class RecordsModel {
         registerUndo("Notes Change") { try RecordRepository($0).setNotes(notes, for: id) }
     }
 
-    // MARK: Typing in the detail column
+    // MARK: Typing in a record
 
-    func text(of field: RecordField) -> String {
-        guard let detail else { return "" }
-        return drafts[DraftKey(recordID: detail.id, field: field)] ?? saved(field, of: detail)
+    // Whatever Drew types in says which record it belongs to. A view can outlast its record for a moment, and what it
+    // has must never end up in the record that's open now.
+
+    /// What a field shows, saved or not.
+    func text(of field: RecordField, in record: Record) -> String {
+        drafts[DraftKey(recordID: record.id, field: field)] ?? saved(field, of: newest(record))
+    }
+
+    /// A view may still have the record from before the last change.
+    private func newest(_ record: Record) -> Record {
+        if let detail, detail.id == record.id { detail } else { record }
     }
 
     private func saved(_ field: RecordField, of record: Record) -> String {
@@ -416,19 +431,18 @@ final class RecordsModel {
     }
 
     /// Keeps what's typed in a field until `saveDrafts()`. Tags are separated by commas.
-    func type(_ text: String, in field: RecordField) {
-        guard !isClosed, let detail else { return }
+    func type(_ text: String, in field: RecordField, of id: String) {
+        guard !isClosed, let detail, detail.id == id else { return }
         drafts[DraftKey(recordID: detail.id, field: field)] = text == saved(field, of: detail) ? nil : text
     }
 
-    var notes: String {
-        guard let detail else { return "" }
-        return drafts[DraftKey(recordID: detail.id)] ?? detail.notes
+    func notes(of record: Record) -> String {
+        drafts[DraftKey(recordID: record.id)] ?? newest(record).notes
     }
 
     /// Saves the notes half a second after the last keystroke.
-    func draftNotes(_ text: String) {
-        guard !isClosed, let detail else { return }
+    func draftNotes(_ text: String, of id: String) {
+        guard !isClosed, let detail, detail.id == id else { return }
         drafts[DraftKey(recordID: detail.id)] = text == detail.notes ? nil : text
         notesTask?.cancel()
         notesTask = Task { [weak self] in
@@ -438,9 +452,8 @@ final class RecordsModel {
     }
 
     /// Forgets what's typed in a field.
-    func discardDraft(of field: RecordField) {
-        guard let detail else { return }
-        drafts[DraftKey(recordID: detail.id, field: field)] = nil
+    func discardDraft(of field: RecordField, in id: String) {
+        drafts[DraftKey(recordID: id, field: field)] = nil
     }
 
     func saveDrafts() {
