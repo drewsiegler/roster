@@ -15,16 +15,16 @@ struct RosterCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button("New Record") { model.records?.newRecord() }
                 .keyboardShortcut("n")
-                .disabled(model.records == nil)
+                .disabled(!canAct)
             Menu("New") {
                 ForEach(RecordKind.allCases, id: \.self) { kind in
                     Button(kind.singular) { model.records?.newRecord(kind) }
                 }
             }
-            .disabled(model.records == nil)
+            .disabled(!canAct)
             Button("New Record of Any Kind…") { model.records?.sheet = .newRecord }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
-                .disabled(model.records == nil)
+                .disabled(!canAct)
         }
         CommandGroup(after: .pasteboard) {
             Divider()
@@ -40,9 +40,9 @@ struct RosterCommands: Commands {
                 Button(kind.plural) { model.records?.section = .kind(kind) }
                     .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
             }
-            .disabled(model.records == nil)
+            .disabled(!canAct)
             Button("Archive") { model.records?.section = .archive }
-                .disabled(model.records == nil)
+                .disabled(!canAct)
             Divider()
             // These are only Roster's own columns. The ones Drew adds (M5) can't be here, because their names can be private.
             Menu("Columns") {
@@ -59,6 +59,10 @@ struct RosterCommands: Commands {
             // The levels are in a sheet and not in a submenu, because Drew can rename them (M5).
             Button("Set Engagement…") { model.records?.askForEngagement() }
                 .disabled(!canAct || model.records?.ladder == nil)
+            Button("Set Status…") { model.records?.askForStatus() }
+                .disabled(!canAct || model.records?.canSetStatus != true)
+            Button("Set Dates…") { model.records?.askForDates() }
+                .disabled(!canAct || model.records?.canSetDates != true)
             Divider()
             Button("Archive") {
                 if let records = model.records { Self.archive(records, event: NSApp.currentEvent, responder: NSApp.keyWindow?.firstResponder) }
@@ -100,13 +104,21 @@ struct RosterCommands: Commands {
         return records.tags.first { $0.id == id }?.tag
     }
 
-    /// The menu gets ⌘⌫ before the text does, so while Drew is typing this does what ⌘⌫ does in text.
+    /// The menu gets ⌘⌫ before the text does, so while Drew is typing this does what ⌘⌫ does in text. In Settings it
+    /// does nothing, because the record it would archive is in the window behind.
     static func archive(_ records: RecordsModel, event: NSEvent?, responder: NSResponder?) {
-        if let event, event.type == .keyDown, event.keyCode == 51, let text = responder as? NSTextView {
+        let isShortcut = event?.type == .keyDown && event?.keyCode == 51
+        if isShortcut, let text = responder as? NSTextView {
             text.deleteToBeginningOfLine(nil)
+        } else if isShortcut, isSettings(responder as? NSWindow ?? (responder as? NSView)?.window) {
+            NSSound.beep()
         } else {
             records.archiveTargets()
         }
+    }
+
+    static func isSettings(_ window: NSWindow?) -> Bool {
+        window?.identifier?.rawValue.localizedCaseInsensitiveContains("settings") == true
     }
 
     private func isShown(_ field: RecordField) -> Binding<Bool> {

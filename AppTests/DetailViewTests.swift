@@ -203,6 +203,14 @@ struct DetailViewTests {
         window.makeFirstResponder(field)
         let editor = try #require(window.fieldEditor(false, for: field) as? NSTextView)
         for view in [notes, editor] {
+            window.makeFirstResponder(view === notes ? notes : field)
+            // macOS does this after every event, like the click or Tab that brings Drew here.
+            NSApp.updateWindows()
+            #expect(view.inlinePredictionType == .no)
+            #expect(!view.isAutomaticTextReplacementEnabled)
+            #expect(!view.isAutomaticTextCompletionEnabled)
+            #expect(!view.isGrammarCheckingEnabled)
+            #expect(!view.isAutomaticLinkDetectionEnabled)
             #expect(!view.isAutomaticSpellingCorrectionEnabled)
             #expect(!view.isContinuousSpellCheckingEnabled)
             #expect(!view.isAutomaticDataDetectionEnabled)

@@ -6,7 +6,6 @@ struct DateEditor: View {
     let title: String
     /// True for a calendar day with no time.
     let isDay: Bool
-    let value: String?
     let onChange: (String?) -> Void
     let onDone: () -> Void
     @State private var date: Date
@@ -14,7 +13,6 @@ struct DateEditor: View {
     init(title: String, isDay: Bool, value: String?, onChange: @escaping (String?) -> Void, onDone: @escaping () -> Void) {
         self.title = title
         self.isDay = isDay
-        self.value = value
         self.onChange = onChange
         self.onDone = onDone
         // An empty cell opens on the next hour, but stays empty until Drew picks something or clicks Done.
@@ -34,7 +32,6 @@ struct DateEditor: View {
                     onChange(nil)
                     onDone()
                 }
-                .disabled(value == nil)
                 Spacer()
                 Button("Done") {
                     save()

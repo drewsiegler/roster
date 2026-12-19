@@ -197,6 +197,22 @@ struct RecordMenuTests {
         window.close()
     }
 
+    @Test func commandDeleteInSettingsArchivesNothing() async throws {
+        let app = try #require(NSApp.mainMenu?.items.first?.submenu)
+        app.delegate?.menuNeedsUpdate?(app)
+        let settings = try #require(app.items.firstIndex { $0.title.hasPrefix("Settings") })
+        app.performActionForItem(at: settings)
+        let table = controller.table.window
+        #expect(try await eventually { NSApp.windows.contains { $0 !== table && RosterCommands.isSettings($0) } })
+        let window = try #require(NSApp.windows.first { RosterCommands.isSettings($0) })
+        #expect(!RosterCommands.isSettings(table) && NSApp.windows.filter { RosterCommands.isSettings($0) }.count == 1)
+        records.selection = [records.rows[0].id]
+        RosterCommands.archive(records, event: try key(51, "\u{7F}"), responder: window)
+        #expect(try vault.records.record(id: records.rows[0].id)?.archivedAt == nil)
+        window.close()
+        self.window.close()
+    }
+
     @Test func commandDeleteInTheTableArchives() throws {
         let first = records.rows[0].id
         records.selection = [first]

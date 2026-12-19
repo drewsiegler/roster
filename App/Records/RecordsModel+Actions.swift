@@ -1,3 +1,4 @@
+import Foundation
 import RosterKit
 
 /// What the Records menu and the table's context menu do.
@@ -28,6 +29,44 @@ extension RecordsModel {
 
     func askForEngagement() {
         if let ladder { sheet = .setEngagement(ids: targets.map(\.id), ladder) }
+    }
+
+    var canSetStatus: Bool { !targets.isEmpty && targets.allSatisfy { RecordField.fields(for: $0.kind).contains(.status) } }
+
+    func askForStatus() {
+        if canSetStatus { sheet = .setStatus(ids: targets.map(\.id)) }
+    }
+
+    /// Dates are only ever set for one record at a time.
+    var canSetDates: Bool { detail.map { RecordField.fields(for: $0.kind).contains(.startsAt) } ?? false }
+
+    func askForDates() {
+        if canSetDates, let detail { sheet = .setDates(id: detail.id) }
+    }
+
+    /// - Parameters:
+    ///   - starts: What Drew typed. Empty for no date.
+    ///   - ends: The same.
+    /// - Returns: What's wrong with the dates, or nil if they're saved.
+    func setDates(starts: String, ends: String, of id: String) -> String? {
+        guard let record = detail?.row, record.id == id else { return nil }
+        let isDay = record.hasDaysOnly
+        var changes: [(field: RecordField, value: String?)] = []
+        for (field, text) in [(RecordField.startsAt, starts), (.endsAt, ends)] {
+            let text = text.trimmingCharacters(in: .whitespaces)
+            // Typed dates have no seconds, so an untouched one is left alone.
+            if text == DateRow.date(record[field], isDay: isDay).map({ TypedDate.text($0, isDay: isDay) }) ?? "" { continue }
+            guard !text.isEmpty else {
+                changes.append((field, nil))
+                continue
+            }
+            guard let date = TypedDate.date(text, isDay: isDay) else {
+                return "Type \(isDay ? "a date" : "a date and a time") like \(TypedDate.text(DateRow.nextHour, isDay: isDay))."
+            }
+            changes.append((field, DateRow.text(date, isDay: isDay)))
+        }
+        for (field, value) in changes { edit(field, to: value, for: [id]) }
+        return nil
     }
 
     func archiveTargets() {

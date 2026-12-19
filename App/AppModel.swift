@@ -15,6 +15,7 @@ final class AppModel {
     private(set) var records: RecordsModel?
 
     @ObservationIgnored private let undoneText = UndoneTextReporter()
+    @ObservationIgnored private let quietTyping = QuietTyping()
     @ObservationIgnored private let keyStore: KeychainKeyStore
     @ObservationIgnored private var lockMonitor: LockMonitor?
     private static let logger = Logger(subsystem: "io.github.drewsiegler.roster", category: "lock")

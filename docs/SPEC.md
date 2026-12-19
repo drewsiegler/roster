@@ -361,6 +361,7 @@ This column is the spreadsheet.
   - Set stance on issue…
   - Log interaction with selected
   - Archive
+- **Status and dates** are also in the Records menu (Set Status…, Set Dates…), because macOS skips those controls in the detail column when Tab is pressed, unless Keyboard Navigation is on in System Settings.
 - **Empty state.** It teaches the three main shortcuts (⌘N, ⌘L, ⌘K).
 
 ### Detail column (the selected record)

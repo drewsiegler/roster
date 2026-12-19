@@ -12,6 +12,8 @@ extension RecordsModel {
         case deleteForever(ids: [String], name: String?, DeletionSummary)
         case addTags(ids: [String])
         case setEngagement(ids: [String], RecordKind)
+        case setStatus(ids: [String])
+        case setDates(id: String)
 
         var id: String {
             switch self {
@@ -21,6 +23,8 @@ extension RecordsModel {
             case .deleteForever: "delete forever"
             case .addTags: "add tags"
             case .setEngagement: "set engagement"
+            case .setStatus: "set status"
+            case .setDates: "set dates"
             }
         }
     }
@@ -44,6 +48,9 @@ struct SheetView: View {
             }
         case .addTags(let ids): AddTagsView(records: records, ids: ids)
         case .setEngagement(let ids, let kind): SetEngagementView(records: records, ids: ids, kind: kind)
+        case .setStatus(let ids): SetStatusView(records: records, ids: ids)
+        case .setDates(let id):
+            if let record = records.detail?.row, record.id == id { SetDatesView(records: records, record: record) }
         }
     }
 }

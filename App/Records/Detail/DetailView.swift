@@ -88,7 +88,7 @@ private struct RecordDetailView: View {
                 ForEach(RecordField.statuses, id: \.self) { Text($0.capitalized).tag(String?.some($0)) }
             }
         case .startsAt, .endsAt:
-            DateRow(field: field, isDay: record.kind == .campaign, value: value(field))
+            DateRow(field: field, isDay: record.row.hasDaysOnly, value: value(field))
         case .tags:
             LabeledContent(field.title) {
                 TagField(text: text(.tags), suggestions: records.tags.map(\.tag.name), isPlain: true) {

@@ -1,6 +1,11 @@
 import RosterKit
 import SwiftUI
 
+extension RecordRow {
+    /// Campaigns start and end on a day. Events have times too.
+    var hasDaysOnly: Bool { kind == .campaign }
+}
+
 /// A date that can be empty.
 struct DateRow: View {
     let field: RecordField
