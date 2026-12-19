@@ -564,12 +564,12 @@ Each milestone ends with its acceptance criteria demonstrated, `swift test` pass
   - A `screencapture` of the window comes out blank while protection is on.
 
 ### M2: Records and tables
-- [ ] The v1 migration, and creating, reading, updating and deleting records of every kind
-- [ ] A table for each kind with sorting, saved column layout and editing in place
-- [ ] Tags; archive, restore and delete forever
-- [ ] FTS search and the filter bar
-- [ ] Detail column with fields and notes
-- [ ] Debug-only "Generate sample data" using obviously fake names
+- [x] The v1 migration, and creating, reading, updating and deleting records of every kind
+- [x] A table for each kind with sorting, saved column layout and editing in place
+- [x] Tags; archive, restore and delete forever
+- [x] FTS search and the filter bar
+- [x] Detail column with fields and notes
+- [x] Debug-only "Generate sample data" using obviously fake names
 - **Accept:**
   - Records of every kind can be created, edited and archived using only the keyboard.
   - A search finds a word inside a note.
