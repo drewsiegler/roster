@@ -25,6 +25,10 @@ final class TestDatabase {
     var records: RecordRepository { RecordRepository(database, now: clock.now) }
     var tags: TagRepository { TagRepository(database, now: clock.now) }
     var links: LinkRepository { LinkRepository(database, now: clock.now) }
+    /// The clock starts at midnight in California, as January 15, 2027 begins.
+    var interactions: InteractionRepository { InteractionRepository(database, now: clock.now, zone: Self.california) }
+    var drafts: DraftRepository { DraftRepository(database) }
+    static let california = TimeZone(identifier: "America/Los_Angeles")!
 
     func advanceClock() { clock.advance() }
 
@@ -40,7 +44,7 @@ final class TestDatabase {
         try database.pool.read { try String.fetchAll($0, sql: sql) }
     }
 
-    /// Adds an interaction the way M4 will. Returns its ID.
+    /// Adds an interaction without a repository. Returns its ID.
     @discardableResult
     func addInteraction(_ summary: String, body: String = "", with ids: [String]) throws -> String {
         let id = UUID().uuidString

@@ -4,7 +4,7 @@ import Testing
 @testable import RosterKit
 
 struct MigrationTests {
-    @Test func v1CreatesEveryTableInTheSpec() throws {
+    @Test func createsEveryTableInTheSpec() throws {
         let tables = try TestDatabase().strings("""
             SELECT name FROM sqlite_master WHERE type = 'table'
             AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'searchIndex_%' AND name <> 'grdb_migrations'
@@ -12,7 +12,7 @@ struct MigrationTests {
         #expect(Set(tables) == [
             "record", "engagementLevel", "linkType", "link", "interaction", "interactionParticipant", "stance",
             "tag", "recordTag", "fieldDefinition", "fieldValue", "wikiLink",
-            "searchIndex", "searchEntry", "tableLayout",
+            "searchIndex", "searchEntry", "tableLayout", "draft",
         ])
     }
 
@@ -68,6 +68,27 @@ struct MigrationTests {
             #expect(levels == 15)
             try database.close()
         }
+    }
+
+    /// The ones from before log entries had drafts.
+    @Test func aV1DatabaseKeepsEverythingAndGetsTheDraftTable() throws {
+        let directory = try TemporaryDirectory()
+        let key = try DatabaseKey(bytes: TestDatabase.key)
+        let old = try DatabasePool(path: directory.databaseURL.path(percentEncoded: false), configuration: .encrypted(with: key))
+        try DatabaseMigrator.roster.migrate(old, upTo: "v1_initial")
+        try old.write { db in
+            #expect(try !db.tableExists("draft"))
+            try db.execute(sql: "INSERT INTO record (id, kind, name, createdAt, updatedAt) VALUES ('1', 'person', 'Sample Person', '', '')")
+            try db.execute(sql: "INSERT INTO interaction VALUES ('a', 'call', '2026-12-01T00:00:00.000Z', 'Sample call', '', '', '')")
+            try db.execute(sql: "INSERT INTO interactionParticipant VALUES ('a', '1')")
+        }
+        try old.close()
+
+        let database = try AppDatabase(url: directory.databaseURL, key: key)
+        #expect(try RecordRepository(database).record(id: "1")?.name == "Sample Person")
+        #expect(try InteractionRepository(database).interactions(of: "1").map(\.details.summary) == ["Sample call"])
+        #expect(try DraftRepository(database).load() == nil)
+        try database.close()
     }
 
     /// Without one, deleting a record or an issue reads the whole table that points to it.

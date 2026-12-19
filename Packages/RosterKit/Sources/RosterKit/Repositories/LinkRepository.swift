@@ -80,10 +80,7 @@ public struct LinkRepository: Sendable {
             switch target {
             case .record(let id): targetID = id
             case .new(let kind, let name):
-                targetID = UUID().uuidString
-                try db.execute(
-                    sql: "INSERT INTO record (id, kind, name, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?)",
-                    arguments: [targetID, kind, RecordRepository.cleaned(name), timestamp, timestamp])
+                targetID = try RecordRepository.insert(kind, name: RecordRepository.cleaned(name)!, at: timestamp, db)
             }
             let links = sources.map {
                 LinkChange.Link(
@@ -120,7 +117,7 @@ public struct LinkRepository: Sendable {
     }
 
     /// Skips whatever can't be done any more, because a record or a type is gone, or would make the same link twice.
-    private func apply(_ change: LinkChange, _ db: Database) throws -> LinkChange {
+    func apply(_ change: LinkChange, _ db: Database) throws -> LinkChange {
         var undo = LinkChange()
         for link in change.removing {
             guard let old = try Self.link(link.id, db) else { continue }

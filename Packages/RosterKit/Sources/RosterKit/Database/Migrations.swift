@@ -10,6 +10,10 @@ extension DatabaseMigrator {
             try db.execute(sql: SearchIndex.triggers)
             try SeedData.insert(into: db)
         }
+        // A log entry that was being written when Roster locked, as JSON.
+        migrator.registerMigration("v2_draft") { db in
+            try db.execute(sql: "CREATE TABLE draft (kind TEXT PRIMARY KEY, contents TEXT NOT NULL)")
+        }
         return migrator
     }
 }

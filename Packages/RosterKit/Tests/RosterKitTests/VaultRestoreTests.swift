@@ -94,6 +94,21 @@ final class VaultRestoreTests {
         #expect(!found.isEmpty)
     }
 
+    /// One from before log entries had drafts.
+    @Test func aBackupFromAnOlderRosterIsBroughtUpToDate() async throws {
+        let session = makeSession()
+        _ = try onboard(session)
+        let old = try DatabasePool(path: exported.path(percentEncoded: false), configuration: .encrypted(with: #require(session.key)))
+        try DatabaseMigrator.roster.migrate(old, upTo: "v1_initial")
+        try await old.write { try $0.execute(sql: "INSERT INTO record (id, kind, name, createdAt, updatedAt) VALUES ('1', 'person', 'Sample One', '', '')") }
+        try await old.writeWithoutTransaction { _ = try $0.checkpoint(.truncate) }
+        try old.close()
+        _ = try await session.prepareRestore(from: exported, reason: "test")
+        try session.finishRestore()
+        #expect(try names(session) == ["Sample One"])
+        #expect(try DraftRepository(#require(session.database)).load() == nil)
+    }
+
     @Test func theSafetyCopyHasWhatWasReplaced() async throws {
         let (session, _) = try vaultWithABackup()
         try await session.unlock(reason: "test")

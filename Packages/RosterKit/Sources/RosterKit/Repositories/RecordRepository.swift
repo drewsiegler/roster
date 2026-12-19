@@ -23,7 +23,7 @@ public struct RecordRepository: Sendable {
         self.now = now
     }
 
-    private var timestamp: String { Timestamp.string(from: now()) }
+    var timestamp: String { Timestamp.string(from: now()) }
 
     // MARK: Reading
 
@@ -63,13 +63,20 @@ public struct RecordRepository: Sendable {
 
     public func create(_ kind: RecordKind, name: String) throws -> Record {
         guard let name = Self.cleaned(name) else { throw RecordError.emptyName }
-        let id = UUID().uuidString
         return try database.pool.write { db in
-            try db.execute(
-                sql: "INSERT INTO record (id, kind, name, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?)",
-                arguments: [id, kind, name, timestamp, timestamp])
+            let id = try Self.insert(kind, name: name, at: timestamp, db)
             return try Self.fetchRecord(db, id: id)!
         }
+    }
+
+    /// - Parameter name: Already cleaned.
+    /// - Returns: The new record's ID.
+    static func insert(_ kind: RecordKind, name: String, at timestamp: String, _ db: Database) throws -> String {
+        let id = UUID().uuidString
+        try db.execute(
+            sql: "INSERT INTO record (id, kind, name, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?)",
+            arguments: [id, kind, name, timestamp, timestamp])
+        return id
     }
 
     /// Sets a text, date or status field. Blank text clears it.
