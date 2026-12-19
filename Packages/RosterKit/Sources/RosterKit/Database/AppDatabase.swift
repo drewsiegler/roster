@@ -73,6 +73,9 @@ public final class AppDatabase: Sendable {
         return stream
     }
 
+    /// Goes up whenever anything is added, changed or deleted. It starts over each time the database is opened.
+    var changeCount: Int { pool.writeWithoutTransaction { $0.totalChangesCount } }
+
     /// Fills the search index again from the records, custom fields and interactions.
     public func rebuildSearchIndex() throws {
         try pool.write { try $0.execute(sql: SearchIndex.rebuild) }

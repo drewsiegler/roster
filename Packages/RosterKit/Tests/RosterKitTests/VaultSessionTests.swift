@@ -260,13 +260,13 @@ struct VaultSessionTests {
     }
 }
 
-private extension VaultSession {
+extension VaultSession {
     var database: AppDatabase? {
         if case .unlocked(let database) = state { database } else { nil }
     }
 }
 
-private extension VaultSession.State {
+extension VaultSession.State {
     var name: String {
         switch self {
         case .onboarding: "onboarding"

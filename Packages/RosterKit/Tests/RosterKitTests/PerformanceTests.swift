@@ -41,6 +41,25 @@ struct PerformanceTests {
         #expect(try test.records.rows(RecordQuery()).count == 9_000)
     }
 
+    /// Roster backs up and checks the backup while it locks, with the records still on screen.
+    @Test @MainActor func lockingWithTenThousandRecordsTakesUnderASecond() async throws {
+        let directory = try TemporaryDirectory()
+        let session = VaultSession(databaseURL: directory.url.appending(path: "Vault/roster.sqlite"), keyStore: InMemoryKeyStore())
+        try session.beginOnboarding()
+        try session.finishOnboarding(confirmation: #require(session.pendingRecoveryKey).groups.suffix(2).joined())
+        try SampleData.generate(count: 10_000, into: #require(session.database))
+        for round in 1...3 {
+            let start = ContinuousClock.now
+            session.lock()
+            let took = Int((ContinuousClock.now - start) / .milliseconds(1))
+            print("SPEED lock and back up, round \(round): \(took) ms")
+            #expect(took < 1_000)
+            #expect(!session.lastBackupFailed)
+            try await session.unlock(reason: "test")
+            _ = try RecordRepository(#require(session.database)).create(.person, name: "Sample")
+        }
+    }
+
     private func time(_ work: () throws -> Int) throws -> (typical: Int, slowest: Int, result: Int) {
         var times: [Duration] = []
         var result = 0

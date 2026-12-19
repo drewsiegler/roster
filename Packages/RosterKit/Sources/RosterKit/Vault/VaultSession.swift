@@ -31,19 +31,32 @@ public final class VaultSession {
     /// True if the app is open but the Keychain wouldn't take the key, so the next unlock needs the recovery key.
     public private(set) var keychainSaveFailed = false
 
+    /// True if the last try at a backup didn't work. The app remembers this between launches.
+    public private(set) var lastBackupFailed: Bool
+    /// How many days' backups to keep.
+    @ObservationIgnored public var backupsToKeep: Int
+
     @ObservationIgnored private(set) var key: DatabaseKey?
     @ObservationIgnored private var pendingKey: DatabaseKey?
     /// Goes up on every lock, so a Touch ID answer that arrives after a lock is ignored.
     @ObservationIgnored private var lockCount = 0
     @ObservationIgnored private var isUnlocking = false
+    /// What the database's count of changes was when it was opened or last backed up. Nil if a backup is owed anyway.
+    @ObservationIgnored private var backedUpChanges: Int?
 
     private let databaseURL: URL
     private let keyStore: any KeyStore
+    private let now: () -> Date
     private static let logger = Logger(subsystem: "io.github.drewsiegler.roster", category: "vault")
 
-    public init(databaseURL: URL, keyStore: any KeyStore) {
+    public init(
+        databaseURL: URL, keyStore: any KeyStore, backupsToKeep: Int = 14, lastBackupFailed: Bool = false, now: @escaping () -> Date = { .now }
+    ) {
         self.databaseURL = databaseURL
         self.keyStore = keyStore
+        self.backupsToKeep = backupsToKeep
+        self.lastBackupFailed = lastBackupFailed
+        self.now = now
         if !Self.databaseExists(at: databaseURL) {
             state = .onboarding
         } else if (try? keyStore.hasKey()) == false {
@@ -71,8 +84,8 @@ public final class VaultSession {
             throw VaultError.notConfirmed
         }
         guard !Self.databaseExists(at: databaseURL) else { throw VaultError.databaseAlreadyExists }
-        try FileManager.default.createDirectory(
-            at: databaseURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try setOldBackupsAside()
         // The database comes first. If the app stops before the Keychain has the key, the recovery key still opens it.
         try open(with: pendingKey)
         saveToKeychain(pendingKey)
@@ -132,7 +145,7 @@ public final class VaultSession {
         saveToKeychain(key)
     }
 
-    /// Closes the database and drops the key. Safe to call at any time.
+    /// Backs up, closes the database and drops the key. Safe to call at any time.
     public func lock() {
         lockCount += 1
         if pendingKey != nil {
@@ -144,6 +157,7 @@ public final class VaultSession {
         guard case .unlocked(let database) = state else { return }
         state = .locked
         keychainSaveFailed = false
+        if let key, needsBackup(database) { try? backUp(database, key: key) }
         key?.wipe()
         key = nil
         do {
@@ -153,6 +167,52 @@ public final class VaultSession {
             Self.logger.error("The database didn't close cleanly on lock.")
         }
         Self.logger.info("Locked.")
+    }
+
+    // MARK: Backups
+
+    public var backups: BackupStore { BackupStore(folder: folder.appending(path: "Backups")) }
+
+    /// Makes today's backup, or brings it up to date.
+    public func backUpNow() throws {
+        guard case .unlocked(let database) = state, let key else { throw VaultError.notUnlocked }
+        try backUp(database, key: key)
+    }
+
+    private func needsBackup(_ database: AppDatabase) -> Bool {
+        guard !lastBackupFailed, let backedUpChanges else { return true }
+        return database.changeCount != backedUpChanges
+            || !FileManager.default.fileExists(atPath: backups.dailyURL(for: now()).path(percentEncoded: false))
+    }
+
+    private func backUp(_ database: AppDatabase, key: DatabaseKey) throws {
+        do {
+            try FileManager.default.createDirectory(at: backups.folder, withIntermediateDirectories: true)
+            try database.writeBackup(to: backups.dailyURL(for: now()), key: key)
+        } catch {
+            lastBackupFailed = true
+            Self.logger.error("The backup failed (SQLite code \((error as? DatabaseError)?.extendedResultCode.rawValue ?? 0, privacy: .public)).")
+            throw error
+        }
+        lastBackupFailed = false
+        backedUpChanges = database.changeCount
+        // Only after a good backup, so a run of failures can't use up the older ones.
+        backups.prune(keeping: backupsToKeep)
+        Self.logger.notice("Backed up.")
+    }
+
+    /// Old backups have another key. A new vault would replace them one day at a time.
+    private func setOldBackupsAside() throws {
+        guard FileManager.default.fileExists(atPath: backups.folder.path(percentEncoded: false)) else { return }
+        let aside = try makeSetAsideFolder()
+        try FileManager.default.moveItem(at: backups.folder, to: aside.appending(path: "Backups"))
+    }
+
+    /// A new folder for files Roster can't use any more but won't delete.
+    private func makeSetAsideFolder() throws -> URL {
+        let aside = folder.appending(path: "Set Aside/\(Int(now().timeIntervalSince1970 * 1000))-\(UUID().uuidString.prefix(4))")
+        try FileManager.default.createDirectory(at: aside, withIntermediateDirectories: true)
+        return aside
     }
 
     // MARK: Recovery key
@@ -173,7 +233,6 @@ public final class VaultSession {
     /// Goes back to onboarding for another test run. The old vault is moved aside, never deleted.
     public func startOver() throws {
         lock()
-        let folder = databaseURL.deletingLastPathComponent()
         if FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)) {
             let aside = "\(folder.lastPathComponent)-old-\(Int(Date.now.timeIntervalSince1970 * 1000))"
             // The folder goes first. If the app stops here, the old recovery key still opens the old vault.
@@ -187,8 +246,13 @@ public final class VaultSession {
 
     // MARK: Private
 
+    private var folder: URL { databaseURL.deletingLastPathComponent() }
+
     private func open(with key: DatabaseKey) throws {
+        // A WAL with something in it means Roster stopped without locking, so there was no backup either.
+        let stoppedWithoutLocking = Self.hasContents(databaseURL.path(percentEncoded: false) + "-wal")
         let database = try AppDatabase(url: databaseURL, key: key)
+        backedUpChanges = stoppedWithoutLocking ? nil : database.changeCount
         self.key = key
         state = .unlocked(database)
     }
@@ -206,10 +270,11 @@ public final class VaultSession {
     /// Whether there's a database with anything in it. If that can't be checked, assume there is.
     private static func databaseExists(at url: URL) -> Bool {
         let path = url.path(percentEncoded: false)
-        return ["", "-wal"].contains { suffix in
-            guard FileManager.default.fileExists(atPath: path + suffix) else { return false }
-            let attributes = try? FileManager.default.attributesOfItem(atPath: path + suffix)
-            return (attributes?[.size] as? Int) != 0
-        }
+        return ["", "-wal"].contains { hasContents(path + $0) }
+    }
+
+    private static func hasContents(_ path: String) -> Bool {
+        guard FileManager.default.fileExists(atPath: path) else { return false }
+        return (try? FileManager.default.attributesOfItem(atPath: path))?[.size] as? Int != 0
     }
 }

@@ -1,0 +1,187 @@
+import Foundation
+import GRDB
+import Testing
+@testable import RosterKit
+
+/// Roster backs itself up while it locks.
+@MainActor
+final class VaultBackupTests {
+    private let directory: TemporaryDirectory
+    private let keyStore = InMemoryKeyStore()
+    private var now = Timestamp.date(fromDay: "2026-12-19")!
+    private lazy var vaultFolder = directory.url.appending(path: "Vault")
+    private var backupFolder: URL { vaultFolder.appending(path: "Backups") }
+    private var todaysBackup: URL { backupFolder.appending(path: "roster-2026-12-19.rosterbackup") }
+
+    init() throws {
+        directory = try TemporaryDirectory()
+    }
+
+    private func makeSession(in folder: URL? = nil) -> VaultSession {
+        VaultSession(databaseURL: (folder ?? vaultFolder).appending(path: "roster.sqlite"), keyStore: keyStore, now: { [unowned self] in now })
+    }
+
+    private func onboarded() throws -> VaultSession {
+        let session = makeSession()
+        try session.beginOnboarding()
+        try session.finishOnboarding(confirmation: #require(session.pendingRecoveryKey).groups.suffix(2).joined())
+        return session
+    }
+
+    private func add(_ name: String, to session: VaultSession) throws {
+        _ = try RecordRepository(#require(session.database)).create(.person, name: name)
+    }
+
+    private func names(in backup: URL) throws -> [String] {
+        let key = try DatabaseKey(bytes: #require(keyStore.bytes))
+        _ = try BackupFile.check(backup, key: key)
+        return try DatabaseQueue(path: backup.path(percentEncoded: false), configuration: .encrypted(with: key))
+            .read { try String.fetchAll($0, sql: "SELECT name FROM record ORDER BY name") }
+    }
+
+    private func identity(of url: URL) throws -> Int {
+        try #require(FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false))[.systemFileNumber] as? Int)
+    }
+
+    private func setWritable(_ isWritable: Bool) throws {
+        try FileManager.default.setAttributes([.posixPermissions: isWritable ? 0o700 : 0o500], ofItemAtPath: backupFolder.path(percentEncoded: false))
+    }
+
+    @Test func lockingMakesTodaysBackup() throws {
+        let session = try onboarded()
+        try add("Sample One", to: session)
+        #expect(session.backups.list().isEmpty)
+        session.lock()
+        #expect(session.backups.list().map(\.url.lastPathComponent) == ["roster-2026-12-19.rosterbackup"])
+        #expect(try names(in: todaysBackup) == ["Sample One"])
+        #expect(!session.lastBackupFailed)
+    }
+
+    @Test func lockingAgainAfterAChangeRefreshesIt() async throws {
+        let session = try onboarded()
+        try add("Sample One", to: session)
+        session.lock()
+        try await session.unlock(reason: "test")
+        try add("Sample Two", to: session)
+        session.lock()
+        #expect(session.backups.list().count == 1)
+        #expect(try names(in: todaysBackup) == ["Sample One", "Sample Two"])
+    }
+
+    @Test func lockingWithNoChangesWritesNothing() async throws {
+        let session = try onboarded()
+        try add("Sample One", to: session)
+        session.lock()
+        let before = try identity(of: todaysBackup)
+        try await session.unlock(reason: "test")
+        _ = try RecordRepository(#require(session.database)).rows(RecordQuery())
+        session.lock()
+        #expect(try identity(of: todaysBackup) == before)
+    }
+
+    @Test func eachDayGetsItsOwn() async throws {
+        let session = try onboarded()
+        session.lock()
+        now += 86_400
+        try await session.unlock(reason: "test")
+        session.lock()
+        #expect(session.backups.list().map(\.url.lastPathComponent) == ["roster-2026-12-20.rosterbackup", "roster-2026-12-19.rosterbackup"])
+    }
+
+    /// Roster never got to lock, so the backup is missing the last changes. The next lock catches up, with no new change.
+    @Test func changesFromACrashAreBackedUpNextTime() async throws {
+        let session = try onboarded()
+        session.lock()
+        try await session.unlock(reason: "test")
+        try add("Sample One", to: session)
+        // What's on disk now is what a crash would leave behind.
+        let crashed = directory.url.appending(path: "Crashed")
+        try FileManager.default.copyItem(at: vaultFolder, to: crashed)
+        #expect(try names(in: crashed.appending(path: "Backups/roster-2026-12-19.rosterbackup")) == [])
+
+        let next = makeSession(in: crashed)
+        try await next.unlock(reason: "test")
+        next.lock()
+        #expect(try names(in: crashed.appending(path: "Backups/roster-2026-12-19.rosterbackup")) == ["Sample One"])
+    }
+
+    @Test func aFailedBackupStillLocks() async throws {
+        let session = try onboarded()
+        session.lock()
+        let good = try Data(contentsOf: todaysBackup)
+        try await session.unlock(reason: "test")
+        try add("Sample One", to: session)
+        try setWritable(false)
+        defer { try? setWritable(true) }
+        weak let database = session.database
+        session.lock()
+
+        guard case .locked = session.state else { Issue.record("Not locked"); return }
+        #expect(session.key == nil)
+        #expect(database == nil)
+        #expect(session.lastBackupFailed)
+        #expect(try Data(contentsOf: todaysBackup) == good)
+
+        // Nothing changes the next time, but the failed backup is still owed.
+        try setWritable(true)
+        try await session.unlock(reason: "test")
+        #expect(session.lastBackupFailed)
+        session.lock()
+        #expect(!session.lastBackupFailed)
+        #expect(try names(in: todaysBackup) == ["Sample One"])
+    }
+
+    /// A run of failures mustn't use up the good backups.
+    @Test func pruningWaitsForAGoodBackup() async throws {
+        let session = try onboarded()
+        session.lock()
+        for day in 10...15 { try Data().write(to: backupFolder.appending(path: "roster-2026-11-\(day).rosterbackup")) }
+        session.backupsToKeep = 2
+        now += 86_400
+        // A folder with something in it can't be replaced by a file, so this backup fails.
+        try FileManager.default.createDirectory(
+            at: backupFolder.appending(path: "roster-2026-12-20.rosterbackup/in the way"), withIntermediateDirectories: true)
+        try await session.unlock(reason: "test")
+        try add("Sample One", to: session)
+        session.lock()
+        #expect(session.lastBackupFailed)
+        #expect(session.backups.list().count == 8)
+    }
+
+    @Test func oldBackupsGoOnceThereAreEnough() async throws {
+        let session = try onboarded()
+        session.backupsToKeep = 2
+        session.lock()
+        for day in 10...15 { try Data().write(to: backupFolder.appending(path: "roster-2026-11-\(day).rosterbackup")) }
+        now += 86_400
+        try await session.unlock(reason: "test")
+        session.lock()
+        #expect(session.backups.list().map(\.url.lastPathComponent) == ["roster-2026-12-20.rosterbackup", "roster-2026-12-19.rosterbackup"])
+    }
+
+    @Test func backingUpByHandWorksWhileUnlocked() throws {
+        let session = try onboarded()
+        try add("Sample One", to: session)
+        try session.backUpNow()
+        #expect(try names(in: todaysBackup) == ["Sample One"])
+        session.lock()
+        #expect(throws: VaultError.notUnlocked) { try session.backUpNow() }
+    }
+
+    /// They have another key, and the new vault would replace them one day at a time.
+    @Test func aNewVaultSetsOldBackupsAside() throws {
+        let session = try onboarded()
+        try add("Sample One", to: session)
+        session.lock()
+        let old = try Data(contentsOf: todaysBackup)
+        // The database goes missing, so Roster thinks it's new.
+        try FileManager.default.moveItem(at: vaultFolder.appending(path: "roster.sqlite"), to: directory.url.appending(path: "lost"))
+        let fresh = try onboarded()
+        #expect(fresh.backups.list().isEmpty)
+        fresh.lock()
+        #expect(fresh.backups.list().count == 1)
+        let aside = try FileManager.default.subpathsOfDirectory(atPath: vaultFolder.appending(path: "Set Aside").path(percentEncoded: false))
+        let moved = try #require(aside.first { $0.hasSuffix("Backups/roster-2026-12-19.rosterbackup") })
+        #expect(try Data(contentsOf: vaultFolder.appending(path: "Set Aside/\(moved)")) == old)
+    }
+}
