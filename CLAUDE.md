@@ -1,0 +1,156 @@
+# CLAUDE.md: Roster
+
+Roster is Drew's personal, Mac-only CRM for community organizing. It's an app that works like a spreadsheet of people, orgs, campaigns, events, places and issues, where every record can link to every other. Data is encrypted on disk, the app has no network access, and it unlocks with Touch ID. It has one user on one Mac, with no sync.
+
+**Read `docs/SPEC.md` before starting any milestone.** It's the source of truth for behavior, the data model and the acceptance criteria. If the code and the spec disagree, ask Drew which one is right, then fix the other.
+
+## Non-negotiables
+
+These rules protect real people's information. Don't trade them for convenience. Stop and ask Drew before any change that touches them.
+
+1. **No network.**
+   - Never add `com.apple.security.network.client` or `.server`.
+   - Never use URLSession, Network.framework, sockets, WebKit loading remote content, or any SDK that phones home.
+   - Opening `obsidian://` URLs with `NSWorkspace` is fine.
+   - Allowed entitlements: `app-sandbox`, `files.user-selected.read-write` and `files.bookmarks.app-scope`. Hardened Runtime is on.
+   - `scripts/check-entitlements.sh` must pass after every build.
+2. **Everything persistent is encrypted.**
+   - User data lives only in the SQLCipher database or in encrypted backups of it.
+   - Never write user data to UserDefaults, plain files, caches, temp files, logs, Spotlight, or the pasteboard. The one pasteboard exception is when Drew explicitly copies something.
+   - UserDefaults holds only non-sensitive settings: timeouts, toggles and the vault bookmark.
+3. **Never log user data.**
+   - Use `os.Logger`, and never `print` records.
+   - If anything user-derived must be interpolated, mark it `privacy: .private`. Better still, don't log names, notes, emails or record IDs at all.
+4. **The key goes only from the Keychain to the database connection.**
+   - Never put it in a String that outlives the open call, a log, UserDefaults or a file.
+   - The only place it's ever displayed is the recovery-key screen.
+5. **No new dependencies** beyond the vendored GRDB and SQLCipher.swift without Drew's OK. This includes dev tools that ship in the app.
+6. **No real data in the repo.**
+   - Sample data is obviously fake and DEBUG-only.
+   - `.gitignore` covers `*.sqlite*`, `*.rosterbackup`, exports and the generated `*.xcodeproj`.
+7. **Debug builds never touch real data.**
+   - Debug uses bundle ID `io.github.drewsiegler.roster.debug`, which gets its own sandbox container and Keychain item.
+   - Release is `io.github.drewsiegler.roster`.
+   - Never point a debug build at the release container.
+8. **Nothing gets in from outside, and nothing goes into the wiki.**
+   - Register no URL schemes, App Intents or Shortcuts actions, Services or AppleScript dictionary. Nothing outside the app can open, query or point to a record.
+   - Obsidian links go one way only, from Roster to the vault. Never write to the vault, and never offer a "copy link" that points back into Roster. Drew may publish the wiki, so treat it as public.
+
+## Stack
+
+- macOS 26+, Xcode 26, the Swift 6 language mode with complete strict concurrency.
+- SwiftUI with Observation (`@Observable`). Use AppKit only where SwiftUI can't: window `sharingType`, event monitors, `NSWorkspace` notifications, the pasteboard, open/save panels.
+- GRDB 7.x linked against SQLCipher through the official `SQLCipher.swift` package (github.com/sqlcipher/SQLCipher.swift).
+  - Upstream GRDB can't use SQLCipher through SPM without a fork, so GRDB is vendored at `Vendor/GRDB.swift`.
+  - Its `Package.swift` is edited as the comments containing "GRDB+SQLCipher" describe.
+  - `Vendor/README.md` records the pinned versions and how to update them.
+- LocalAuthentication, Security (Keychain), CryptoKit.
+- Contacts, only for `CNContactVCardSerialization`, to read and write vCards. Never use `CNContactStore`: it would ask for access to Drew's address book, and Roster doesn't need it.
+- XcodeGen generates the project from `project.yml`. Edit `project.yml`, never `project.pbxproj`.
+- Swift Testing (`import Testing`) for all tests.
+
+## Layout
+
+```
+project.yml              XcodeGen spec: targets, configs, entitlements, signing
+App/                     macOS app target: SwiftUI views, lock/onboarding UI, AppKit glue
+  Roster.entitlements
+Packages/RosterKit/      All non-UI logic. No SwiftUI or AppKit imports.
+  Sources/RosterKit/
+    Database/            AppDatabase, migrations, SQLCipher configuration, FTS
+    Models/              GRDB record structs
+    Repositories/        Read/write APIs the app uses
+    Vault/               Key generation, KeyStore protocol, recovery-key encoding
+    ImportExport/        CSV and vCard import/export, JSON export, backups
+  Tests/RosterKitTests/
+Vendor/GRDB.swift/       Vendored GRDB with SQLCipher enabled. Change it only as Vendor/README.md describes.
+scripts/                 build.sh, test.sh, check-entitlements.sh, install.sh
+docs/SPEC.md             Product spec and milestone checklist
+```
+
+## Commands
+
+```bash
+xcodegen generate                               # after any project.yml change
+swift test --package-path Packages/RosterKit    # fast logic tests; run constantly
+scripts/build.sh                                # Debug build of the app via xcodebuild
+scripts/test.sh                                 # RosterKit tests plus app-target tests
+scripts/check-entitlements.sh                   # fails if the sandbox is off or any network entitlement exists
+scripts/install.sh                              # Release build copied to /Applications/Roster.app (Drew's real copy)
+```
+
+Write these scripts in M0.
+- `build.sh` wraps `xcodebuild -project Roster.xcodeproj -scheme Roster -configuration Debug -destination 'platform=macOS' build`. Pipe through `xcbeautify` only if it's already installed.
+- `check-entitlements.sh` runs `codesign -d --entitlements :- <built .app>`. It fails if `app-sandbox` isn't true, if any `com.apple.security.network` key is present, or if any entitlement outside the allowed list appears. It also greps `App/` and `Packages/RosterKit/Sources/` for `URLSession`, `NWConnection`, `import Network` and `CNContactStore`, and fails if the built app's Info.plist contains `CFBundleURLTypes`.
+
+## Architecture rules
+
+**Data flow and observation**
+- Views never touch GRDB. The path is views → `@Observable` view models → RosterKit repositories → `AppDatabase`.
+- Observe data with GRDB `ValueObservation`, bridged into `@Observable` models.
+- Don't add GRDBQuery, SQLiteData or any other package that depends on upstream GRDB. They would need SQLCipher forks too.
+
+**Session, keys and SQLCipher**
+- While unlocked there is one `DatabasePool`, owned by the session/vault object. Locking closes it, and nothing else keeps a reference after lock.
+- Keychain access goes through a `KeyStore` protocol.
+  - The real one uses the data-protection Keychain (`kSecUseDataProtectionKeychain: true`) with `SecAccessControl` `.userPresence`, `kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly` and `kSecAttrSynchronizable: false`.
+  - Tests use an in-memory store. Tests never create real Keychain items.
+- Open SQLCipher with the raw-key form (`x'<64 hex chars>'`) inside `Configuration.prepareDatabase`.
+  - Then run `PRAGMA cipher_memory_security = ON`.
+  - Confirm foreign keys are on.
+  - Hold the key bytes in a single owner and overwrite them on lock (best effort).
+
+**Data model**
+- All record kinds share the one `record` table. The UI decides which columns show for each kind. Don't split it into per-kind tables.
+- Links are directional rows. A symmetric link type is stored once and queried from both ends. Label a link with `name` when viewed from the `from` record and `inverseName` from the `to` record.
+- Changing a stance inserts a new `stance` row and never updates an old one. The current stance is the latest row by (`recordedOn`, `createdAt`).
+- Archiving is the normal delete. Hard delete happens only from the Archive, after a confirmation that lists what goes with the record (see SPEC §4).
+
+**Obsidian**
+- Links go one way only, from a record to a note. Read file names only, never note contents, and never write to the vault (see Non-negotiable 8).
+
+## Conventions
+
+- **IDs and dates.**
+  - IDs are UUID strings.
+  - Timestamps are ISO-8601 UTC strings.
+  - Date-only fields are `YYYY-MM-DD`.
+  - Column names are camelCase and match the Swift property names.
+- **Migrations.**
+  - Use GRDB `DatabaseMigrator` with one named migration per change (`v1_initial`, `v2_…`).
+  - Never edit a migration after it may have run on Drew's real database; add a new one.
+  - Never use `eraseDatabaseOnSchemaChange`.
+- **Tests.** Every repository method gets a test, and every bug fix starts with a failing test. The encryption tests from M0 stay in the suite permanently.
+- **Code style.** Keep files small, with one main type per file. Prefer plain structs and functions, and use a protocol only where a test double needs one.
+- **macOS behavior.** Use standard controls, menus and keyboard behavior. Every UI action has a menu item, and the frequent ones use the shortcuts in SPEC §5.
+- **UI copy.** Keep it plain and short. An error says what happened and what to do next.
+
+## Workflow
+
+- Work milestone by milestone (SPEC §9). Start each one with a short plan and get Drew's OK before writing code.
+- A milestone is done when:
+  - its acceptance criteria are demonstrated
+  - `swift test` passes
+  - the app builds
+  - `check-entitlements.sh` passes
+- Show the command output as evidence rather than just saying it works. Tick the boxes in `docs/SPEC.md`.
+- Commit at green points with clear messages.
+- **Ask Drew before you:**
+  - add an entitlement or a dependency
+  - change the Keychain item format or the key/recovery-key encoding
+  - write a migration that drops or rewrites data
+  - change anything under Non-negotiables
+- **Only Drew can do these:** Touch ID prompts, saving the recovery key, choosing his Apple Development team for signing (ask him for his Team ID for `project.yml`), and granting folder access.
+- SPEC §11 lists open questions, starting with the app's name. Raise them before M0, since the name sets the bundle IDs.
+
+## Gotchas
+
+- **The data-protection Keychain needs real signing.** "Sign to Run Locally" isn't enough, because the app needs an application identifier backed by a provisioning profile. Use automatic signing with `DEVELOPMENT_TEAM` set in `project.yml`. If Keychain calls fail with `errSecMissingEntitlement` (-34018), signing is the cause.
+- **SQLCipher and system SQLite must not mix.** Nothing may link the system `libsqlite3` or upstream GRDB. If you see duplicate-symbol warnings, or `PRAGMA cipher_version` returns nothing, the wrong SQLite is linked.
+- **FTS5.** Check in M0 that the SQLCipher build includes FTS5 (`PRAGMA compile_options`). If it doesn't, tell Drew and fall back to indexed `LIKE` search behind the same search API.
+- **Touch ID in tests.** `.userPresence` Keychain items prompt the user, so keep them out of automated tests.
+- **Security-scoped bookmarks.** Wrap vault access in `startAccessingSecurityScopedResource()` / `stopAccessingSecurityScopedResource()`. If a bookmark is stale, refresh it.
+- **Screen-share protection.** `sharingType = .none` has to be applied to every window, including Settings and windows created later. Sheets inherit from their parent window. Check with `screencapture`.
+- **Locking has to cover everything.** That means every window, sheet, popover and the Settings window. Any open import, export or restore sheet is cancelled on lock.
+- **Dynamic table columns** (custom fields and stance columns) use `TableColumnForEach`.
+- **vCard parsing.** `CNContactVCardSerialization` should read and write vCards without touching the address book. Confirm in M8 that it triggers no permission prompt and needs no new entitlement. If it does, write a small vCard 3.0/4.0 parser and writer in RosterKit instead. It needs to handle folded lines, escaped commas and semicolons, and quoted-printable values.

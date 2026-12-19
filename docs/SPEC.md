@@ -1,0 +1,628 @@
+# Roster: Product Spec (v1)
+
+*"Roster" is a working name. This is a personal, Mac-only CRM for Drew's community organizing. Drafted 2026-12-19.*
+
+---
+
+## 1. What it is
+
+Roster is a small native Mac app that feels like a spreadsheet of people and organizations, except that any row can link to other rows. A record holds:
+
+- contact info, notes and tags
+- an engagement level
+- a follow-up
+- a log of interactions
+- a stance on each issue
+- any extra columns Drew adds
+
+All data is encrypted on his Mac. The app has no network access and unlocks with Touch ID.
+
+It has one user on one Mac, with no accounts, no sync and no server.
+
+## 2. Goals and non-goals
+
+**Goals**
+- **Fast capture.** Adding a person or logging a 1:1 takes seconds and works mostly from the keyboard.
+- **Feels like a spreadsheet.** Tables can be sorted and filtered, cells are edited in place, and Drew can add his own columns.
+- **Relational.** People, orgs, campaigns, events, places and issues all link to each other. Each link has a label that reads correctly from either side.
+- **Built for organizing.** It has an engagement ladder, follow-ups, a "going cold" list, and an issue-by-issue spectrum of allies.
+- **Private by construction.** Data is encrypted at rest, and the app has no network entitlement. Nothing leaves the Mac unless Drew exports it.
+- **Links out to Drew's Obsidian wiki, one way only.** A record can point to wiki notes. Nothing from Roster goes into the vault, not even a link, because the wiki may be published.
+
+**Non-goals for v1**
+- Sync, an iPhone or iPad app, multiple users, sharing.
+- Email or calendar integration, mass messaging, pulling data from social media.
+- Mac App Store distribution. v1 is built locally.
+- Looking up or "enriching" contacts from the web. This will never be added.
+
+## 3. Security and privacy model
+
+### Threats it handles
+- A Mac that is lost, stolen or seized while powered off or locked.
+- Copies of the data file ending up somewhere else: a Time Machine drive, a cloud backup, a misplaced export.
+- Other apps on the Mac reading the data.
+- Accidental exposure, such as sharing the screen in a meeting or leaving an unlocked Mac unattended.
+- The app itself leaking data through the network, logs, analytics, Spotlight or crash reports.
+
+### Out of scope
+Malware running as Drew with full control of his session, and anyone who has both his unlocked Mac and his Mac password. FileVault and good habits cover those.
+
+### Guarantees
+
+1. **No network access.**
+   - App Sandbox is on, with no `com.apple.security.network.*` entitlements.
+   - The code uses no URLSession, Network.framework or sockets.
+   - A script checks the entitlements of the signed build.
+   - Opening `obsidian://` links goes through NSWorkspace, which needs no network entitlement.
+   - The only entitlements allowed are app-sandbox, `files.user-selected.read-write` and `files.bookmarks.app-scope`, with Hardened Runtime on.
+
+2. **Encrypted at rest.**
+   - The database is SQLCipher (AES-256), and its WAL file is encrypted too.
+   - The file header is not plaintext SQLite.
+   - Every backup is an encrypted copy.
+
+3. **Key handling.**
+   - **The key.** First launch generates a random 256-bit key with CryptoKit. SQLCipher uses it as a raw key (`x'…'`), so no passphrase-based key derivation is involved.
+   - **Storage.** The key is kept in the data-protection Keychain as a generic password, with these settings:
+     - access control `.userPresence` (Touch ID, falling back to the Mac password)
+     - accessibility `kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly`
+     - not synchronizable, so it never reaches iCloud Keychain
+   - **Recovery key.** During onboarding the same key is shown once, written in Crockford base32 in groups of four with a short checksum group so typos are caught. Drew confirms he saved it by typing the last two groups, and he keeps it in his password manager.
+   - **Recovering.** If the Keychain item is ever lost (a new Mac, a Keychain reset), the recovery key unlocks the database and is then stored in the Keychain again.
+   - **Seeing it again.** "Show Recovery Key" in Settings requires a fresh Touch ID.
+   - **In memory.** The key is held only while the app is unlocked, by a single owner object, and is overwritten on lock. SQLCipher's `cipher_memory_security` is on.
+
+4. **Locking.**
+   - **When it locks:**
+     - on launch
+     - after 5 minutes idle (adjustable), counting both no interaction while frontmost and time in the background
+     - when the screen locks
+     - when the display or the system sleeps
+     - on fast user switching
+     - on demand with ⇧⌘L
+   - **What locking does:** it closes the database, drops the key, and replaces the content of every window and sheet with the lock screen.
+
+5. **Screen-share protection.** This is a setting, on by default. Every window uses `sharingType = .none`, so the app appears blank in screen sharing, recordings and screenshots.
+
+6. **No leaks through the OS.**
+   - No Spotlight or CoreSpotlight indexing.
+   - No NSUserActivity or Handoff donation.
+   - No widgets and no Quick Look previews of data.
+   - Nothing outside the app can reach in. There's no URL scheme, no App Intents or Shortcuts actions, no Services menu items and no AppleScript dictionary. Nothing outside Roster can open, query or point to a record.
+   - No analytics or crash-reporting SDKs.
+   - Logging uses only `os.Logger`, and user data is never logged.
+
+7. **Plaintext exports are deliberate.**
+   - CSV and JSON exports require Touch ID and warn that the file is not encrypted.
+   - When Drew copies the recovery key, the clipboard entry is marked concealed (`org.nspasteboard.ConcealedType`). It is cleared after 90 seconds if it hasn't changed.
+
+### What encryption can't fix
+The safest note is the one that was never written. Roster is built to hold relationship context, such as what someone cares about and what they've committed to. It is not built to hold anything that could hurt someone if the file were ever opened, and no built-in field asks for sensitive personal details.
+
+## 4. Data model
+
+Everything is a **record** with a `kind`. Links, interactions and stances connect records. This keeps the "spreadsheet of entries" literal: there is one table, filtered by kind.
+
+Record kinds are `person`, `org`, `campaign`, `event`, `place` and `issue`.
+
+### Schema (reference DDL)
+
+Claude Code may adjust types, but not what the tables and columns mean.
+
+```sql
+-- Every row in every table view
+CREATE TABLE record (
+  id             TEXT PRIMARY KEY,            -- UUID string
+  kind           TEXT NOT NULL CHECK (kind IN ('person','org','campaign','event','place','issue')),
+  name           TEXT NOT NULL,
+  sortName       TEXT,                        -- e.g. "Lee, Jordan"; the UI falls back to name
+  category       TEXT,                        -- org type, place type, event type… (suggested values per kind)
+  status         TEXT,                        -- campaigns: active | paused | won | lost
+  pronouns       TEXT,                        -- people
+  email          TEXT,
+  phone          TEXT,
+  website        TEXT,
+  address        TEXT,
+  startsAt       TEXT,                        -- events: ISO-8601 datetime; campaigns: YYYY-MM-DD
+  endsAt         TEXT,
+  engagementRank INTEGER,                     -- people and orgs; see engagementLevel
+  followUpOn     TEXT,                        -- YYYY-MM-DD
+  followUpNote   TEXT,
+  notes          TEXT NOT NULL DEFAULT '',
+  archivedAt     TEXT,                        -- soft delete
+  createdAt      TEXT NOT NULL,
+  updatedAt      TEXT NOT NULL
+);
+
+-- Editable ladders, one per kind that uses engagement (person, org)
+CREATE TABLE engagementLevel (
+  kind TEXT NOT NULL,
+  rank INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  PRIMARY KEY (kind, rank)
+);
+
+-- Labeled, directional link types
+CREATE TABLE linkType (
+  id          TEXT PRIMARY KEY,
+  name        TEXT NOT NULL,                  -- read from → to:  "Jordan · member of · Tenants United"
+  inverseName TEXT NOT NULL,                  -- read to → from:  "Tenants United · members · Jordan"
+  symmetric   INTEGER NOT NULL DEFAULT 0,     -- 1 means name == inverseName and direction is ignored
+  fromKinds   TEXT,                           -- comma-separated list, or NULL for any kind
+  toKinds     TEXT,
+  sortOrder   INTEGER NOT NULL DEFAULT 0,
+  builtIn     INTEGER NOT NULL DEFAULT 0,
+  hidden      INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE link (
+  id        TEXT PRIMARY KEY,
+  fromId    TEXT NOT NULL REFERENCES record(id) ON DELETE CASCADE,
+  typeId    TEXT NOT NULL REFERENCES linkType(id) ON DELETE RESTRICT,
+  toId      TEXT NOT NULL REFERENCES record(id) ON DELETE CASCADE,
+  role      TEXT,                             -- "co-chair", "treasurer"…
+  isCurrent INTEGER NOT NULL DEFAULT 1,
+  startedOn TEXT,
+  endedOn   TEXT,
+  note      TEXT,
+  createdAt TEXT NOT NULL,
+  CHECK (fromId <> toId)
+);
+
+-- Activity log: 1:1s, calls, meetings…
+CREATE TABLE interaction (
+  id         TEXT PRIMARY KEY,
+  type       TEXT NOT NULL,                   -- oneOnOne | call | text | email | meeting | event | canvass | note | other
+  occurredAt TEXT NOT NULL,
+  summary    TEXT NOT NULL,
+  body       TEXT NOT NULL DEFAULT '',
+  createdAt  TEXT NOT NULL,
+  updatedAt  TEXT NOT NULL
+);
+
+CREATE TABLE interactionParticipant (
+  interactionId TEXT NOT NULL REFERENCES interaction(id) ON DELETE CASCADE,
+  recordId      TEXT NOT NULL REFERENCES record(id) ON DELETE CASCADE,
+  PRIMARY KEY (interactionId, recordId)
+);
+
+-- Spectrum of allies, per issue, with history: changing a stance appends a row
+CREATE TABLE stance (
+  id         TEXT PRIMARY KEY,
+  recordId   TEXT NOT NULL REFERENCES record(id) ON DELETE CASCADE,  -- a person or org
+  issueId    TEXT NOT NULL REFERENCES record(id) ON DELETE CASCADE,  -- a record of kind 'issue'
+  level      INTEGER NOT NULL CHECK (level BETWEEN -2 AND 2),
+  note       TEXT,
+  recordedOn TEXT NOT NULL,                   -- YYYY-MM-DD
+  createdAt  TEXT NOT NULL
+);
+
+CREATE TABLE tag (
+  id    TEXT PRIMARY KEY,
+  name  TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  color TEXT
+);
+
+CREATE TABLE recordTag (
+  recordId TEXT NOT NULL REFERENCES record(id) ON DELETE CASCADE,
+  tagId    TEXT NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
+  PRIMARY KEY (recordId, tagId)
+);
+
+-- Columns Drew defines himself
+CREATE TABLE fieldDefinition (
+  id        TEXT PRIMARY KEY,
+  kind      TEXT NOT NULL,                    -- the record kind this column belongs to
+  name      TEXT NOT NULL,
+  type      TEXT NOT NULL,                    -- text | longText | number | date | checkbox | choice | multiChoice | url
+  options   TEXT,                             -- JSON array of options for choice types
+  sortOrder INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (kind, name)
+);
+
+CREATE TABLE fieldValue (
+  recordId TEXT NOT NULL REFERENCES record(id) ON DELETE CASCADE,
+  fieldId  TEXT NOT NULL REFERENCES fieldDefinition(id) ON DELETE CASCADE,
+  value    TEXT NOT NULL,                     -- canonical text: ISO date, decimal number, "1"/"0", JSON array for multiChoice
+  PRIMARY KEY (recordId, fieldId)
+);
+
+-- Links to notes in Drew's Obsidian vault (file paths only, never note contents)
+CREATE TABLE wikiLink (
+  id           TEXT PRIMARY KEY,
+  recordId     TEXT NOT NULL REFERENCES record(id) ON DELETE CASCADE,
+  vaultName    TEXT NOT NULL,
+  relativePath TEXT NOT NULL,                 -- e.g. "People/Jordan Lee.md"
+  createdAt    TEXT NOT NULL,
+  UNIQUE (recordId, vaultName, relativePath)
+);
+```
+
+**Full-text search.** An FTS5 table `searchIndex` covers:
+- record `name`, `sortName`, `email` and `notes`
+- custom-field values of type text and longText
+- interaction `summary` and `body`
+
+Triggers keep it current. There is a "Rebuild search index" command in the debug menu.
+
+**Indexes** on:
+- `link(fromId)` and `link(toId)`
+- `interactionParticipant(recordId)`
+- `stance(recordId, issueId, recordedOn)`
+- `record(kind, archivedAt)` and `record(followUpOn)`
+
+**Derived values.** These are computed by queries or views, never stored:
+- `lastContactAt` is the latest `interaction.occurredAt` among the interactions a record took part in.
+- `currentStance(record, issue)` is the latest `stance` row, ordered by (`recordedOn`, `createdAt`). With no row, the stance is "Unknown".
+- `isOverdue` is true when `followUpOn` is before today.
+
+**Deleting.**
+- Archiving is the normal way to delete, and it can be undone.
+- "Delete forever" happens only from the Archive.
+- Its confirmation says what goes with the record: links, stances, custom values and wiki links.
+- Interactions stay if they still have other participants. Interactions where this record is the only participant are listed in the confirmation and deleted with it.
+
+### Seed data
+
+**Engagement ladders** (Drew can rename, add or remove levels, up to 7):
+- People: 1 Contact · 2 Supporter · 3 Volunteer · 4 Leader · 5 Core
+- Orgs: 1 Aware · 2 Friendly · 3 Partner · 4 Coalition member · 5 Core partner
+
+**Stance scale.** This is fixed and follows the spectrum of allies:
+
+| level | label |
+|---|---|
+| +2 | Active ally |
+| +1 | Ally |
+| 0 | Neutral |
+| −1 | Opponent |
+| −2 | Active opponent |
+| *(no row)* | Unknown |
+
+**Built-in link types.** Drew can rename and hide them and add his own. A built-in type can't be deleted while any link uses it.
+
+| name | inverse name | from → to |
+|---|---|---|
+| member of | members | person → org |
+| works at | staff | person → org |
+| leads | led by | person → org, campaign |
+| knows | knows *(symmetric)* | person ↔ person |
+| introduced | introduced by | person → person |
+| coalition partner | coalition partner *(symmetric)* | org ↔ org |
+| chapter of | chapters | org → org |
+| involved in | involves | person, org → campaign |
+| targets | targeted by | campaign → person, org |
+| attended | attendees | person → event |
+| hosted | hosted by | person, org → event |
+| part of | includes | event → campaign |
+| about | addressed by | campaign, event → issue |
+| represents | represented by | person → place |
+| based in | home to | person, org, event → place |
+| related to | related to *(symmetric)* | any ↔ any |
+
+**Suggested categories.** These are suggestions only; any text is allowed.
+- Org: nonprofit, union, faith community, mutual aid, tenant group, government body, business, school, coalition, media
+- Place: supervisorial district, council district, school district, neighborhood, city
+- Event: meeting, action, hearing, training, fundraiser, social
+- Campaign status: active, paused, won, lost
+
+## 5. Interface
+
+The main window is a three-column `NavigationSplitView`.
+
+### Sidebar
+- **Records:** People, Orgs, Campaigns, Events, Places, Issues, each with a count.
+- **Lists:**
+  - Follow-ups, with a badge showing the overdue count
+  - Going cold
+  - Recently touched
+  - Archive
+- **Tags**
+
+### Content column: the table
+This column is the spreadsheet.
+
+- **Table.** A SwiftUI `Table` for each kind, with multi-select.
+- **Columns.**
+  - the built-in fields that apply to the kind
+  - Last contact, Follow-up, Engagement and Tags
+  - every custom field, using `TableColumnForEach`
+  - optional "Stance: ‹issue›" columns, picked from the column menu
+- **Sorting and layout.** Any column can be sorted. Which columns show, their order and their widths are remembered per kind (`TableColumnCustomization`).
+- **Editing in place.**
+  - Return or a double-click edits a text cell.
+  - Tab moves to the next cell, and Esc cancels.
+  - Choice and date cells open pickers.
+- **Filter bar** above the table:
+  - text search (FTS)
+  - tag
+  - engagement at or above a level
+  - stance on an issue
+  - has an overdue follow-up
+  - include archived
+- **Bulk actions** for the selected rows, in the context menu and the Records menu:
+  - Add tag
+  - Link to…
+  - Set engagement
+  - Set stance on issue…
+  - Log interaction with selected
+  - Archive
+- **Empty state.** It teaches the three main shortcuts (⌘N, ⌘L, ⌘K).
+
+### Detail column (the selected record)
+- **Header:**
+  - name and kind icon
+  - engagement chip
+  - follow-up chip, red when overdue
+  - last contact
+- **Fields.** Built-in and custom fields, edited in place.
+- **Links.**
+  - Grouped by label as read from this record, for example "member of: Tenants United (co-chair)".
+  - Current links come first, and past ones are collapsed.
+  - Clicking a link opens that record.
+  - **+ Link** opens a picker:
+    - type-ahead search across all records
+    - link type, filtered to the types valid for the two kinds
+    - optional role and dates
+    - an inline "Create '‹text›' as new person/org/…"
+- **Stances** (people and orgs). One row per issue showing the current level. A disclosure shows its history. **+ Stance** adds one.
+- **Activity.** Interactions, newest first. **+ Log** opens Quick Log with this record filled in.
+- **Wiki.** Linked Obsidian notes. Clicking one opens it in Obsidian, and broken links are flagged with a "Relink…" button.
+- **Notes.** Free text.
+- **Kind-specific detail:**
+  - Issue records show the Spectrum view in place of the Stances section.
+  - Event records show attendees prominently.
+
+### Quick Log (⌘L)
+A sheet for logging an interaction from anywhere in the app.
+
+- Summary (focused first), type (defaults to 1:1), date and time (defaults to now).
+- A participants token field, with type-ahead over all records. The current selection is filled in.
+- Body text.
+- "Set follow-up," with a date and note, applied to some or all participants.
+- When an event record is a participant, a checkbox: "Add people as attendees" (creates `attended` links).
+- ⌘Return saves.
+
+### Jump / Link palette (⌘K)
+- Fuzzy search for any record by name or email.
+- Return opens the record.
+- ⌥Return links it to the current record, after asking for the link type.
+
+### Spectrum view (on issue records)
+- Five columns, from Active opponent to Active ally, plus an **Unknown** tray. The tray holds records linked to the issue (directly or through an `about` campaign or event) that have no stance yet.
+- People and orgs appear as chips.
+- Dragging a chip to another column records a new stance dated today. The old one stays in the history.
+- Filters: people or orgs, and tag.
+- It uses a diverging color scale and always shows text labels, so meaning never depends on color alone.
+
+### Smart lists
+- **Follow-ups.** Records with `followUpOn` today or within the next 7 days, plus everything overdue, soonest first. "Done" clears the follow-up and offers to log an interaction.
+- **Going cold.** People at Volunteer or above (adjustable) with no interaction in 45 days (adjustable), or none ever.
+- **Recently touched.** Records edited or contacted in the last 14 days.
+
+### Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| ⌘N | New record of the current kind |
+| ⇧⌘N | New record of any kind… |
+| ⌘L | Log interaction |
+| ⌘K | Jump / link palette |
+| ⌘F | Focus search |
+| ⌘1 … ⌘6 | People, Orgs, Campaigns, Events, Places, Issues |
+| ⌘⌫ | Archive |
+| ⇧⌘L | Lock |
+| ⌘, | Settings |
+
+### Lock screen
+The app icon, an "Unlock with Touch ID" button that prompts automatically when the screen appears, and "Use Recovery Key…".
+
+### Settings
+- **Security:** idle timeout, screen-share protection, Show Recovery Key.
+- **Lists:** the going-cold thresholds.
+- **Ladders:** edit the engagement levels.
+- **Link Types:** add, rename or hide.
+- **Custom Fields:** also editable from the table's column menu.
+- **Obsidian:** the vault folder.
+- **Backups:** how many automatic backups to keep, Export Encrypted Backup…, Restore from Backup….
+
+### Look and feel
+- Standard macOS 26 controls and materials, with no custom window chrome.
+- Dense, readable tables at spreadsheet density.
+- Light and dark mode.
+- Full keyboard navigation, and VoiceOver labels on chips and badges.
+
+## 6. Obsidian integration
+
+**Setup.** In Settings → Obsidian, Drew picks his vault folder once. It is stored as an app-scoped security bookmark. The vault name is the folder name, which is how Obsidian names vaults.
+
+**Linking a record to a note** (+ Link Note in the Wiki section):
+- Type-ahead over the `.md` file names in the vault, searched recursively, skipping `.obsidian/` and `.trash/`.
+- Results show the title (the file name without `.md`) and its folder.
+- Clicking a linked note opens `obsidian://open?vault=‹vault›&file=‹relative path›`, URL-encoded.
+- If the file has moved or been renamed, the link shows as broken and offers "Relink…".
+
+**One way only.** Links go from Roster to the wiki, never back. Drew may publish the wiki to crowdsource information, so Roster treats the vault as public:
+- Roster reads file names only and never reads note contents.
+- Roster never writes to the vault. It also offers no way to copy a link, name or ID that points back into the CRM.
+- Roster registers no URL scheme, so nothing in the wiki, or anywhere else, can open or point to a record.
+- The list of notes each record links to is stored only in the encrypted database.
+
+## 7. Getting data in and out
+
+**CSV import** (File → Import CSV…, or drop a `.csv` file on the window)
+- Handles exports from Excel, Numbers and Google Sheets: UTF-8 with or without a BOM, quoted fields, line breaks inside fields, and comma or semicolon separators.
+- Steps:
+  1. Choose the record kind.
+  2. Map each column to one of:
+     - a built-in field
+     - an existing custom field
+     - a new custom field
+     - tags (comma-separated)
+     - **a linked record**, which finds or creates records of a chosen kind and links them with a chosen link type (for example, an "Organization" column becomes orgs linked as "member of")
+     - ignore
+  3. Preview, with duplicate detection: email match first, then an exact name match within the kind. Each duplicate row offers Create, Merge or Skip.
+  4. Import, all in one transaction.
+
+**Exports**
+- CSV of the current table view, respecting its columns and filter.
+- JSON of the whole database.
+- vCard (nice-to-have, M8; see below).
+- Every export is plaintext, so each one needs Touch ID and shows a warning (§3).
+
+**vCard import and export** *(nice-to-have, M8)*
+
+*Import* (File → Import vCards…, or drop `.vcf` files on the window)
+- Reads `.vcf` files holding one contact or many, in vCard 3.0 or 4.0.
+- An export from Contacts.app works (select contacts, then File → Export → Export vCard…). That means Roster never needs permission to read Drew's address book.
+- Field mapping:
+
+  | vCard | Roster |
+  |---|---|
+  | FN / N | `name`; `sortName` as "Family, Given" |
+  | first EMAIL, TEL, URL, ADR | `email`, `phone`, `website`, `address` |
+  | extra EMAIL / TEL values | added to notes under "Other contact info" |
+  | ORG (+ TITLE) | an org record, found or created, linked with a link type chosen in the import sheet (default "works at"); TITLE becomes the link's role |
+  | CATEGORIES | tags |
+  | NOTE | added to notes |
+  | PHOTO, BDAY, everything else | ignored |
+
+- Preview and duplicate handling work the same as CSV: match on email, then exact name, with Create, Merge or Skip for each row.
+
+*Export* (File → Export vCards…, for the selected people or the current People view)
+- Writes one `.vcf` file in vCard 3.0, which works best with Contacts and phones.
+- Each card includes name, email, phone, website, address, and the current org and role. The org comes from a current "works at" link, or "member of" if there isn't one.
+- Notes are left out unless Drew ticks a checkbox. Tags, engagement, stances, follow-ups, custom fields and activity are never included. A vCard is something you hand to other people or apps, and those fields are Drew's private assessments.
+
+**Encrypted backups**
+- **Automatic.** Once a day, on lock or quit, GRDB's backup API writes an encrypted copy into the app container at `Backups/roster-YYYY-MM-DD.rosterbackup`. The last 14 are kept.
+- **Export Encrypted Backup…** Saves a copy anywhere Drew chooses. It uses the same key, so the recovery key opens it.
+- **Restore from Backup…**
+  1. Checks that the backup opens, using the current key or a recovery key entered for it.
+  2. Saves a safety backup of the current database.
+  3. Swaps the backup in.
+- **Moving to a new Mac.** Copy a backup over and unlock it with the recovery key.
+
+## 8. Platform and stack
+
+- **Platform.** macOS 26 (Tahoe) and later, built with Xcode 26 in the Swift 6 language mode.
+- **UI.** SwiftUI with Observation. AppKit only where SwiftUI can't do the job.
+- **Database.** GRDB.swift 7.x built against SQLCipher, using the official `SQLCipher.swift` package. Using SQLCipher with GRDB through SPM requires a GRDB fork whose `Package.swift` is edited as described in its "GRDB+SQLCipher" comments. That fork is vendored at `Vendor/GRDB.swift`.
+- **Apple frameworks.** LocalAuthentication, Security (Keychain) and CryptoKit.
+- **Project structure.**
+  - XcodeGen generates the Xcode project from `project.yml`.
+  - All non-UI logic lives in a local `RosterKit` package.
+  - Tests use Swift Testing.
+- **No other third-party dependencies.**
+- **Bundle IDs.**
+  - Release: `io.github.drewsiegler.roster`
+  - Debug: `io.github.drewsiegler.roster.debug`, which has its own sandbox container and Keychain item, so development never touches real data.
+- **Signing.** Drew's Apple Development team signs the app. The data-protection Keychain requires this.
+- **Drew's real copy.** A Release build installed to `/Applications` by `scripts/install.sh`.
+
+## 9. Milestones
+
+Each milestone ends with its acceptance criteria demonstrated, `swift test` passing, the app building, and `scripts/check-entitlements.sh` passing.
+
+### M0: Skeleton and encrypted store
+- [ ] XcodeGen project, app target, `RosterKit` package and vendored GRDB with SQLCipher (`Vendor/README.md` records the pinned versions)
+- [ ] Entitlements set up, and the scripts written: `build.sh`, `test.sh`, `check-entitlements.sh`, `install.sh`
+- [ ] Debug and Release configurations with separate bundle IDs
+- **Accept:**
+  - The app launches.
+  - A test proves the database file doesn't start with `SQLite format 3`, doesn't contain a known marker string inserted into it, and won't open without the key.
+  - `PRAGMA cipher_version` returns a version.
+  - FTS5 availability is checked, and the result is written into `Vendor/README.md`.
+  - The entitlements check passes, including its check that the app declares no URL schemes.
+
+### M1: Vault and lock
+- [ ] Onboarding that generates the key, shows the recovery key and confirms it was saved
+- [ ] `KeyStore` backed by the Keychain with `.userPresence`, plus an in-memory version for tests
+- [ ] Lock screen, every lock trigger, wiping the key on lock
+- [ ] Unlocking with the recovery key, which then stores the key in the Keychain again
+- [ ] Screen-share protection on every window
+- **Accept:**
+  - A fresh install goes through onboarding, then unlocks with Touch ID.
+  - After deleting the Keychain item (from the debug menu), the recovery key unlocks the app and the key is stored again.
+  - Locking the screen and the idle timer both lock the app.
+  - A `screencapture` of the window comes out blank while protection is on.
+
+### M2: Records and tables
+- [ ] The v1 migration, and creating, reading, updating and deleting records of every kind
+- [ ] A table for each kind with sorting, saved column layout and editing in place
+- [ ] Tags; archive, restore and delete forever
+- [ ] FTS search and the filter bar
+- [ ] Detail column with fields and notes
+- [ ] Debug-only "Generate sample data" using obviously fake names
+- **Accept:**
+  - Records of every kind can be created, edited and archived using only the keyboard.
+  - A search finds a word inside a note.
+  - 10,000 generated records scroll smoothly, and search returns in under 100 ms.
+
+### M3: Links
+- [ ] Built-in link types seeded, with the Link Types settings
+- [ ] Link picker with inline record creation, and the Links section with navigation
+- [ ] Bulk "Link to…", and the ⌘K palette
+- **Accept:**
+  - Twelve selected people can be linked to an org as "member of" in one action.
+  - The org then lists them under "members".
+  - A symmetric link shows on both records.
+  - Deleting a record forever removes its links.
+
+### M4: Activity and follow-ups
+- [ ] Interactions with participants, and the Quick Log sheet
+- [ ] Last contact; follow-ups
+- [ ] Smart lists: Follow-ups, Going cold, Recently touched
+- **Accept:**
+  - A meeting logged with 3 people and 1 org shows up on all four records and updates their last contact.
+  - A follow-up appears in the Follow-ups list and clears when marked Done.
+
+### M5: Ladders, custom fields and stances
+- [ ] Editable engagement ladders
+- [ ] Custom fields: the definitions UI, table columns, editing in the detail column, filtering and sorting
+- [ ] Issues and stances with history; stance columns in tables; the Spectrum view with drag
+- **Accept:**
+  - A "Neighborhood" choice column can be added and sorted.
+  - A stance change shows up in the history.
+  - Dragging in the Spectrum view creates a new stance dated today.
+
+### M6: Obsidian, import/export and backups
+- [ ] Vault picker and bookmark; wiki link picker; opening `obsidian://` links
+- [ ] CSV import with column mapping, duplicate handling and linked-record columns
+- [ ] CSV and JSON export
+- [ ] Automatic and manual encrypted backups, and restore
+- **Accept:**
+  - A messy sample CSV (with a BOM, quotes, line breaks inside fields and an Organization column) imports as people linked to orgs.
+  - Clicking a linked note opens it in Obsidian. Renaming that note in the vault makes the link show as broken, with "Relink…".
+  - Restoring a backup preserves everything.
+
+### M7: Polish
+- [ ] Empty states, onboarding copy, app icon
+- [ ] Every action available from a menu
+- [ ] VoiceOver pass, performance pass, Settings complete
+
+### M8: vCard import and export (nice-to-have, after v1)
+- [ ] vCard import with the field mapping, org linking and duplicate handling described in §7
+- [ ] vCard export of selected people, with the notes checkbox
+- [ ] Importing by dropping `.vcf` files on the window
+- **Accept:**
+  - A multi-contact `.vcf` exported from Contacts.app imports correctly: orgs are created and linked, extra emails go into notes, and duplicates are offered for merging.
+  - An exported `.vcf` opens in Contacts.app with the right name, email, phone, address, org and title. It contains no notes unless the checkbox was ticked.
+  - No Contacts permission prompt appears at any point, and no new entitlement was added.
+
+## 10. Later (not in v1)
+
+- **iPhone companion with sync.** This would need end-to-end encrypted CloudKit. Keeping `RosterKit` free of platform-specific code leaves the door open.
+- **A power-map view** (influence against stance), built from links and stances.
+- **Saved filtered views** in the sidebar.
+- **Pasting rows from a spreadsheet** (tab-separated) straight into a table.
+- **Sending a follow-up to Todoist** via its URL scheme. That text would then be stored in Todoist's cloud.
+- **Key rotation** (`PRAGMA rekey` plus a new recovery key).
+
+## 11. Open questions for Drew
+
+1. **Name.** "Roster" is a placeholder. Renaming later touches `project.yml` and the bundle IDs, so it's easiest to decide before M0.
+2. **Idle lock.** Is 5 minutes the right default?
+3. **Screen-share protection.** Should it be on by default? It also blanks your own screenshots of the app.
+4. **Going cold.** Are Volunteer and above with 45 days of no contact the right thresholds?
+5. **Org ladder.** Do the org engagement labels (Aware → Core partner) fit how you think about org relationships?
