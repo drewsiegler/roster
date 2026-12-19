@@ -1,9 +1,16 @@
 import Foundation
 import GRDB
+import Synchronization
 
 /// The encrypted database. The app holds one of these while it's unlocked and closes it on lock.
 public final class AppDatabase: Sendable {
     let pool: DatabasePool
+    private let observers = Mutex(Observers())
+
+    private struct Observers {
+        var isClosed = false
+        var ending: [UUID: @Sendable () -> Void] = [:]
+    }
 
     /// Opens the database at `url`, creating it if there isn't one yet, and brings its tables up to date.
     ///
@@ -16,11 +23,57 @@ public final class AppDatabase: Sendable {
         try DatabaseMigrator.roster.migrate(pool)
     }
 
-    /// Waits for running queries, moves the WAL into the main file, and closes every connection.
+    /// Ends every observation, waits for running queries, moves the WAL into the main file, and closes every connection.
     ///
     /// Don't call `pool.interrupt()` first. It also cancels the WAL step.
     public func close() throws {
+        let endings = observers.withLock { observers in
+            observers.isClosed = true
+            defer { observers.ending = [:] }
+            return observers.ending.values
+        }
+        for end in endings { end() }
+        // GRDB closes its read-only connections last, and those can't move the WAL. If this fails, nothing is lost:
+        // the WAL is encrypted too, and the next unlock reads it.
+        try? pool.barrierWriteWithoutTransaction { _ = try $0.checkpoint(.truncate) }
         try pool.close()
+    }
+
+    /// Fetches now and after every change to `tables`. The stream ends when the database closes.
+    ///
+    /// Values that arrive faster than they're read are skipped, except the newest.
+    func observe<Value: Equatable & Sendable>(
+        _ tables: [String], fetch: @escaping @Sendable (Database) throws -> Value
+    ) -> AsyncThrowingStream<Value, any Error> {
+        let (stream, continuation) = AsyncThrowingStream<Value, any Error>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let id = UUID()
+        let observation = ValueObservation.tracking(regions: tables.map { Table($0) }, fetch: fetch).removeDuplicates()
+        let started = observers.withLock { observers in
+            guard !observers.isClosed else { return false }
+            let cancellable = observation.start(
+                in: pool, scheduling: .async(onQueue: .global(qos: .userInitiated)),
+                onError: { continuation.finish(throwing: $0) },
+                onChange: { continuation.yield($0) })
+            observers.ending[id] = {
+                cancellable.cancel()
+                continuation.finish()
+            }
+            return true
+        }
+        guard started else {
+            continuation.finish()
+            return stream
+        }
+        // When the reader stops listening, the observation stops too.
+        continuation.onTermination = { [weak self] _ in
+            self?.observers.withLock { $0.ending.removeValue(forKey: id) }?()
+        }
+        return stream
+    }
+
+    /// Fills the search index again from the records, custom fields and interactions.
+    public func rebuildSearchIndex() throws {
+        try pool.write { try $0.execute(sql: SearchIndex.rebuild) }
     }
 
     /// The SQLCipher version, or nil if the wrong SQLite is linked.

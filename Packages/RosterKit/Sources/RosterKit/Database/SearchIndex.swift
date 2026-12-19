@@ -18,6 +18,27 @@ enum SearchIndex {
         INSERT INTO searchIndex (searchIndex, rank) VALUES ('secure-delete', 1);
         """
 
+    static let rebuild = """
+        DELETE FROM searchIndex;
+        DELETE FROM searchEntry;
+        INSERT INTO searchEntry (source, sourceId) SELECT 'record', id FROM record;
+        INSERT INTO searchEntry (source, sourceId)
+          SELECT 'fieldValue', fieldValue.recordId || '/' || fieldValue.fieldId
+          FROM fieldValue JOIN fieldDefinition ON fieldDefinition.id = fieldValue.fieldId
+          WHERE fieldDefinition.type IN ('text', 'longText');
+        INSERT INTO searchEntry (source, sourceId) SELECT 'interaction', id FROM interaction;
+        INSERT INTO searchIndex (rowid, name, sortName, email, notes)
+          SELECT searchEntry.id, record.name, record.sortName, record.email, record.notes
+          FROM searchEntry JOIN record ON record.id = searchEntry.sourceId WHERE searchEntry.source = 'record';
+        INSERT INTO searchIndex (rowid, fieldText)
+          SELECT searchEntry.id, fieldValue.value
+          FROM fieldValue JOIN searchEntry ON searchEntry.source = 'fieldValue'
+            AND searchEntry.sourceId = fieldValue.recordId || '/' || fieldValue.fieldId;
+        INSERT INTO searchIndex (rowid, summary, body)
+          SELECT searchEntry.id, interaction.summary, interaction.body
+          FROM searchEntry JOIN interaction ON interaction.id = searchEntry.sourceId WHERE searchEntry.source = 'interaction';
+        """
+
     static let triggers = """
         CREATE TRIGGER searchRecordInsert AFTER INSERT ON record BEGIN
           INSERT INTO searchEntry (source, sourceId) VALUES ('record', new.id);
