@@ -1,0 +1,26 @@
+import Foundation
+import GRDB
+
+/// The encrypted database. The app holds one of these while it's unlocked and closes it on lock.
+public final class AppDatabase: Sendable {
+    let pool: DatabasePool
+
+    /// Opens the database at `url`, creating it if there isn't one yet.
+    ///
+    /// Throws a `DatabaseError` with the code `SQLITE_NOTADB` if the file exists and `key` is not its key.
+    public init(url: URL, key: DatabaseKey) throws {
+        pool = try DatabasePool(
+            path: url.path(percentEncoded: false),
+            configuration: .encrypted(with: key)
+        )
+    }
+
+    public func close() throws {
+        try pool.close()
+    }
+
+    /// The SQLCipher version, or nil if the wrong SQLite is linked.
+    public func cipherVersion() throws -> String? {
+        try pool.read { try String.fetchOne($0, sql: "PRAGMA cipher_version") }
+    }
+}
