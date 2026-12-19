@@ -138,6 +138,10 @@ How they work:
   - the app builds
   - `check-entitlements.sh` passes
 - Show the command output as evidence rather than just saying it works. Tick the boxes in `docs/SPEC.md`.
+- **Check Drew's hands-on tests against the log before ticking a box.** "It worked" can mean only part of it was tried.
+  - Roster logs what made it lock: `/usr/bin/log show --last 30m --info --style compact --predicate 'subsystem == "io.github.drewsiegler.roster"'`.
+  - **Debug → Start Over** in the Debug app moves the test vault aside and goes back to onboarding.
+  - Give Drew menu paths, not shortcuts that end in punctuation.
 - Commit at green points with clear messages.
 - **Ask Drew before you:**
   - add an entitlement or a dependency
@@ -159,7 +163,7 @@ How they work:
 - **FTS5.** Check in M0 that the SQLCipher build includes FTS5 (`PRAGMA compile_options`). If it doesn't, tell Drew and fall back to indexed `LIKE` search behind the same search API.
 - **Touch ID in tests.** `.userPresence` Keychain items prompt the user, so keep them out of automated tests.
 - **Security-scoped bookmarks.** Wrap vault access in `startAccessingSecurityScopedResource()` / `stopAccessingSecurityScopedResource()`. If a bookmark is stale, refresh it.
-- **Screen-share protection.** `sharingType = .none` has to be applied to every window, including Settings and windows created later. Put `ScreenShareProtected` behind the content of every new scene and sheet. Check with `screencapture` on the running app: in Xcode's test runner a window can't go back from `.none`, though in the real app it can. Recheck after macOS updates, because developers have reported it failing on some versions.
+- **Screen-share protection.** `sharingType = .none` has to be applied to every window, including Settings and windows created later. Put `ScreenShareProtected` behind the content of every new scene and sheet. Check with `screencapture` on the running app: in Xcode's test runner a window can't go back from `.none`, though in the real app it can. Recheck after macOS updates, because developers have reported it failing on some versions. It doesn't cover the menu bar, which still shows up in captures, so never put record names or other user data in menu bar menus. Check pop-up and context menus too when M2 adds them.
 - **Don't call `pool.interrupt()` before closing the database.** It also cancels SQLite's last step of moving the WAL into the main file.
 - **Locking has to cover everything.** That means every window, sheet, popover and the Settings window. Any open import, export or restore sheet is cancelled on lock.
 - **Dynamic table columns** (custom fields and stance columns) use `TableColumnForEach`.
