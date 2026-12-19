@@ -77,6 +77,14 @@ struct RecordRepositoryTests {
         #expect(try current(record).phone == nil)
     }
 
+    /// A pasted address can have several lines, but a table row has one.
+    @Test func lineBreaksBecomeSpaces() throws {
+        let record = try records.create(.person, name: "Sample\nPerson")
+        #expect(record.name == "Sample Person")
+        try records.setText("1 Main St\r\n \n Apt 2 \nSpringfield\n", of: .address, for: [record.id])
+        #expect(try current(record).address == "1 Main St Apt 2 Springfield")
+    }
+
     @Test func onlyRealChangesMoveUpdatedAt() throws {
         let record = try records.create(.org, name: "Sample")
         var last = record.updatedAt

@@ -126,6 +126,169 @@ struct RecordsModelTests {
         #expect(try await eventually { model.selection.isEmpty && model.detail == nil })
     }
 
+    // MARK: Undo
+
+    private func openModelWithUndo(selecting record: Record? = nil) async throws -> (RecordsModel, UndoManager) {
+        let model = try await openModel(selecting: record)
+        let undoManager = UndoManager()
+        // In the app, everything between two mouse or key events undoes together. Tests have no events.
+        undoManager.groupsByEvent = false
+        model.undoManager = undoManager
+        return (model, undoManager)
+    }
+
+    @Test func undoAndRedoATypedField() async throws {
+        let record = try vault.records.create(.person, name: "Sample")
+        let (model, undo) = try await openModelWithUndo(selecting: record)
+        model.type("555-0100", in: .phone)
+        model.saveDrafts()
+        model.type("555-0199", in: .phone)
+        model.saveDrafts()
+        #expect(undo.undoMenuItemTitle == "Undo Phone Change")
+        undo.undo()
+        #expect(model.text(of: .phone) == "555-0100")
+        undo.undo()
+        #expect(model.text(of: .phone) == "")
+        #expect(!undo.canUndo)
+        undo.redo()
+        undo.redo()
+        #expect(model.text(of: .phone) == "555-0199")
+        #expect(try vault.records.record(id: record.id)?.phone == "555-0199")
+    }
+
+    @Test func undoAndRedoAChangeToSeveralRecords() async throws {
+        let ids = try ["A", "B", "C"].map { try vault.records.create(.person, name: $0).id }
+        try vault.records.setEngagement(1, for: [ids[0]])
+        let (model, undo) = try await openModelWithUndo()
+        func ranks() throws -> [Int?] { try ids.map { try vault.records.record(id: $0)?.engagementRank } }
+        model.setEngagement(4, for: ids)
+        #expect(try ranks() == [4, 4, 4])
+        undo.undo()
+        #expect(try ranks() == [1, nil, nil])
+        undo.redo()
+        #expect(try ranks() == [4, 4, 4])
+        #expect(undo.undoMenuItemTitle == "Undo Engagement Change")
+    }
+
+    @Test func undoAndRedoArchiving() async throws {
+        let ids = try ["A", "B"].map { try vault.records.create(.org, name: $0).id }
+        let (model, undo) = try await openModelWithUndo()
+        model.section = .kind(.org)
+        model.archive(ids)
+        #expect(try await eventually { model.rowsSection == .kind(.org) && model.rows.isEmpty })
+        undo.undo()
+        #expect(try await eventually { model.rows.count == 2 })
+        undo.redo()
+        #expect(try await eventually { model.rows.isEmpty })
+        model.restore([ids[0]])
+        #expect(try await eventually { model.rows.count == 1 })
+        #expect(undo.undoMenuItemTitle == "Undo Restore")
+        undo.undo()
+        #expect(try await eventually { model.rows.isEmpty })
+    }
+
+    /// Otherwise ⌘Z could change a row that's scrolled out of sight.
+    @Test func undoingSelectsWhatItChanged() async throws {
+        let first = try vault.records.create(.person, name: "First")
+        let second = try vault.records.create(.person, name: "Second")
+        let (model, undo) = try await openModelWithUndo(selecting: first)
+        model.edit(.email, to: "a@example.org", for: [first.id])
+        model.selection = [second.id]
+        undo.undo()
+        #expect(model.selection == [first.id])
+        #expect(model.detail?.email == nil)
+
+        // Another list doesn't show people, so its selection stays.
+        model.section = .kind(.org)
+        #expect(try await eventually { model.rowsSection == .kind(.org) })
+        undo.redo()
+        #expect(model.selection.isEmpty)
+        #expect(try vault.records.record(id: first.id)?.email == "a@example.org")
+    }
+
+    /// The notes undo their own typing while they're open. Afterward, all of it undoes at once.
+    @Test func notesCanBeUndoneAfterLeavingTheRecord() async throws {
+        let first = try vault.records.create(.person, name: "First")
+        let second = try vault.records.create(.person, name: "Second")
+        try vault.records.setNotes("Long story", for: first.id)
+        let (model, undo) = try await openModelWithUndo(selecting: first)
+        model.draftNotes("Oops")
+        model.saveDrafts()
+        model.draftNotes("Oops, gone")
+        #expect(!undo.canUndo)
+        model.selection = [second.id]
+        #expect(try vault.records.record(id: first.id)?.notes == "Oops, gone")
+        #expect(undo.undoMenuItemTitle == "Undo Notes Change")
+        undo.undo()
+        #expect(model.notes == "Long story")
+        #expect(model.detail?.id == first.id)
+        undo.redo()
+        #expect(model.notes == "Oops, gone")
+    }
+
+    /// Drew can type a phone number and go straight to a menu.
+    @Test func whatWasTypedFirstIsUndoneLast() async throws {
+        let record = try vault.records.create(.person, name: "Sample")
+        let (model, undo) = try await openModelWithUndo(selecting: record)
+        model.type("555-0100", in: .phone)
+        model.setEngagement(2, for: [record.id])
+        #expect(model.detail?.phone == "555-0100")
+        undo.undo()
+        #expect(model.detail?.engagementRank == nil)
+        #expect(model.detail?.phone == "555-0100")
+        undo.undo()
+        #expect(model.detail?.phone == nil)
+        #expect(!undo.canUndo)
+    }
+
+    @Test func changingNothingAddsNothingToUndo() async throws {
+        let record = try vault.records.create(.person, name: "Sample")
+        let (model, undo) = try await openModelWithUndo(selecting: record)
+        model.edit(.phone, to: " ", for: [record.id])
+        model.type("", in: .name)
+        model.saveDrafts()
+        model.selection = []
+        #expect(!undo.canUndo)
+    }
+
+    /// It holds names and numbers, and the recovery key screen shares the window's.
+    @Test func theUndoHistoryIsEmptyBeforeUnlockingAndAfterLocking() async throws {
+        let record = try vault.records.create(.person, name: "Sample")
+        let model = try await openModel(selecting: record)
+        let undo = UndoManager()
+        undo.registerUndo(withTarget: vault) { _ in }
+        model.undoManager = undo
+        #expect(!undo.canUndo)
+        model.edit(.phone, to: "555-0100", for: [record.id])
+        #expect(undo.canUndo)
+        undo.undo()
+        #expect(undo.canRedo)
+        model.type("555-0199", in: .phone)
+        model.close()
+        #expect(!undo.canUndo && !undo.canRedo)
+    }
+
+    // MARK: New records
+
+    @Test func aNewRecordCanBeTakenBackUntilSomethingIsInIt() async throws {
+        let model = try await openModel()
+        model.newRecord(.org)
+        let id = model.recordToName ?? ""
+        #expect(model.selection == [id])
+        model.type("Half a na", in: .name)
+        model.discardDraft(of: .name)
+        model.removeNewRecord()
+        #expect(model.selection.isEmpty)
+        #expect(try vault.records.record(id: id) == nil)
+
+        model.newRecord(.org)
+        let kept = model.recordToName ?? ""
+        model.edit(.email, to: "a@example.org", for: [kept])
+        model.removeNewRecord()
+        #expect(model.selection == [kept])
+        #expect(try vault.records.record(id: kept) != nil)
+    }
+
     // MARK: Locking
 
     @Test func closingDropsEverything() async throws {

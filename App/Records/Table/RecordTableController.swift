@@ -4,17 +4,44 @@ import RosterKit
 /// Shows records in an `NSTableView`. SwiftUI's `Table` is too slow with 10,000 rows.
 @MainActor
 final class RecordTableController: NSObject {
+    /// Everything the table shows.
+    struct Content {
+        var rows: [RecordRow] = []
+        /// Nil until the first list has loaded.
+        var section: RecordsModel.Section?
+        var selection: Set<String> = []
+        var levels: [RecordKind: [EngagementLevel]] = [:]
+    }
+
+    /// The text cell that's being edited.
+    struct Editing {
+        var id: String
+        var row: Int
+        var field: RecordField
+        var isNewRecord: Bool
+    }
+
     let scrollView = NSScrollView()
-    let table = NSTableView()
-    /// Called with record IDs when Drew selects something, but not when `update` does.
-    var onSelect: (Set<String>) -> Void = { _ in }
+    let table = RecordTableView()
+    /// Selecting and editing go here. Nil in tests that only look at the table.
+    weak var records: RecordsModel?
+    var protection: ScreenShareProtection?
+    /// Opens a cell's menu with the current choice over the cell. Tests replace it, because an open menu stops everything.
+    lazy var openMenu: (NSMenu, NSMenuItem?, NSRect) -> Void = { [weak self] menu, current, cell in
+        guard let table = self?.table else { return }
+        menu.popUp(positioning: current, at: cell.origin, in: table)
+    }
     /// How many single rows have been redrawn, for the tests.
     private(set) var reloadedRows = 0
 
-    private var rows: [RecordRow] = []
-    private var section: RecordsModel.Section?
-    private var selection: Set<String> = []
-    private var levels: [RecordKind: [EngagementLevel]] = [:]
+    var content = Content()
+    var editing: Editing?
+    /// What arrived while a cell was being edited. Rows move only when editing ends.
+    var pending: Content?
+    /// The open calendar.
+    var popover: NSPopover?
+    /// True while Tab goes from one cell to the next.
+    var isMovingEditor = false
     private var isUpdating = false
 
     override init() {
@@ -29,43 +56,73 @@ final class RecordTableController: NSObject {
         table.setAccessibilityLabel("Records")
         table.dataSource = self
         table.delegate = self
+        table.target = self
+        table.doubleAction = #selector(doubleClicked)
+        table.onReturn = { [weak self] in self?.editSelectedName() }
+        table.onWindow = { [weak self] in self?.records?.undoManager = $0?.undoManager }
         scrollView.documentView = table
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = true
         scrollView.autohidesScrollers = true
     }
 
-    func update(
-        rows newRows: [RecordRow], section newSection: RecordsModel.Section, selection newSelection: Set<String>,
-        levels newLevels: [RecordKind: [EngagementLevel]]
-    ) {
+    func update(_ new: Content) {
+        if let editing {
+            if new.section == content.section, new.selection == [editing.id] {
+                pending = new
+                return
+            }
+            // Drew went somewhere else, and the model has already saved what was typed.
+            stopEditing()
+        }
+        show(new)
+    }
+
+    func show(_ new: Content) {
         isUpdating = true
         defer { isUpdating = false }
-        let oldRows = rows
-        let isNewList = newSection != section
-        let isNewSelection = newSelection != selection
-        rows = newRows
-        section = newSection
-        selection = newSelection
+        let old = content
+        let isNewList = new.section != old.section
+        let showing = table.rows(in: table.visibleRect)
+        let wasInSight = table.selectedRowIndexes.contains { showing.contains($0) }
+        content = new
+        pending = nil
 
-        if isNewList || newLevels != levels {
-            levels = newLevels
-            if isNewList { setColumns(newSection.columns) }
+        if isNewList || new.levels != old.levels {
+            if isNewList {
+                popover?.close()
+                setColumns(new.section?.columns ?? [])
+            }
             table.reloadData()
-            if isNewList, !rows.isEmpty { table.scrollRowToVisible(0) }
-        } else if oldRows.count == rows.count, zip(oldRows, rows).allSatisfy({ $0.id == $1.id }) {
-            let changed = IndexSet(rows.indices.filter { rows[$0] != oldRows[$0] })
-            if !changed.isEmpty {
-                table.reloadData(forRowIndexes: changed, columnIndexes: IndexSet(table.tableColumns.indices))
-                reloadedRows += changed.count
+            if isNewList, !new.rows.isEmpty { table.scrollRowToVisible(0) }
+        } else if old.rows.count == new.rows.count, zip(old.rows, new.rows).allSatisfy({ $0.id == $1.id }) {
+            for row in new.rows.indices where new.rows[row] != old.rows[row] {
+                redraw(row)
+                reloadedRows += 1
             }
         } else {
             table.reloadData()
         }
 
-        let selected = selection.isEmpty ? IndexSet() : IndexSet(rows.indices.filter { selection.contains(rows[$0].id) })
+        let selection = new.selection
+        let selected = selection.isEmpty ? IndexSet() : IndexSet(new.rows.indices.filter { selection.contains(new.rows[$0].id) })
         if table.selectedRowIndexes != selected { table.selectRowIndexes(selected, byExtendingSelection: false) }
-        if isNewSelection, let first = selected.first { table.scrollRowToVisible(first) }
+        // A row that was in sight stays in sight when a change moves it.
+        if selection != old.selection || wasInSight, let first = selected.first { table.scrollRowToVisible(first) }
+    }
+
+    /// Writes a row's text again without replacing its views.
+    func redraw(_ row: Int) {
+        for (index, column) in table.tableColumns.enumerated() {
+            guard let cell = table.view(atColumn: index, row: row, makeIfNecessary: false) as? RecordCellView else { continue }
+            cell.textField?.stringValue = text(column, row: row)
+        }
+    }
+
+    func field(_ column: NSTableColumn) -> RecordField? { RecordField(rawValue: column.identifier.rawValue) }
+
+    private func text(_ column: NSTableColumn, row: Int) -> String {
+        field(column).map { content.rows[row].display($0, levels: content.levels) } ?? ""
     }
 
     private func setColumns(_ fields: [RecordField]) {
@@ -81,34 +138,18 @@ final class RecordTableController: NSObject {
 }
 
 extension RecordTableController: NSTableViewDataSource, NSTableViewDelegate {
-    func numberOfRows(in table: NSTableView) -> Int { rows.count }
+    func numberOfRows(in table: NSTableView) -> Int { content.rows.count }
 
     func tableView(_ table: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
-        guard let column, let field = RecordField(rawValue: column.identifier.rawValue), rows.indices.contains(row) else { return nil }
-        let cell = table.makeView(withIdentifier: column.identifier, owner: nil) as? NSTableCellView ?? makeCell(column.identifier)
-        cell.textField?.stringValue = rows[row].display(field, levels: levels)
+        guard let column, content.rows.indices.contains(row) else { return nil }
+        let cell = table.makeView(withIdentifier: column.identifier, owner: nil) as? RecordCellView ?? RecordCellView(identifier: column.identifier)
+        cell.textField?.stringValue = text(column, row: row)
         return cell
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {
         guard !isUpdating else { return }
-        selection = Set(table.selectedRowIndexes.filter(rows.indices.contains).map { rows[$0].id })
-        onSelect(selection)
-    }
-
-    private func makeCell(_ identifier: NSUserInterfaceItemIdentifier) -> NSTableCellView {
-        let cell = NSTableCellView()
-        cell.identifier = identifier
-        let text = NSTextField(labelWithString: "")
-        text.lineBreakMode = .byTruncatingTail
-        text.translatesAutoresizingMaskIntoConstraints = false
-        cell.addSubview(text)
-        cell.textField = text
-        NSLayoutConstraint.activate([
-            text.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 2),
-            text.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -2),
-            text.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
-        ])
-        return cell
+        content.selection = Set(table.selectedRowIndexes.filter(content.rows.indices.contains).map { content.rows[$0].id })
+        records?.selection = content.selection
     }
 }

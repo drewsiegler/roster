@@ -14,6 +14,7 @@ final class AppModel {
     /// What the main window shows. It only exists while Roster is unlocked.
     private(set) var records: RecordsModel?
 
+    @ObservationIgnored private let undoneText = UndoneTextReporter()
     @ObservationIgnored private let keyStore: KeychainKeyStore
     @ObservationIgnored private var lockMonitor: LockMonitor?
     private static let logger = Logger(subsystem: "io.github.drewsiegler.roster", category: "lock")

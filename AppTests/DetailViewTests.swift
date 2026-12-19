@@ -66,6 +66,40 @@ struct DetailViewTests {
         window.close()
     }
 
+    /// macOS doesn't say when undo changes the text, so without help the screen and the database would disagree.
+    @Test func undoneTypingInTheNotesIsSavedToo() async throws {
+        let notes = try await notesView()
+        window.makeFirstResponder(notes)
+        type("Hello there", into: notes)
+        #expect(try await eventually { try vault.records.record(id: record.id)?.notes == "Hello there" })
+        let undo = try #require(notes.undoManager)
+        // It has to work when the cursor is somewhere else by then.
+        window.makeFirstResponder(nil)
+        undo.undo()
+        #expect(notes.string == "")
+        #expect(records.notes == "")
+        #expect(try await eventually { try vault.records.record(id: record.id)?.notes == "" })
+        undo.redo()
+        #expect(records.notes == "Hello there")
+        window.close()
+    }
+
+    @Test func undoneTypingInAFieldIsNotSaved() async throws {
+        _ = try await notesView()
+        let field = views(NSTextField.self).filter(\.isEditable)[3]
+        window.makeFirstResponder(field)
+        let editor = try #require(window.fieldEditor(false, for: field) as? NSTextView)
+        type("555-0100", into: editor)
+        #expect(records.text(of: .phone) == "555-0100")
+        editor.undoManager?.undo()
+        #expect(editor.string == "")
+        #expect(records.text(of: .phone) == "")
+        window.makeFirstResponder(nil)
+        records.close()
+        #expect(try vault.reopened().record(id: record.id)?.phone == nil)
+        window.close()
+    }
+
     /// These send text to other parts of macOS, which can keep it or send it off the Mac.
     @Test func macOSDoesNotReadWhatIsTyped() async throws {
         let notes = try await notesView()

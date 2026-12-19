@@ -39,8 +39,8 @@ final class RecordsModel {
     private(set) var levels: [RecordKind: [EngagementLevel]] = [:]
     /// The selected record, if exactly one is selected.
     private(set) var detail: Record?
-    /// Goes up when the detail column should put the cursor in the name.
-    private(set) var nameFocusRequests = 0
+    /// A record that was just added, until the table starts editing its name.
+    var recordToName: String?
     /// True while the window asks what kind of record to add.
     var isPickingKind = false
     /// Something that went wrong, in words for Drew.
@@ -55,10 +55,22 @@ final class RecordsModel {
     /// What's been typed but not saved.
     private var drafts: [DraftKey: String] = [:]
 
+    /// The window's, so record changes and typing in the notes undo in the order Drew made them. It holds names and
+    /// numbers, and the recovery key was typed in the same window, so it starts empty and `close()` empties it.
+    @ObservationIgnored weak var undoManager: UndoManager? {
+        didSet {
+            guard undoManager !== oldValue else { return }
+            oldValue?.removeAllActions()
+            undoManager?.removeAllActions()
+        }
+    }
+
     @ObservationIgnored private let database: AppDatabase
     @ObservationIgnored private let records: RecordRepository
     @ObservationIgnored private var sorts: [String: RecordSort] = [:]
-    @ObservationIgnored private var newRecordID: String?
+    @ObservationIgnored private var newRecord: Record?
+    /// The selected record and its notes, as they were when it was selected or last undone.
+    @ObservationIgnored private var notesToUndo: (id: String, notes: String)?
     @ObservationIgnored private var isClosed = false
     @ObservationIgnored private var rowsTask: Task<Void, Never>?
     @ObservationIgnored private var detailTask: Task<Void, Never>?
@@ -84,7 +96,11 @@ final class RecordsModel {
         saveDrafts()
         isClosed = true
         for task in [rowsTask, detailTask, notesTask].compactMap(\.self) + sidebarTasks { task.cancel() }
+        undoManager = nil
         drafts = [:]
+        newRecord = nil
+        recordToName = nil
+        notesToUndo = nil
         selection = []
         detail = nil
         query = RecordQuery()
@@ -128,7 +144,7 @@ final class RecordsModel {
             model.rows = rows
             model.rowsSection = section
             // Only a new list drops what it isn't showing. An edit that takes a record out of a search leaves it open.
-            if isFirst { model.selection.formIntersection(Set(rows.map(\.id) + [model.newRecordID].compactMap(\.self))) }
+            if isFirst { model.selection.formIntersection(Set(rows.map(\.id) + [model.newRecord?.id].compactMap(\.self))) }
             isFirst = false
         }
     }
@@ -136,9 +152,11 @@ final class RecordsModel {
     private func selectionChanged() {
         guard !isClosed else { return }
         saveDrafts()
-        if let newRecordID, !selection.contains(newRecordID) { self.newRecordID = nil }
+        registerUndoForNotes()
+        if let newRecord, !selection.contains(newRecord.id) { self.newRecord = nil }
         detailTask?.cancel()
         reloadDetail()
+        notesToUndo = detail.map { ($0.id, $0.notes) }
         guard let detail else { return }
         // The stream only says that something changed. Reading again means an older value can't overwrite a newer one.
         detailTask = follow(records.observeRecord(id: detail.id)) { model, _ in model.reloadDetail() }
@@ -165,25 +183,79 @@ final class RecordsModel {
             section = .kind(kind)
             // Anything that filters the list would hide it.
             query = RecordQuery(kind: kind, sort: query.sort)
-            newRecordID = record.id
+            newRecord = record
             selection = [record.id]
-            nameFocusRequests += 1
+            recordToName = record.id
         }
     }
 
-    /// True until something else is selected.
-    func isNewRecord(_ id: String) -> Bool { id == newRecordID }
+    /// Takes back the record that was just added, unless something has been saved in it.
+    func removeNewRecord() {
+        guard !isClosed, let newRecord else { return }
+        attempt(Problem.saving) {
+            if try records.removeUntouched(newRecord) { selection.remove(newRecord.id) }
+        }
+    }
 
     func edit(_ field: RecordField, to value: String?, for ids: [String]) {
-        guard !isClosed else { return }
-        attempt(Problem.saving) { try records.setText(value, of: field, for: ids) }
-        reloadDetail()
+        change("\(field.title) Change") { try $0.setText(value, of: field, for: ids) }
     }
 
     func setEngagement(_ rank: Int?, for ids: [String]) {
+        change("Engagement Change") { try $0.setEngagement(rank, for: ids) }
+    }
+
+    func archive(_ ids: [String]) {
+        change("Archive") { try $0.archive(ids) }
+    }
+
+    func restore(_ ids: [String]) {
+        change("Restore") { try $0.restore(ids) }
+    }
+
+    // MARK: Undo
+
+    /// - Parameter name: What the Edit menu says after "Undo". The menu bar can't be hidden from a screen share, so this
+    ///   never has anything from a record in it.
+    private func change(_ name: String, _ work: (RecordRepository) throws -> RecordChange) {
         guard !isClosed else { return }
-        attempt(Problem.saving) { try records.setEngagement(rank, for: ids) }
+        // What's typed came first, so it has to be undone last.
+        saveDrafts()
+        attempt(Problem.saving) { registerUndo(name, for: try work(records)) }
         reloadDetail()
+    }
+
+    private func registerUndo(_ name: String, for change: RecordChange) {
+        guard !change.isEmpty else { return }
+        registerUndo(name) { try $0.apply(change) }
+    }
+
+    private func registerUndo(_ name: String, _ work: @escaping (RecordRepository) throws -> RecordChange) {
+        guard let undoManager else { return }
+        undoManager.beginUndoGrouping()
+        undoManager.registerUndo(withTarget: self) { $0.undo(name, work) }
+        undoManager.setActionName(name)
+        undoManager.endUndoGrouping()
+    }
+
+    /// Undoes or redoes. Whatever is registered while this runs becomes the opposite of it.
+    private func undo(_ name: String, _ work: (RecordRepository) throws -> RecordChange) {
+        guard !isClosed else { return }
+        attempt(Problem.saving) {
+            let opposite = try work(records)
+            registerUndo(name, for: opposite)
+            reloadDetail()
+            notesToUndo = detail.map { ($0.id, $0.notes) }
+            let showing = opposite.recordIDs.intersection(rows.map(\.id))
+            if !showing.isEmpty, section == rowsSection { selection = showing }
+        }
+    }
+
+    /// The notes undo their own typing while they're open. This makes all of it one step once they aren't.
+    private func registerUndoForNotes() {
+        // `detail` may already be the next record.
+        guard let (id, notes) = notesToUndo, let saved = try? records.record(id: id), saved.notes != notes else { return }
+        registerUndo("Notes Change") { try $0.setNotes(notes, for: id) }
     }
 
     // MARK: Typing in the detail column
@@ -215,6 +287,12 @@ final class RecordsModel {
         }
     }
 
+    /// Forgets what's typed in a field.
+    func discardDraft(of field: RecordField) {
+        guard let detail else { return }
+        drafts[DraftKey(recordID: detail.id, field: field)] = nil
+    }
+
     func saveDrafts() {
         save { _ in true }
     }
@@ -228,7 +306,7 @@ final class RecordsModel {
             attempt(Problem.saving) {
                 do {
                     if let field = key.field {
-                        try records.setText(text, of: field, for: [key.recordID])
+                        registerUndo("\(field.title) Change", for: try records.setText(text, of: field, for: [key.recordID]))
                     } else {
                         try records.setNotes(text, for: key.recordID)
                     }

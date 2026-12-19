@@ -22,7 +22,7 @@ struct RecordTableTests {
         case .archive: RecordQuery(scope: .archivedOnly)
         case .tag(let id): RecordQuery(tagID: id)
         }
-        controller.update(rows: try vault.records.rows(query), section: section, selection: selection, levels: [:])
+        controller.update(.init(rows: try vault.records.rows(query), section: section, selection: selection))
         controller.table.layoutSubtreeIfNeeded()
     }
 
@@ -52,19 +52,20 @@ struct RecordTableTests {
     }
 
     /// The same people stay selected when an edit moves them to other rows.
-    @Test func theSelectionFollowsTheRecords() throws {
+    @Test func theSelectionFollowsTheRecords() async throws {
         let ids = try ["Alpha", "Beta", "Gamma"].map { try vault.records.create(.person, name: $0).id }
-        var reported: [Set<String>] = []
-        controller.onSelect = { reported.append($0) }
+        let records = RecordsModel(database: vault.database)
+        #expect(try await eventually { records.rows.count == 3 })
+        controller.records = records
         try show(selection: [ids[0]])
         #expect(controller.table.selectedRowIndexes == [0])
         try vault.records.setText("Zeta", of: .name, for: [ids[0]])
         try show(selection: [ids[0]])
         #expect(controller.table.selectedRowIndexes == [2])
-        #expect(reported.isEmpty)
+        #expect(records.selection.isEmpty)
 
         controller.table.selectRowIndexes([0, 1], byExtendingSelection: false)
-        #expect(reported == [[ids[1], ids[2]]])
+        #expect(records.selection == [ids[1], ids[2]])
     }
 
     @Test func aRecordSelectedElsewhereScrollsIntoView() throws {
@@ -73,6 +74,27 @@ struct RecordTableTests {
         #expect(!controller.table.rows(in: controller.table.visibleRect).contains(59))
         try show(selection: [ids[59]])
         #expect(controller.table.rows(in: controller.table.visibleRect).contains(59))
+    }
+
+    @Test func aNewListStartsAtTheTopLeft() throws {
+        for number in 0..<60 { _ = try vault.records.create(.person, name: "Sample \(number)") }
+        _ = try vault.records.create(.org, name: "Org")
+        try show()
+        controller.table.scrollRowToVisible(59)
+        controller.table.scrollColumnToVisible(controller.table.numberOfColumns - 1)
+        #expect(controller.table.visibleRect.minX > 0)
+        try show(.kind(.org))
+        #expect(controller.table.visibleRect.minX == 0)
+        #expect(controller.table.rows(in: controller.table.visibleRect).contains(0))
+    }
+
+    @Test func longTextEndsWithDots() throws {
+        _ = try vault.records.create(.person, name: String(repeating: "Long ", count: 60))
+        try show()
+        let cell = controller.table.view(atColumn: 0, row: 0, makeIfNecessary: true) as? NSTableCellView
+        #expect(cell?.textField?.lineBreakMode == .byTruncatingTail)
+        #expect(cell?.textField?.cell?.isScrollable == false)
+        #expect(cell?.textField?.usesSingleLineMode == true)
     }
 
     /// Redrawing everything would close an open editor and lose the scroll position.

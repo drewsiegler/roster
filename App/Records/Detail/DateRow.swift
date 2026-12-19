@@ -26,16 +26,20 @@ struct DateRow: View {
         }
     }
 
-    private var date: Date? {
+    private var date: Date? { Self.date(value, isDay: isDay) }
+
+    private func set(_ date: Date) { value = Self.text(date, isDay: isDay) }
+
+    static func date(_ value: String?, isDay: Bool) -> Date? {
         value.flatMap { isDay ? Timestamp.date(fromDay: $0) : Timestamp.date(from: $0) }
     }
 
-    private func set(_ date: Date) {
-        value = isDay ? Timestamp.day(from: date) : Timestamp.string(from: date)
+    static func text(_ date: Date, isDay: Bool) -> String {
+        isDay ? Timestamp.day(from: date) : Timestamp.string(from: date)
     }
 
     /// Events rarely start at 3:47.
-    private static var nextHour: Date {
+    static var nextHour: Date {
         Calendar.current.nextDate(after: .now, matching: DateComponents(minute: 0), matchingPolicy: .nextTime) ?? .now
     }
 }

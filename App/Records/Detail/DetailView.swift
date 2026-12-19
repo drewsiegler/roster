@@ -53,9 +53,6 @@ private struct RecordDetailView: View {
         .autocorrectionDisabled()
         .writingToolsBehavior(.disabled)
         .onChange(of: focus) { records.saveDrafts() }
-        .onChange(of: records.nameFocusRequests, initial: true) {
-            if records.isNewRecord(record.id) { focus = .field(.name) }
-        }
     }
 
     private var header: some View {
@@ -81,6 +78,7 @@ private struct RecordDetailView: View {
         switch field {
         case .engagement:
             EngagementPicker(levels: records.levels[record.kind] ?? [], rank: record.engagementRank) {
+                leaveTextField()
                 records.setEngagement($0, for: [record.id])
             }
         case .status:
@@ -137,6 +135,14 @@ private struct RecordDetailView: View {
 
     /// For menus and dates, which save as soon as they change.
     private func value(_ field: RecordField) -> Binding<String?> {
-        Binding { record.row[field] } set: { records.edit(field, to: $0, for: [record.id]) }
+        Binding { record.row[field] } set: {
+            leaveTextField()
+            records.edit(field, to: $0, for: [record.id])
+        }
+    }
+
+    /// A text field has its own undo history, so while the cursor is in one, ⌘Z can't undo a menu or a date.
+    private func leaveTextField() {
+        if case .field = focus { focus = nil }
     }
 }

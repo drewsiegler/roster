@@ -12,7 +12,8 @@ public enum RecordError: Error, Equatable {
     case notArchived
 }
 
-/// Reads and changes records. A change to several records happens to all of them or to none.
+/// Reads and changes records. A change to several records happens to all of them or to none, and gives back the change
+/// that undoes it.
 public struct RecordRepository: Sendable {
     let database: AppDatabase
     private let now: @Sendable () -> Date
@@ -60,23 +61,26 @@ public struct RecordRepository: Sendable {
     }
 
     /// Sets a text, date or status field. Blank text clears it.
-    public func setText(_ value: String?, of field: RecordField, for ids: [String]) throws {
+    @discardableResult
+    public func setText(_ value: String?, of field: RecordField, for ids: [String]) throws -> RecordChange {
         let value = Self.cleaned(value)
         if field == .name, value == nil { throw RecordError.emptyName }
-        try database.pool.write { db in
+        return try database.pool.write { db in
             for kind in try Self.kinds(db, ids) {
                 try Self.check(value, of: field, for: kind)
             }
-            try set(db, field.column!, to: value, for: ids)
+            return try set(db, field.column!, to: value, for: ids)
         }
     }
 
-    public func setNotes(_ notes: String, for id: String) throws {
+    @discardableResult
+    public func setNotes(_ notes: String, for id: String) throws -> RecordChange {
         try database.pool.write { try set($0, "notes", to: notes, for: [id]) }
     }
 
     /// - Parameter rank: Negative for the orgs' adversarial ladder. Nil for no level.
-    public func setEngagement(_ rank: Int?, for ids: [String]) throws {
+    @discardableResult
+    public func setEngagement(_ rank: Int?, for ids: [String]) throws -> RecordChange {
         try database.pool.write { db in
             for kind in try Self.kinds(db, ids) {
                 guard RecordField.fields(for: kind).contains(.engagement) else { throw RecordError.fieldDoesNotApply }
@@ -85,22 +89,50 @@ public struct RecordRepository: Sendable {
                     throw RecordError.unknownLevel
                 }
             }
-            try set(db, "engagementRank", to: rank, for: ids)
+            return try set(db, "engagementRank", to: rank, for: ids)
         }
+    }
+
+    /// Runs a change that another call gave back.
+    @discardableResult
+    public func apply(_ change: RecordChange) throws -> RecordChange {
+        try database.pool.write { try set($0, change.column, to: change.values) }
     }
 
     // MARK: Archiving and deleting
 
-    public func archive(_ ids: [String]) throws {
+    @discardableResult
+    public func archive(_ ids: [String]) throws -> RecordChange {
         try database.pool.write { db in
-            try db.execute(
-                sql: "UPDATE record SET archivedAt = ?, updatedAt = ? WHERE id IN (SELECT value FROM json_each(?)) AND archivedAt IS NULL",
-                arguments: [timestamp, timestamp, Self.json(ids)])
+            // Records in the Archive keep the date they went in.
+            let sql = "SELECT id FROM record WHERE id IN (SELECT value FROM json_each(?)) AND archivedAt IS NULL"
+            return try set(db, "archivedAt", to: timestamp, for: try String.fetchAll(db, sql: sql, arguments: [Self.json(ids)]))
         }
     }
 
-    public func restore(_ ids: [String]) throws {
-        try database.pool.write { try set($0, "archivedAt", to: String?.none, for: ids) }
+    @discardableResult
+    public func restore(_ ids: [String]) throws -> RecordChange {
+        try database.pool.write { try set($0, "archivedAt", to: nil, for: ids) }
+    }
+
+    /// Takes back a new record, as long as nothing has been put in it or linked to it.
+    ///
+    /// - Parameter record: The record the way `create` returned it.
+    /// - Returns: False if it was kept. Deleting a record with anything in it has to go through the Archive.
+    public func removeUntouched(_ record: Record) throws -> Bool {
+        try database.pool.write { db in
+            guard try Self.fetchRecord(db, id: record.id) == record else { return false }
+            let used = """
+                SELECT EXISTS (SELECT 1 FROM link WHERE :id IN (fromId, toId))
+                OR EXISTS (SELECT 1 FROM stance WHERE :id IN (recordId, issueId))
+                OR EXISTS (SELECT 1 FROM interactionParticipant WHERE recordId = :id)
+                OR EXISTS (SELECT 1 FROM fieldValue WHERE recordId = :id)
+                OR EXISTS (SELECT 1 FROM wikiLink WHERE recordId = :id)
+                """
+            if try Bool.fetchOne(db, sql: used, arguments: ["id": record.id]) == true { return false }
+            try db.execute(sql: "DELETE FROM record WHERE id = ?", arguments: [record.id])
+            return true
+        }
     }
 
     /// What deleting these records forever would take with them.
@@ -142,10 +174,11 @@ public struct RecordRepository: Sendable {
 
     // MARK: Helpers
 
-    /// Trims the text. Nil if nothing is left.
+    /// Trims the text and puts it on one line. Nil if nothing is left.
     static func cleaned(_ text: String?) -> String? {
-        guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
-        return text
+        let lines = (text ?? "").split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let line = lines.filter { !$0.isEmpty }.joined(separator: " ")
+        return line.isEmpty ? nil : line
     }
 
     static func json(_ ids: [String]) -> String {
@@ -168,10 +201,28 @@ public struct RecordRepository: Sendable {
         }
     }
 
-    /// Writes one column. Records that already have this value are left alone, so `updatedAt` only moves for real changes.
-    private func set(_ db: Database, _ column: String, to value: (any DatabaseValueConvertible)?, for ids: [String]) throws {
-        try db.execute(
-            sql: "UPDATE record SET \(column) = ?, updatedAt = ? WHERE id IN (SELECT value FROM json_each(?)) AND \(column) IS NOT ?",
-            arguments: [value, timestamp, Self.json(ids), value])
+    private func set(_ db: Database, _ column: String, to value: (any DatabaseValueConvertible)?, for ids: [String]) throws -> RecordChange {
+        let value = value?.databaseValue ?? .null
+        return try set(db, column, to: Dictionary(ids.map { ($0, value) }) { first, _ in first })
+    }
+
+    /// Writes one column. Records that already have their value are left alone, so `updatedAt` only moves for real changes.
+    ///
+    /// - Returns: The old values.
+    private func set(_ db: Database, _ column: String, to values: [String: DatabaseValue]) throws -> RecordChange {
+        var old: [String: DatabaseValue] = [:]
+        let sql = "SELECT id, \(column) FROM record WHERE id IN (SELECT value FROM json_each(?))"
+        let rows = try Row.fetchCursor(db, sql: sql, arguments: [Self.json(Array(values.keys))])
+        while let row = try rows.next() {
+            let id: String = row[0]
+            let value: DatabaseValue = row[1]
+            if value != values[id] { old[id] = value }
+        }
+        for (value, ids) in Dictionary(grouping: old.keys, by: { values[$0]! }) {
+            try db.execute(
+                sql: "UPDATE record SET \(column) = ?, updatedAt = ? WHERE id IN (SELECT value FROM json_each(?))",
+                arguments: [value, timestamp, Self.json(ids)])
+        }
+        return RecordChange(column: column, values: old)
     }
 }

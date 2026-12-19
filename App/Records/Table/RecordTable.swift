@@ -5,16 +5,23 @@ import SwiftUI
 /// Puts `RecordTableController`'s table in a SwiftUI view.
 struct RecordTable: NSViewRepresentable {
     let records: RecordsModel
+    @Environment(AppModel.self) private var model: AppModel?
 
     func makeCoordinator() -> RecordTableController { RecordTableController() }
 
     func makeNSView(context: Context) -> NSScrollView {
-        context.coordinator.onSelect = { [weak records] in records?.selection = $0 }
+        context.coordinator.records = records
+        context.coordinator.protection = model?.protection
         return context.coordinator.scrollView
     }
 
     func updateNSView(_ view: NSScrollView, context: Context) {
         guard let section = records.rowsSection else { return }
-        context.coordinator.update(rows: records.rows, section: section, selection: records.selection, levels: records.levels)
+        let controller = context.coordinator
+        controller.update(.init(rows: records.rows, section: section, selection: records.selection, levels: records.levels))
+        // Not during a SwiftUI update, because it moves the keyboard and changes the model.
+        if records.recordToName != nil { Task { controller.nameNewRecord() } }
     }
+
+    static func dismantleNSView(_ view: NSScrollView, coordinator: RecordTableController) { coordinator.close() }
 }
