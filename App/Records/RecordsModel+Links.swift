@@ -58,6 +58,35 @@ extension RecordsModel {
 
     // MARK: Changing links
 
+    /// Opens the Link sheet for the selected records.
+    func askToLink() {
+        let targets = targets
+        guard !targets.isEmpty else { return }
+        saveDrafts()
+        attempt(Problem.reading) {
+            let search = RecordSearch(
+                try records.nameIndex(includingArchived: false), canCreate: true, excluding: targets.count == 1 ? targets[0].id : nil)
+            sheet = .link(try Linking(targets, linkRepository, search: search))
+        }
+    }
+
+    /// - Returns: False if something has to be put right first. The sheet says what.
+    func link(_ linking: Linking) -> Bool {
+        guard let chosen = linking.target, let label = linking.label else { return false }
+        let target: LinkTarget = switch chosen {
+        case .record(let match): .record(match.id)
+        case .new(let kind, let name): .new(kind, name: name)
+        }
+        linking.complaint = changeLinks("Link") { try linkRepository.link(linking.ids, to: target, as: label, try linking.draft.details) }
+        return linking.complaint == nil
+    }
+
+    var canEditLinks: Bool { detail != nil && !links.isEmpty }
+
+    func askToEditLinks() {
+        if canEditLinks { sheet = .editLinks }
+    }
+
     /// - Returns: What's wrong with the details, or nil if they're saved.
     func updateLink(_ id: String, to draft: LinkDraft) -> String? {
         changeLinks("Link Change") { try linkRepository.update(id, to: try draft.details) }

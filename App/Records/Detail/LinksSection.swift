@@ -14,7 +14,7 @@ struct LinksSection: View {
 
     var body: some View {
         let groups = LinkGroups(records.links)
-        Section("Links") {
+        Section {
             if records.links.isEmpty { Text("No links yet.").foregroundStyle(.secondary) }
             ForEach(groups.current) { group in
                 VStack(alignment: .leading, spacing: 6) {
@@ -40,6 +40,14 @@ struct LinksSection: View {
                     if isPastShowing { rows(groups.past, isWhole: isPastWhole) { isPastWhole = true } }
                 }
             }
+        } header: {
+            HStack {
+                Text("Links")
+                Spacer()
+                Button("Link", systemImage: "plus") { records.askToLink() }
+                    .buttonStyle(.borderless)
+                    .font(.callout)
+            }
         }
     }
 
@@ -63,8 +71,8 @@ private struct LinkRow: View {
                     .frame(width: 18)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title)
-                    if let caption { Text(caption).font(.caption).foregroundStyle(.secondary) }
+                    Text(link.title)
+                    if let caption = link.caption { Text(caption).font(.caption).foregroundStyle(.secondary) }
                 }
                 Spacer(minLength: 0)
                 if link.other.isArchived { Text("Archived").font(.caption).foregroundStyle(.secondary) }
@@ -78,13 +86,5 @@ private struct LinkRow: View {
             Button("Edit Link…") { records.sheet = .editLink(link) }
             Button("Remove Link") { records.removeLinks([link.id]) }
         }
-    }
-
-    private var title: String { link.other.name + (link.details.role.map { " (\($0))" } ?? "") }
-
-    private var caption: String? {
-        let isPast = link.isPast(on: Timestamp.day(from: .now))
-        let parts = [isPast ? link.label.text : nil, link.details.dates, link.details.note].compactMap(\.self)
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }

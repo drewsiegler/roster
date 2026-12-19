@@ -28,7 +28,7 @@ final class TestWindow {
     // MARK: Keys
 
     enum Key {
-        case up, down, enter, optionReturn, escape, tab
+        case up, down, enter, optionReturn, escape, tab, delete
 
         var code: UInt16 {
             switch self {
@@ -37,6 +37,7 @@ final class TestWindow {
             case .enter, .optionReturn: 36
             case .escape: 53
             case .tab: 48
+            case .delete: 51
             }
         }
 
@@ -47,6 +48,7 @@ final class TestWindow {
             case .enter, .optionReturn: "\r"
             case .escape: "\u{1B}"
             case .tab: "\t"
+            case .delete: "\u{7F}"
             }
         }
 
@@ -73,6 +75,9 @@ final class TestWindow {
         let editor = try #require(front.firstResponder as? NSTextView)
         for character in text { editor.insertText(String(character), replacementRange: NSRange(location: NSNotFound, length: 0)) }
     }
+
+    /// The name of the field the cursor is in.
+    var focus: String? { ((front.firstResponder as? NSTextView)?.delegate as? NSTextField)?.accessibilityLabel() }
 
     // MARK: What's showing
 

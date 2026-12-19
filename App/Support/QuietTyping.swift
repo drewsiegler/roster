@@ -72,3 +72,12 @@ extension NSView {
         class_replaceMethod(self, selector, imp_implementationWithBlock(block), method_getTypeEncoding(method))
     }
 }
+
+/// An AppKit text field that keeps what's typed inside Roster.
+final class QuietTextFieldCell: NSTextFieldCell {
+    override func setUpFieldEditorAttributes(_ text: NSText) -> NSText {
+        let text = super.setUpFieldEditorAttributes(text)
+        (text as? NSTextView)?.keepTypingInsideRoster()
+        return text
+    }
+}

@@ -17,6 +17,9 @@ public struct NameIndex: Sendable {
         }
     }
 
+    /// Has no names in it.
+    public static let empty = NameIndex([])
+
     private let entries: [Entry]
 
     /// - Parameter entries: In alphabetical order.

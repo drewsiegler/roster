@@ -18,6 +18,7 @@ extension RecordTableController: NSMenuDelegate {
 
         func add(_ title: String, _ action: @escaping () -> Void) { menu.addItem(ClosureMenuItem(title: title, action: action)) }
         add("Add Tags…") { records.askForTags() }
+        add("Link to…") { records.askToLink() }
         if let kind = records.ladder {
             let ranks = Set(records.targets.map(\.engagementRank))
             let item = NSMenuItem(title: "Set Engagement", action: nil, keyEquivalent: "")

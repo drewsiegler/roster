@@ -45,11 +45,3 @@ final class RecordCellView: NSTableCellView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Not used from a nib") }
 }
-
-private final class QuietTextFieldCell: NSTextFieldCell {
-    override func setUpFieldEditorAttributes(_ text: NSText) -> NSText {
-        let text = super.setUpFieldEditorAttributes(text)
-        (text as? NSTextView)?.keepTypingInsideRoster()
-        return text
-    }
-}

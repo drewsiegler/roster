@@ -142,6 +142,7 @@ final class RecordsModel {
         counts = [:]
         tags = []
         problem = nil
+        sheet?.forget()
         sheet = nil
     }
 

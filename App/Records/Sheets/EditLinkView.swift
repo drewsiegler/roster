@@ -18,7 +18,7 @@ struct EditLinkView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Edit Link").font(.headline)
             Text("\(link.label.text): \(link.other.name)").foregroundStyle(.secondary)
-            LinkFields(draft: $draft, isNew: false)
+            LinkFields(draft: $draft)
             if let complaint { Text(complaint).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
             HStack {
                 Spacer()
@@ -39,16 +39,23 @@ struct EditLinkView: View {
 /// The details of a link. The cursor starts in the role.
 struct LinkFields: View {
     @Binding var draft: LinkDraft
-    /// A new link only asks for what's quick to say.
-    let isNew: Bool
+    /// For a new link, where the arrow keys choose how to link from inside the role. It only asks for what's quick to say.
+    var keys: FinderField.Keys?
     @FocusState private var isFocused: Bool
 
     var body: some View {
         Grid(alignment: .leadingFirstTextBaseline, verticalSpacing: 8) {
-            row("Role", $draft.role, "Optional, like co-chair").focused($isFocused)
+            if let keys {
+                GridRow {
+                    Text("Role")
+                    FinderField(text: $draft.role, name: "Role", prompt: Self.rolePrompt, keys: keys)
+                }
+            } else {
+                row("Role", $draft.role, Self.rolePrompt).focused($isFocused)
+            }
             row("Started", $draft.started, "Optional date")
             row("Ended", $draft.ended, "Optional date")
-            if !isNew {
+            if keys == nil {
                 row("Note", $draft.note, "Optional")
                 GridRow {
                     Color.clear.frame(width: 0, height: 0)
@@ -56,8 +63,10 @@ struct LinkFields: View {
                 }
             }
         }
-        .onAppear { if !isNew { isFocused = true } }
+        .onAppear { if keys == nil { isFocused = true } }
     }
+
+    private static let rolePrompt = "Optional, like co-chair"
 
     private func row(_ title: String, _ text: Binding<String>, _ prompt: String) -> some View {
         GridRow {

@@ -30,13 +30,14 @@ struct MenuTests {
         let kinds = ["People", "Orgs", "Campaigns", "Events", "Places", "Issues"]
         #expect(kinds.map { shortcut($0, in: view) } == ["⌘1", "⌘2", "⌘3", "⌘4", "⌘5", "⌘6"])
         #expect(view.contains { $0.title == "Archive" })
+        #expect(shortcut("Back", in: view) == "⌘[" && shortcut("Forward", in: view) == "⌘]")
         #expect(view.contains { $0.title == "Columns" && $0.submenu != nil })
         let edit = try await items("Edit")
         #expect(shortcut("Find Records", in: edit) == "⌘F")
         #expect(edit.contains { $0.title == "Clear Filters" })
         let records = try await items("Records")
         #expect(records.filter { !$0.isSeparatorItem }.map(\.title)
-            == ["Add Tags…", "Set Engagement…", "Set Status…", "Set Dates…", "Archive", "Restore", "Delete Forever…", "Rename Tag…", "Delete Tag…"])
+            == ["Add Tags…", "Link to…", "Edit Links…", "Set Engagement…", "Set Status…", "Set Dates…", "Archive", "Restore", "Delete Forever…", "Rename Tag…", "Delete Tag…"])
         #expect(shortcut("Archive", in: records) == "⌘\u{8}")
     }
 
