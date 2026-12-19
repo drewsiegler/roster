@@ -24,6 +24,15 @@ public enum BackupFile {
         return summary
     }
 
+    /// True if `key` is the file's key, even if something further in is damaged.
+    static func opens(_ url: URL, with key: DatabaseKey) -> Bool {
+        var configuration = Configuration.encrypted(with: key)
+        configuration.readonly = true
+        guard let queue = try? DatabaseQueue(path: url.path(percentEncoded: false), configuration: configuration) else { return false }
+        defer { try? queue.close() }
+        return (try? queue.read { try $0.tableExists("record") }) == true
+    }
+
     static func read(_ url: URL, key: DatabaseKey) throws -> (BackupSummary, isNewer: Bool) {
         var configuration = Configuration.encrypted(with: key)
         configuration.readonly = true

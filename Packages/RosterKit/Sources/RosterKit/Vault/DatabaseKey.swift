@@ -27,6 +27,14 @@ public final class DatabaseKey: Sendable {
         DatabaseKey(SymmetricKey(size: .bits256))
     }
 
+    /// Another owner of the same key, so that wiping one leaves the other.
+    func copy() throws -> DatabaseKey {
+        try key.withLock { key in
+            guard let key else { throw Wiped() }
+            return DatabaseKey(key)
+        }
+    }
+
     /// Drops the key. Everything that needs it throws `Wiped` from then on.
     public func wipe() {
         key.withLock { $0 = nil }

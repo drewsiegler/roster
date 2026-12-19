@@ -8,6 +8,11 @@ public enum VaultError: Error, Equatable {
     case wrongRecoveryKey
     case notUnlocked
     case databaseAlreadyExists
+    /// The key is right, but the file can't be read. A backup can replace it.
+    case databaseDamaged
+    /// Roster locked, or Drew chose another file.
+    case restoreCanceled
+    case nothingToRestore
 }
 
 /// Owns the key and the open database. Locking drops both, and nothing else may keep a reference to either.
@@ -23,7 +28,7 @@ public final class VaultSession {
         case unlocked(AppDatabase)
     }
 
-    public private(set) var state: State
+    public internal(set) var state: State
     /// The new recovery key to show during onboarding, until it's confirmed.
     public private(set) var pendingRecoveryKey: RecoveryKey?
     /// True if the app locked while a recovery key was on screen. That key was never used.
@@ -41,13 +46,18 @@ public final class VaultSession {
     /// Goes up on every lock, so a Touch ID answer that arrives after a lock is ignored.
     @ObservationIgnored private var lockCount = 0
     @ObservationIgnored private var isUnlocking = false
+    @ObservationIgnored var pendingRestore: PendingRestore?
+    /// The backup's key while it's being checked, so locking can wipe it.
+    @ObservationIgnored var restoreKey: DatabaseKey?
+    /// Goes up whenever a restore starts or is canceled, so one that's still copying knows to stop.
+    @ObservationIgnored var restoreAttempt = 0
     /// What the database's count of changes was when it was opened or last backed up. Nil if a backup is owed anyway.
     @ObservationIgnored private var backedUpChanges: Int?
 
-    private let databaseURL: URL
-    private let keyStore: any KeyStore
-    private let now: () -> Date
-    private static let logger = Logger(subsystem: "io.github.drewsiegler.roster", category: "vault")
+    let databaseURL: URL
+    let keyStore: any KeyStore
+    let now: () -> Date
+    static let logger = Logger(subsystem: "io.github.drewsiegler.roster", category: "vault")
 
     public init(
         databaseURL: URL, keyStore: any KeyStore, backupsToKeep: Int = 14, lastBackupFailed: Bool = false, now: @escaping () -> Date = { .now }
@@ -116,6 +126,9 @@ public final class VaultSession {
         }
         do {
             try open(with: key)
+        } catch where Self.isDamage(error) && isRightKey(key, after: error) {
+            key.wipe()
+            throw VaultError.databaseDamaged
         } catch let error as DatabaseError where error.resultCode == .SQLITE_NOTADB {
             key.wipe()
             state = .recovery
@@ -135,6 +148,9 @@ public final class VaultSession {
         let key = try RecoveryKey.databaseKey(from: text)
         do {
             try open(with: key)
+        } catch where Self.isDamage(error) && isRightKey(key, after: error) {
+            key.wipe()
+            throw VaultError.databaseDamaged
         } catch let error as DatabaseError where error.resultCode == .SQLITE_NOTADB {
             key.wipe()
             throw VaultError.wrongRecoveryKey
@@ -148,6 +164,7 @@ public final class VaultSession {
     /// Backs up, closes the database and drops the key. Safe to call at any time.
     public func lock() {
         lockCount += 1
+        cancelRestore()
         if pendingKey != nil {
             pendingKey?.wipe()
             pendingKey = nil
@@ -156,17 +173,23 @@ public final class VaultSession {
         }
         guard case .unlocked(let database) = state else { return }
         state = .locked
-        keychainSaveFailed = false
         if let key, needsBackup(database) { try? backUp(database, key: key) }
+        close(database)
+        Self.logger.info("Locked.")
+    }
+
+    /// Drops the key and lets go of the database.
+    func close(_ database: AppDatabase) {
+        state = .locked
+        keychainSaveFailed = false
         key?.wipe()
         key = nil
         do {
             try database.close()
         } catch {
             // The connection is still released along with `database`.
-            Self.logger.error("The database didn't close cleanly on lock.")
+            Self.logger.error("The database didn't close cleanly.")
         }
-        Self.logger.info("Locked.")
     }
 
     // MARK: Backups
@@ -187,8 +210,7 @@ public final class VaultSession {
 
     private func backUp(_ database: AppDatabase, key: DatabaseKey) throws {
         do {
-            try FileManager.default.createDirectory(at: backups.folder, withIntermediateDirectories: true)
-            try database.writeBackup(to: backups.dailyURL(for: now()), key: key)
+            try database.writeBackup(to: try makeBackupFolder().dailyURL(for: now()), key: key)
         } catch {
             lastBackupFailed = true
             Self.logger.error("The backup failed (SQLite code \((error as? DatabaseError)?.extendedResultCode.rawValue ?? 0, privacy: .public)).")
@@ -201,15 +223,23 @@ public final class VaultSession {
         Self.logger.notice("Backed up.")
     }
 
+    func makeBackupFolder() throws -> BackupStore {
+        try FileManager.default.createDirectory(at: backups.folder, withIntermediateDirectories: true)
+        return backups
+    }
+
+    /// Makes the next lock back up, even if nothing changes before then.
+    func owesBackup() { backedUpChanges = nil }
+
     /// Old backups have another key. A new vault would replace them one day at a time.
-    private func setOldBackupsAside() throws {
+    func setOldBackupsAside() throws {
         guard FileManager.default.fileExists(atPath: backups.folder.path(percentEncoded: false)) else { return }
         let aside = try makeSetAsideFolder()
         try FileManager.default.moveItem(at: backups.folder, to: aside.appending(path: "Backups"))
     }
 
     /// A new folder for files Roster can't use any more but won't delete.
-    private func makeSetAsideFolder() throws -> URL {
+    func makeSetAsideFolder() throws -> URL {
         let aside = folder.appending(path: "Set Aside/\(Int(now().timeIntervalSince1970 * 1000))-\(UUID().uuidString.prefix(4))")
         try FileManager.default.createDirectory(at: aside, withIntermediateDirectories: true)
         return aside
@@ -247,8 +277,15 @@ public final class VaultSession {
     // MARK: Private
 
     private var folder: URL { databaseURL.deletingLastPathComponent() }
+    /// Holds a backup while it's checked. It's empty the rest of the time.
+    var stagingFolder: URL { folder.appending(path: "Staging") }
 
-    private func open(with key: DatabaseKey) throws {
+    /// Encrypted bytes look the same whether the key is wrong or the first page is ruined. A backup it opens settles it.
+    private func isRightKey(_ key: DatabaseKey, after error: any Error) -> Bool {
+        (error as? DatabaseError)?.resultCode == .SQLITE_CORRUPT || opensABackup(key)
+    }
+
+    func open(with key: DatabaseKey) throws {
         // A WAL with something in it means Roster stopped without locking, so there was no backup either.
         let stoppedWithoutLocking = Self.hasContents(databaseURL.path(percentEncoded: false) + "-wal")
         let database = try AppDatabase(url: databaseURL, key: key)
@@ -257,7 +294,7 @@ public final class VaultSession {
         state = .unlocked(database)
     }
 
-    private func saveToKeychain(_ key: DatabaseKey) {
+    func saveToKeychain(_ key: DatabaseKey) {
         do {
             try keyStore.saveKey(key)
             keychainSaveFailed = false
@@ -268,12 +305,12 @@ public final class VaultSession {
     }
 
     /// Whether there's a database with anything in it. If that can't be checked, assume there is.
-    private static func databaseExists(at url: URL) -> Bool {
+    static func databaseExists(at url: URL) -> Bool {
         let path = url.path(percentEncoded: false)
         return ["", "-wal"].contains { hasContents(path + $0) }
     }
 
-    private static func hasContents(_ path: String) -> Bool {
+    nonisolated static func hasContents(_ path: String) -> Bool {
         guard FileManager.default.fileExists(atPath: path) else { return false }
         return (try? FileManager.default.attributesOfItem(atPath: path))?[.size] as? Int != 0
     }
