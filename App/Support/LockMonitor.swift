@@ -1,8 +1,8 @@
 import AppKit
 import RosterKit
 
-enum LockReason {
-    case idle, screenLocked, displayAsleep, systemSleep, userSwitched, quitting
+enum LockReason: String {
+    case menu, idle, screenLocked, displayAsleep, systemSleep, userSwitched, quitting
 }
 
 /// Calls `onLock` whenever Roster should lock by itself.

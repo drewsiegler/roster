@@ -5,7 +5,7 @@ struct RosterCommands: Commands {
 
     var body: some Commands {
         CommandGroup(after: .appSettings) {
-            Button("Lock Roster") { model.vault.lock() }
+            Button("Lock Roster") { model.lock(.menu) }
                 .keyboardShortcut("l", modifiers: [.command, .shift])
                 .disabled(!model.isUnlocked)
         }
@@ -13,6 +13,7 @@ struct RosterCommands: Commands {
         CommandMenu("Debug") {
             Button("Delete Keychain Item and Lock") { model.deleteKeychainItemAndLock() }
                 .disabled(!model.isUnlocked)
+            Button("Start Over") { model.startOver() }
         }
         #endif
     }

@@ -167,6 +167,24 @@ public final class VaultSession {
         return try RecoveryKey(for: key)
     }
 
+    // MARK: Starting over (Debug only)
+
+    #if DEBUG
+    /// Goes back to onboarding for another test run. The old vault is moved aside, never deleted.
+    public func startOver() throws {
+        lock()
+        let folder = databaseURL.deletingLastPathComponent()
+        if FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)) {
+            let aside = "\(folder.lastPathComponent)-old-\(Int(Date.now.timeIntervalSince1970 * 1000))"
+            // The folder goes first. If the app stops here, the old recovery key still opens the old vault.
+            try FileManager.default.moveItem(at: folder, to: folder.deletingLastPathComponent().appending(path: aside))
+        }
+        try keyStore.deleteKey()
+        onboardingWasInterrupted = false
+        state = .onboarding
+    }
+    #endif
+
     // MARK: Private
 
     private func open(with key: DatabaseKey) throws {

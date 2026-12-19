@@ -207,6 +207,39 @@ struct VaultSessionTests {
         #expect(session.keychainSaveFailed)
     }
 
+    // MARK: Starting over (Debug only)
+
+    @Test func startingOverMovesTheOldVaultAsideAndReturnsToOnboarding() throws {
+        _ = try setUpVault()
+        let oldDatabase = try Data(contentsOf: databaseURL)
+        try store.deleteKey()
+        let session = makeSession()
+        #expect(session.state.name == "recovery")
+
+        try session.startOver()
+
+        #expect(session.state.name == "onboarding")
+        #expect(!session.onboardingWasInterrupted)
+        #expect(store.bytes == nil)
+        let folders = try FileManager.default.contentsOfDirectory(at: directory.url, includingPropertiesForKeys: nil)
+        let aside = try #require(folders.first { $0.lastPathComponent.hasPrefix("Vault-old-") })
+        #expect(try Data(contentsOf: aside.appending(path: "roster.sqlite")) == oldDatabase)
+
+        _ = try onboard(session)
+        #expect(session.state.name == "unlocked")
+    }
+
+    @Test func startingOverWorksWhileUnlockedAndWithNoVaultAtAll() throws {
+        let session = makeSession()
+        try session.startOver()
+        #expect(session.state.name == "onboarding")
+        _ = try onboard(session)
+        try session.startOver()
+        #expect(session.state.name == "onboarding")
+        #expect(session.key == nil)
+        #expect(store.bytes == nil)
+    }
+
     // MARK: Showing the recovery key again
 
     @Test func showingTheRecoveryKeyPromptsEveryTime() async throws {
