@@ -35,7 +35,9 @@ public struct RecordRepository: Sendable {
     static func fetchRecord(_ db: Database, id: String) throws -> Record? {
         let sql = "SELECT \(RecordRow.columns), record.notes FROM record WHERE id = ?"
         guard let row = try Row.fetchOne(db, sql: sql, arguments: [id]) else { return nil }
-        return Record(row: RecordRow(row: row, tags: try TagLookup(db)), notes: row[RecordRow.columnCount])
+        var rows = [RecordRow(row: row)]
+        try RecordRow.addTags(to: &rows, db)
+        return Record(row: rows[0], notes: row[RecordRow.columnCount])
     }
 
     /// Both ladders for orgs, from most opposed to most engaged.

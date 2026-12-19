@@ -1,16 +1,16 @@
 import GRDB
 
 extension RecordRow {
-    /// The columns `init(row:tags:)` reads, in order. Reading by position keeps 10,000 rows fast.
+    /// The columns `init(row:)` reads, in order. Reading by position keeps 10,000 rows fast.
     static let columns = """
         record.id, record.kind, record.name, record.sortName, record.category, record.status, record.pronouns, \
         record.email, record.phone, record.website, record.address, record.startsAt, record.endsAt, \
-        record.engagementRank, record.archivedAt, record.createdAt, record.updatedAt, \
-        (SELECT group_concat(tagId) FROM recordTag WHERE recordId = record.id)
+        record.engagementRank, record.archivedAt, record.createdAt, record.updatedAt
         """
-    static let columnCount = 18
+    static let columnCount = 17
 
-    init(row: Row, tags: TagLookup) {
+    /// Leaves `tags` empty. `addTags(to:_:)` fills them in for a whole list at once.
+    init(row: Row) {
         id = row[0]
         kind = row[1]
         name = row[2]
@@ -28,27 +28,29 @@ extension RecordRow {
         archivedAt = row[14]
         createdAt = row[15]
         updatedAt = row[16]
-        self.tags = tags.tags(row[17])
+        tags = []
     }
-}
 
-/// Every tag by ID, so a list of rows doesn't need one query per row.
-struct TagLookup {
-    private var order: [String: (position: Int, tag: Tag)] = [:]
+    /// Fills in every row's tags, in alphabetical order.
+    static func addTags(to rows: inout [RecordRow], _ db: Database) throws {
+        guard !rows.isEmpty else { return }
+        let tags = Dictionary(uniqueKeysWithValues: try Row
+            .fetchAll(db, sql: "SELECT id, name, color FROM tag ORDER BY name COLLATE \(DatabaseCollation.localizedStandardCompare.name)")
+            .enumerated().map { ($1[0] as String, (position: $0, tag: Tag(id: $1[0], name: $1[1], color: $1[2]))) })
+        guard !tags.isEmpty else { return }
 
-    init(_ db: Database) throws {
-        let sql = "SELECT id, name, color FROM tag ORDER BY name COLLATE \(DatabaseCollation.localizedStandardCompare.name)"
-        let rows = try Row.fetchCursor(db, sql: sql)
-        while let row = try rows.next() {
-            order[row[0]] = (order.count, Tag(id: row[0], name: row[1], color: row[2]))
+        // For a long list, reading every pair is faster than looking up each record.
+        let isLong = rows.count > 500
+        let pairs = try Row.fetchCursor(
+            db, sql: "SELECT recordId, tagId FROM recordTag" + (isLong ? "" : " WHERE recordId IN (SELECT value FROM json_each(?))"),
+            arguments: isLong ? [] : [RecordRepository.json(rows.map(\.id))])
+        var byRecord: [String: [(position: Int, tag: Tag)]] = [:]
+        while let pair = try pairs.next() {
+            if let tag = tags[pair[1]] { byRecord[pair[0], default: []].append(tag) }
         }
-    }
-
-    /// - Parameter ids: Tag IDs joined with commas, as `group_concat` returns them.
-    func tags(_ ids: String?) -> [Tag] {
-        guard let ids else { return [] }
-        return ids.split(separator: ",").compactMap { order[String($0)] }
-            .sorted { $0.position < $1.position }
-            .map(\.tag)
+        for index in rows.indices {
+            guard let found = byRecord[rows[index].id] else { continue }
+            rows[index].tags = found.sorted { $0.position < $1.position }.map(\.tag)
+        }
     }
 }

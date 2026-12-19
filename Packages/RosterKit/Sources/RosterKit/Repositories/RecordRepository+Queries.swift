@@ -27,10 +27,10 @@ extension RecordRepository {
 
     private static func fetchRows(_ db: Database, _ query: RecordQuery) throws -> [RecordRow] {
         let (sql, arguments) = statement(for: query)
-        let tags = try TagLookup(db)
         var rows: [RecordRow] = []
         let cursor = try Row.fetchCursor(db, sql: sql, arguments: arguments)
-        while let row = try cursor.next() { rows.append(RecordRow(row: row, tags: tags)) }
+        while let row = try cursor.next() { rows.append(RecordRow(row: row)) }
+        try RecordRow.addTags(to: &rows, db)
         return rows
     }
 
@@ -41,21 +41,17 @@ extension RecordRepository {
 
         // Nil when the text has no letters or digits, and then everything matches.
         if let pattern = FTS5Pattern(matchingAllPrefixesIn: query.searchText.replacing("\0", with: " ")) {
-            search = """
-                WITH hit AS MATERIALIZED (
-                  SELECT searchEntry.source, searchEntry.sourceId
-                  FROM searchIndex JOIN searchEntry ON searchEntry.id = searchIndex.rowid
-                  WHERE searchIndex MATCH :pattern
-                )
-
-                """
+            // Matches are compared by number, not by ID. With 10,000 records that's a third faster.
+            search = "WITH hit AS MATERIALIZED (SELECT rowid AS id FROM searchIndex WHERE searchIndex MATCH :pattern) "
             conditions.append("""
-                record.id IN (
-                  SELECT sourceId FROM hit WHERE source = 'record'
-                  UNION SELECT substr(sourceId, 1, instr(sourceId, '/') - 1) FROM hit WHERE source = 'fieldValue'
-                  UNION SELECT recordId FROM interactionParticipant
-                    WHERE interactionId IN (SELECT sourceId FROM hit WHERE source = 'interaction')
-                )
+                ((SELECT id FROM searchEntry WHERE source = 'record' AND sourceId = record.id) IN (SELECT id FROM hit)
+                OR record.id IN (
+                  SELECT substr(sourceId, 1, instr(sourceId, '/') - 1) FROM searchEntry
+                  WHERE source = 'fieldValue' AND id IN (SELECT id FROM hit))
+                OR record.id IN (
+                  SELECT recordId FROM interactionParticipant
+                  JOIN searchEntry ON source = 'interaction' AND sourceId = interactionId
+                  WHERE searchEntry.id IN (SELECT id FROM hit)))
                 """)
             arguments += ["pattern": pattern]
         }

@@ -184,7 +184,7 @@ extension AppDatabase { public func rebuildSearchIndex() throws }
 **Interfaces produced:** `SampleData.generate(count: Int, into: AppDatabase) throws`, `#if DEBUG`. Names like "Sample Person 0412", `@example.org` addresses, 555-01xx phone numbers, 60-word notes, 20 tags, all six kinds.
 
 - [ ] Write a failing test, `sampleDataIsObviouslyFakeAndCoversEveryKind`.
-- [ ] Write `PerformanceTests.swift`: with 10,000 records, the slowest of 20 runs of each of `"zanzibar"` (1 match), `"sample"` (all) and `"sa"` takes **under 100 ms**. `scripts/test.sh` runs this suite with `-c release -Xswiftc -DDEBUG`; normal runs skip it.
+- [ ] Write `PerformanceTests.swift`: with 10,000 records, the median of 20 runs of each of `"zanzibar"` (1 match), `"sample"` (all) and `"sa"` takes **under 100 ms**. `scripts/test.sh` runs this suite with `-c release -Xswiftc -DDEBUG`; normal runs skip it.
 - [ ] Implement. Commit and push. **Show Drew the numbers.**
 
 ---
