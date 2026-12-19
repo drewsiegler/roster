@@ -291,7 +291,11 @@ An org holds one spot across its two ladders: a level on one side, or no level y
 | −2 | Active opponent |
 | *(no row)* | Unknown |
 
-**Built-in link types.** Drew can rename and hide them and add his own. A built-in type can't be deleted while any link uses it.
+**Links.**
+- The same two records can have several links of different types, but not two current ones that read the same. A past link doesn't count, so someone can rejoin.
+- A link is past when its end date is before today, or when Drew turns off "Current".
+
+**Built-in link types.** Drew can rename and hide them, but not delete them, because Quick Log, the Spectrum view and contact cards need some of them. Drew can also add link types, and delete those when no link uses them, past links included. Two types can't read the same if they could be offered for the same kinds of records. So Drew can add "member of" from org to org, even though the built-in one is only for people. A type that reads the same from both sides has to be marked that way.
 
 | name | inverse name | from → to |
 |---|---|---|
@@ -346,7 +350,7 @@ This column is the spreadsheet.
   - Tab moves to the next cell, and Esc cancels.
   - Choice, date and tag cells open pickers.
   - While a cell is being edited, rows stay where they are.
-- **Undo.** ⌘Z undoes edits, engagement and tag changes, and archiving. Locking empties the undo history, and so does deleting forever.
+- **Undo.** ⌘Z undoes edits, engagement, tag and link changes, and archiving. Locking empties the undo history, and so does deleting forever.
 - **Filter bar** above the table:
   - text search (FTS)
   - tag
@@ -357,7 +361,7 @@ This column is the spreadsheet.
   - include archived
 - **Bulk actions** for the selected rows, in the context menu and the Records menu:
   - Add tag
-  - Link to…
+  - Link to… If some are already linked that way, they stay as they are and the rest are linked.
   - Set engagement (for orgs, the menu lists both ladders)
   - Set stance on issue…
   - Log interaction with selected
@@ -375,12 +379,15 @@ This column is the spreadsheet.
 - **Links.**
   - Grouped by label as read from this record, for example "member of: Tenants United (co-chair)".
   - Current links come first, and past ones are collapsed.
-  - Clicking a link opens that record.
-  - **+ Link** opens a picker:
-    - type-ahead search across all records
+  - Records that share a name get a second line: email, or else category, tags or phone.
+  - A group with more than 20 shows the first 20, and Show All.
+  - Clicking a link opens that record. View → Back (⌘[) returns to the list Drew came from, with its search, filters and selection. Forward is ⌘].
+  - **+ Link** opens the Link sheet:
+    - type-ahead search across all records that aren't archived, with the same second line
     - link type, filtered to the types valid for the two kinds
     - optional role and dates
     - an inline "Create '‹text›' as new person/org/…"
+  - Right-clicking a link offers Edit Link… (role, dates, note, current) and Remove Link. Records → Edit Links… does the same from the keyboard.
 - **Stances** (people and orgs). One row per issue showing the current level. A disclosure shows its history. **+ Stance** adds one.
 - **Activity.** Interactions, newest first. **+ Log** opens Quick Log with this record filled in.
 - **Wiki.** Linked Obsidian notes. Clicking one opens it in Obsidian, and broken links are flagged with a "Relink…" button.
@@ -400,9 +407,9 @@ A sheet for logging an interaction from anywhere in the app.
 - ⌘Return saves.
 
 ### Jump / Link palette (⌘K)
-- Fuzzy search for any record by name or email.
+- Fuzzy search for any record by name, or by the start of an email address. Archived records are found too.
 - Return opens the record.
-- ⌥Return links it to the current record, after asking for the link type.
+- ⌥Return links it to the selected records, after asking for the link type.
 
 ### Spectrum view (on issue records)
 - Five columns, from Active opponent to Active ally, plus an **Unknown** tray. The tray holds records linked to the issue (directly or through an `about` campaign or event) that have no stance yet.
@@ -424,6 +431,7 @@ A sheet for logging an interaction from anywhere in the app.
 | ⇧⌘N | New record of any kind… |
 | ⌘L | Log interaction |
 | ⌘K | Jump / link palette |
+| ⌘[, ⌘] | Back, forward |
 | ⌘F | Focus search |
 | ⌘1 … ⌘6 | People, Orgs, Campaigns, Events, Places, Issues |
 | ⌘⌫ | Archive (while typing, it deletes to the start of the line) |
@@ -438,7 +446,7 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
 - **Security:** idle timeout, screen-share protection, Show Recovery Key.
 - **Lists:** the going-cold thresholds.
 - **Ladders:** edit the engagement levels and the orgs' adversarial levels.
-- **Link Types:** add, rename or hide.
+- **Link Types:** add, rename or hide, and delete the ones Drew added that no link uses.
 - **Custom Fields:** also editable from the table's column menu.
 - **Obsidian:** the vault folder.
 - **Backups:** when the last one was made, how many days to keep, Back Up Now, Show in Finder, Export Encrypted Backup…, Restore from Backup….
@@ -674,5 +682,12 @@ Each milestone ends with its acceptance criteria demonstrated, `swift test` pass
 13. **Restoring works without unlocking first,** with Touch ID or the recovery key.
 14. **Delete Forever leaves older backups alone.** The confirmation says so.
 15. **The text menu** keeps only Cut, Copy, Paste, and Paste and Match Style.
+
+**Decided 2026-12-19, with the links plan**
+
+16. **Back and Forward** return to where a link was followed from.
+17. **Links can be edited and removed,** and ⌘Z undoes it.
+18. **Built-in link types** can be renamed and hidden, but never deleted.
+19. **The same current link can't be added twice.**
 
 Nothing is open right now.

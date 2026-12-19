@@ -57,13 +57,14 @@ project.yml              XcodeGen spec: targets, configs, entitlements, signing
 App/                     macOS app target: SwiftUI views, lock/onboarding UI, AppKit glue
   Records/               The main window. RecordsModel holds what it shows, and what's typed but not saved
     Table/               The AppKit table: RecordTableController and its extensions
+    Finder/              Finding a record by name as Drew types. The Link sheet and ⌘K use it
     Detail/              The selected record
     Sheets/              Questions the window asks (RecordsModel.Sheet)
   Settings/              The Settings window, one file for each tab
   Vault/                 Welcome, lock, recovery and restore screens
   Support/               Locking, screen-share protection, undo, typing and text menu helpers
   Roster.entitlements
-AppTests/                Tests that run inside the Debug app (bundle ID, sandbox)
+AppTests/                Tests that run inside the Debug app (bundle ID, sandbox). TestWindow types, presses keys and clicks in a real window
 Packages/RosterKit/      All non-UI logic. No SwiftUI or AppKit imports.
   Sources/RosterKit/
     Database/            AppDatabase, migrations, SQLCipher configuration, FTS
@@ -191,5 +192,10 @@ How they work:
 - **Deleted words can stay in FTS5's index** even when no search finds them, and `optimize` doesn't remove them all. `SearchIndex.deleteInBulk` rebuilds the index. `SearchTests` looks for the words in the index's own storage; do the same for any new way to delete.
 - **Rows move when an edit is saved.** A row number from a click is only good until the open cell closes. Look up the record's ID first.
 - **The test app is never in front.** There, macOS ignores clicks, popover fades never end, and undo groups don't close by themselves. Set `groupsByEvent = false` on a test's undo manager.
+- **macOS keeps closed sheets in memory,** with whatever their views hold, and `onDisappear` isn't always called. A sheet that holds many names or typed text gets a `forget()`, and `RecordsModel.sheet` calls it when the sheet closes. Put anything a Settings tab shows in a model that `RecordsModel.close()` empties.
+- **Tab skips checkboxes** unless Keyboard Navigation is on in System Settings. Use `KeyboardToggle` for any checkbox, or give what it does a menu item or a shortcut.
+- **SwiftUI tells tests nothing about a window** until something asks for accessibility. `TestWindow` turns it on. A window that isn't in front also ignores Tab outside a text field, so `TestWindow` moves the cursor itself. Wait 50 ms between typing and Return, or the key arrives before SwiftUI has seen the text.
+- **Built-in link types are found by `BuiltInLinkType.id`,** never by name, because Drew can rename them. Undo titles and menus never include a link type's name, since Drew can type anything there.
+- **The speed tests fail while something else is building.** Check `uptime` first.
 - **Opening Roster again doesn't restart it.** `open` brings a running copy to the front. Before a hands-on test, ask Drew to quit Roster first, and say what shows that it's the new version.
 - **vCard parsing.** `CNContactVCardSerialization` should read and write vCards without touching the address book. Confirm in M8 that it triggers no permission prompt and needs no new entitlement. If it does, write a small vCard 3.0/4.0 parser and writer in RosterKit instead. It needs to handle folded lines, escaped commas and semicolons, and quoted-printable values.
