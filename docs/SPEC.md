@@ -54,7 +54,7 @@ Malware running as Drew with full control of his session, and anyone who has bot
    - The code uses no URLSession, Network.framework or sockets.
    - A script checks the entitlements of the signed build.
    - Opening `obsidian://` links goes through NSWorkspace, which needs no network entitlement.
-   - The only entitlements allowed are app-sandbox, `files.user-selected.read-write` and `files.bookmarks.app-scope`, with Hardened Runtime on.
+   - The only entitlements allowed are app-sandbox, `files.user-selected.read-write` and `files.bookmarks.app-scope`, with Hardened Runtime on. Xcode's signing also adds the app and team identifiers, plus `get-task-allow` in Debug builds only.
 
 2. **Encrypted at rest.**
    - The database is SQLCipher (AES-256), and its WAL file is encrypted too.
@@ -510,7 +510,7 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
 
 ## 8. Platform and stack
 
-- **Platform.** macOS 26 (Tahoe) and later, built with Xcode 26 in the Swift 6 language mode.
+- **Platform.** macOS 26 (Tahoe) and later, built with Xcode 26 or later in the Swift 6 language mode.
 - **UI.** SwiftUI with Observation. AppKit only where SwiftUI can't do the job.
 - **Database.** GRDB.swift 7.x built against SQLCipher, using the official `SQLCipher.swift` package. Using SQLCipher with GRDB through SPM requires a GRDB fork whose `Package.swift` is edited as described in its "GRDB+SQLCipher" comments. That fork is vendored at `Vendor/GRDB.swift`.
 - **Apple frameworks.** LocalAuthentication, Security (Keychain) and CryptoKit.
@@ -530,9 +530,9 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
 Each milestone ends with its acceptance criteria demonstrated, `swift test` passing, the app building, and `scripts/check-entitlements.sh` passing.
 
 ### M0: Skeleton and encrypted store
-- [ ] XcodeGen project, app target, `RosterKit` package and vendored GRDB with SQLCipher (`Vendor/README.md` records the pinned versions)
-- [ ] Entitlements set up, and the scripts written: `build.sh`, `test.sh`, `check-entitlements.sh`, `install.sh`
-- [ ] Debug and Release configurations with separate bundle IDs
+- [x] XcodeGen project, app target, `RosterKit` package and vendored GRDB with SQLCipher (`Vendor/README.md` records the pinned versions)
+- [x] Entitlements set up, and the scripts written: `build.sh`, `test.sh`, `check-entitlements.sh`, `install.sh`
+- [x] Debug and Release configurations with separate bundle IDs
 - **Accept:**
   - The app launches.
   - A test proves the database file doesn't start with `SQLite format 3`, doesn't contain a known marker string inserted into it, and won't open without the key.

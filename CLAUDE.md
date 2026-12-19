@@ -13,6 +13,7 @@ These rules protect real people's information. Don't trade them for convenience.
    - Never use URLSession, Network.framework, sockets, WebKit loading remote content, or any SDK that phones home.
    - Opening `obsidian://` URLs with `NSWorkspace` is fine.
    - Allowed entitlements: `app-sandbox`, `files.user-selected.read-write` and `files.bookmarks.app-scope`. Hardened Runtime is on.
+   - Xcode adds its own when it signs, and these are allowed too: `com.apple.application-identifier` and `com.apple.developer.team-identifier` in any build, and `com.apple.security.get-task-allow` in Debug only. A Release build must never have `get-task-allow`.
    - `scripts/check-entitlements.sh` must pass after every build.
 2. **Everything persistent is encrypted.**
    - User data lives only in the SQLCipher database or in encrypted backups of it.
@@ -38,7 +39,7 @@ These rules protect real people's information. Don't trade them for convenience.
 
 ## Stack
 
-- macOS 26+, Xcode 26, the Swift 6 language mode with complete strict concurrency.
+- macOS 26+, Xcode 26 or later, the Swift 6 language mode with complete strict concurrency.
 - SwiftUI with Observation (`@Observable`). Use AppKit only where SwiftUI can't: window `sharingType`, event monitors, `NSWorkspace` notifications, the pasteboard, open/save panels.
 - GRDB 7.x linked against SQLCipher through the official `SQLCipher.swift` package (github.com/sqlcipher/SQLCipher.swift).
   - Upstream GRDB can't use SQLCipher through SPM without a fork, so GRDB is vendored at `Vendor/GRDB.swift`.
@@ -55,6 +56,7 @@ These rules protect real people's information. Don't trade them for convenience.
 project.yml              XcodeGen spec: targets, configs, entitlements, signing
 App/                     macOS app target: SwiftUI views, lock/onboarding UI, AppKit glue
   Roster.entitlements
+AppTests/                Tests that run inside the Debug app (bundle ID, sandbox)
 Packages/RosterKit/      All non-UI logic. No SwiftUI or AppKit imports.
   Sources/RosterKit/
     Database/            AppDatabase, migrations, SQLCipher configuration, FTS
@@ -64,7 +66,7 @@ Packages/RosterKit/      All non-UI logic. No SwiftUI or AppKit imports.
     ImportExport/        CSV and vCard import/export, JSON export, backups
   Tests/RosterKitTests/
 Vendor/GRDB.swift/       Vendored GRDB with SQLCipher enabled. Change it only as Vendor/README.md describes.
-scripts/                 build.sh, test.sh, check-entitlements.sh, install.sh
+scripts/                 build.sh, test.sh, check-entitlements.sh, install.sh, and common.sh that they share
 docs/SPEC.md             Product spec and milestone checklist
 ```
 
@@ -72,16 +74,18 @@ docs/SPEC.md             Product spec and milestone checklist
 
 ```bash
 xcodegen generate                               # after any project.yml change
-swift test --package-path Packages/RosterKit    # fast logic tests; run constantly
+swift test --package-path Packages/RosterKit --scratch-path ~/Library/Developer/Roster/RosterKit    # fast logic tests; run constantly
 scripts/build.sh                                # Debug build of the app via xcodebuild
 scripts/test.sh                                 # RosterKit tests plus app-target tests
-scripts/check-entitlements.sh                   # fails if the sandbox is off or any network entitlement exists
+scripts/check-entitlements.sh [app]             # fails if the sandbox is off or any network entitlement exists; checks the Debug build by default
 scripts/install.sh                              # Release build copied to /Applications/Roster.app (Drew's real copy)
 ```
 
-Write these scripts in M0.
-- `build.sh` wraps `xcodebuild -project Roster.xcodeproj -scheme Roster -configuration Debug -destination 'platform=macOS' build`. Pipe through `xcbeautify` only if it's already installed.
-- `check-entitlements.sh` runs `codesign -d --entitlements :- <built .app>`. It fails if `app-sandbox` isn't true, if any `com.apple.security.network` key is present, or if any entitlement outside the allowed list appears. It also greps `App/` and `Packages/RosterKit/Sources/` for `URLSession`, `NWConnection`, `import Network` and `CNContactStore`, and fails if the built app's Info.plist contains `CFBundleURLTypes`.
+How they work:
+- Build output goes to `~/Library/Developer/Roster`, outside the repo, because iCloud syncs `~/Documents`.
+- The scripts find Xcode themselves, including on the Lennie drive. To run `swift` or `xcodebuild` directly, set `DEVELOPER_DIR` first.
+- `build.sh` wraps `xcodebuild -project Roster.xcodeproj -scheme Roster -configuration Debug -destination 'platform=macOS' build`, after running `xcodegen generate`. `build.sh Release` makes a Release build. Pipe through `xcbeautify` only if it's already installed.
+- `check-entitlements.sh` runs `codesign -d --entitlements :- <built .app>`. It fails if `app-sandbox` isn't true, if any `com.apple.security.network` key is present, if any entitlement outside the allowed list appears, or if a Release build has `get-task-allow`. It also greps `App/` and `Packages/RosterKit/Sources/` for `URLSession`, `NWConnection`, `import Network` and `CNContactStore`, and fails if the built app's Info.plist contains `CFBundleURLTypes`, if Hardened Runtime is off, if the signature is broken, or if the system `libsqlite3` is linked.
 
 ## Architecture rules
 
@@ -146,6 +150,9 @@ Write these scripts in M0.
 ## Gotchas
 
 - **The data-protection Keychain needs real signing.** "Sign to Run Locally" isn't enough, because the app needs an application identifier backed by a provisioning profile. Use automatic signing with `DEVELOPMENT_TEAM` set in `project.yml`. If Keychain calls fail with `errSecMissingEntitlement` (-34018), signing is the cause.
+  - As of M0, Xcode signs the app without a provisioning profile or an application identifier, because nothing in `Roster.entitlements` requires one. Expect -34018 in M1 until that's sorted out.
+- **Xcode adds test-only entitlements to the app it tests.** `test.sh` uses its own `DerivedData-Tests` folder so that copy never gets checked or installed.
+- **`cipher_version` doesn't prove a database is encrypted.** SQLCipher opens a plain, unencrypted file if no key is set. The tests in `EncryptionTests.swift` check the bytes on disk.
 - **SQLCipher and system SQLite must not mix.** Nothing may link the system `libsqlite3` or upstream GRDB. If you see duplicate-symbol warnings, or `PRAGMA cipher_version` returns nothing, the wrong SQLite is linked.
 - **FTS5.** Check in M0 that the SQLCipher build includes FTS5 (`PRAGMA compile_options`). If it doesn't, tell Drew and fall back to indexed `LIKE` search behind the same search API.
 - **Touch ID in tests.** `.userPresence` Keychain items prompt the user, so keep them out of automated tests.

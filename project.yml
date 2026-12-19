@@ -1,0 +1,77 @@
+name: Roster
+
+options:
+  deploymentTarget:
+    macOS: "26.0"
+  createIntermediateGroups: true
+
+configs:
+  Debug: debug
+  Release: release
+
+packages:
+  RosterKit:
+    path: Packages/RosterKit
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # The data-protection Keychain needs real signing by Drew's team.
+    DEVELOPMENT_TEAM: N64AB8LU7K
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGN_IDENTITY: Apple Development
+    ENABLE_HARDENED_RUNTIME: YES
+
+targets:
+  Roster:
+    type: application
+    platform: macOS
+    sources: [App]
+    dependencies:
+      - package: RosterKit
+    settings:
+      base:
+        CODE_SIGN_ENTITLEMENTS: App/Roster.entitlements
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+      configs:
+        # Separate bundle IDs give Debug its own sandbox container and Keychain item.
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: io.github.drewsiegler.roster.debug
+          INFOPLIST_KEY_CFBundleDisplayName: Roster Debug
+        Release:
+          PRODUCT_BUNDLE_IDENTIFIER: io.github.drewsiegler.roster
+          # Otherwise Xcode adds get-task-allow, which lets other software inspect the running app.
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+          INFOPLIST_KEY_CFBundleDisplayName: Roster
+
+  RosterTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [AppTests]
+    dependencies:
+      - target: Roster
+      - package: RosterKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.drewsiegler.roster.debug.tests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  Roster:
+    build:
+      targets:
+        Roster: all
+        RosterTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets: [RosterTests]
+    profile:
+      config: Release
+    archive:
+      config: Release
