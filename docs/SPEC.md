@@ -89,6 +89,7 @@ Malware running as Drew with full control of his session, and anyone who has bot
    - No NSUserActivity or Handoff donation.
    - No widgets and no Quick Look previews of data.
    - Nothing outside the app can reach in. There's no URL scheme, no App Intents or Shortcuts actions, no Services menu items and no AppleScript dictionary. Nothing outside Roster can open, query or point to a record.
+   - Selected text gets out only by copying it. The text menu has Cut, Copy, Paste, and Paste and Match Style, and nothing else. There's no Services menu, and text fields refuse Services, Look Up and Force Click.
    - No analytics or crash-reporting SDKs.
    - Logging uses only `os.Logger`, and user data is never logged.
 
@@ -431,7 +432,7 @@ A sheet for logging an interaction from anywhere in the app.
 | ⌘, | Settings |
 
 ### Lock screen
-The app icon, an "Unlock with Touch ID" button that prompts automatically when the screen appears, and "Use Recovery Key…".
+The app icon, an "Unlock with Touch ID" button that prompts automatically when the screen appears, and "Use Recovery Key…". If the database can't be opened, it says so and offers "Restore from Backup…".
 
 ### Settings
 - **Security:** idle timeout, screen-share protection, Show Recovery Key.
@@ -440,7 +441,7 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
 - **Link Types:** add, rename or hide.
 - **Custom Fields:** also editable from the table's column menu.
 - **Obsidian:** the vault folder.
-- **Backups:** how many automatic backups to keep, Export Encrypted Backup…, Restore from Backup….
+- **Backups:** when the last one was made, how many days to keep, Back Up Now, Show in Finder, Export Encrypted Backup…, Restore from Backup….
 
 ### Look and feel
 - Standard macOS 26 controls and materials, with no custom window chrome.
@@ -511,12 +512,16 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
 - Notes are left out unless Drew ticks a checkbox. Tags, engagement, stances, follow-ups, custom fields and activity are never included. A vCard is something you hand to other people or apps, and those fields are Drew's private assessments.
 
 **Encrypted backups**
-- **Automatic.** Once a day, on lock or quit, GRDB's backup API writes an encrypted copy into the app container at `Backups/roster-YYYY-MM-DD.rosterbackup`. The last 14 are kept.
+- **Automatic.** On every lock or quit, if anything changed, GRDB's backup API writes an encrypted copy into the app container at `Backups/roster-YYYY-MM-DD.rosterbackup`. It replaces the one from earlier that day. The last 14 days Roster was used are kept (7, 30 or 90 in Settings).
+  - Each copy is checked in full before it replaces an older one, so a damaged database never replaces a good backup.
+  - A failed backup never stops Roster from locking. The next unlock shows a warning.
 - **Export Encrypted Backup…** Saves a copy anywhere Drew chooses. It uses the same key, so the recovery key opens it.
 - **Restore from Backup…**
   1. Checks that the backup opens, using the current key or a recovery key entered for it.
-  2. Saves a safety backup of the current database.
+  2. Saves a safety backup of the current database. The newest 3 of these are kept. If the database is damaged, it's set aside as it is.
   3. Swaps the backup in.
+- **Where restoring works.** In Settings and the File menu, and also from the lock, recovery and welcome screens, because that's where Drew would be if the database were damaged or missing. It always takes Touch ID or the recovery key.
+- **Delete Forever doesn't reach into older backups.** The confirmation says so. They're replaced as new ones are made, and Show in Finder lets Drew delete them sooner.
 - **Moving to a new Mac.** Copy a backup over and unlock it with the recovery key.
 
 ## 8. Platform and stack
@@ -575,6 +580,15 @@ Each milestone ends with its acceptance criteria demonstrated, `swift test` pass
   - A search finds a word inside a note.
   - 10,000 generated records scroll smoothly, and search returns in under 100 ms.
 
+### Backups (moved up from M6, after M2)
+- [ ] Automatic encrypted backups on lock, and Back Up Now
+- [ ] Export, and restore from every screen, including when the database is damaged or missing
+- [ ] Selected text stays out of Services, Look Up and the text menu's extras
+- **Accept:**
+  - Locking makes an encrypted backup with no action from Drew.
+  - Restoring a backup preserves everything.
+  - A damaged database can't replace a good backup, and can be restored from the lock screen.
+
 ### M3: Links
 - [ ] Built-in link types seeded, with the Link Types settings
 - [ ] Link picker with inline record creation, and the Links section with navigation
@@ -603,15 +617,13 @@ Each milestone ends with its acceptance criteria demonstrated, `swift test` pass
   - A stance change shows up in the history.
   - Dragging in the Spectrum view creates a new stance dated today.
 
-### M6: Obsidian, import/export and backups
+### M6: Obsidian and import/export
 - [ ] Vault picker and bookmark; wiki link picker; opening `obsidian://` links
 - [ ] CSV import with column mapping, duplicate handling and linked-record columns
 - [ ] CSV and JSON export
-- [ ] Automatic and manual encrypted backups, and restore
 - **Accept:**
   - A messy sample CSV (with a BOM, quotes, line breaks inside fields and an Organization column) imports as people linked to orgs.
   - Clicking a linked note opens it in Obsidian. Renaming that note in the vault makes the link show as broken, with "Relink…".
-  - Restoring a backup preserves everything.
 
 ### M7: Polish
 - [ ] Empty states, onboarding copy, app icon
@@ -653,5 +665,13 @@ Each milestone ends with its acceptance criteria demonstrated, `swift test` pass
 8. **Column layouts** are saved in the encrypted database, not in Mac preferences.
 9. **Undo** covers edits, tags, engagement and archiving, and is cleared on lock.
 10. **Search** has a small helper table, `searchEntry`.
+
+**Decided 2026-12-19, with the backups plan**
+
+11. **Backups come before links,** and no real people go in until Drew has tested them.
+12. **Today's backup is refreshed at every lock** if anything changed, instead of being made once a day.
+13. **Restoring works without unlocking first,** with Touch ID or the recovery key.
+14. **Delete Forever leaves older backups alone.** The confirmation says so.
+15. **The text menu** keeps only Cut, Copy, Paste, and Paste and Match Style.
 
 Nothing is open right now.

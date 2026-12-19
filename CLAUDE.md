@@ -59,7 +59,9 @@ App/                     macOS app target: SwiftUI views, lock/onboarding UI, Ap
     Table/               The AppKit table: RecordTableController and its extensions
     Detail/              The selected record
     Sheets/              Questions the window asks (RecordsModel.Sheet)
-  Support/               Locking, screen-share protection, undo and typing helpers
+  Settings/              The Settings window, one file for each tab
+  Vault/                 Welcome, lock, recovery and restore screens
+  Support/               Locking, screen-share protection, undo, typing and text menu helpers
   Roster.entitlements
 AppTests/                Tests that run inside the Debug app (bundle ID, sandbox)
 Packages/RosterKit/      All non-UI logic. No SwiftUI or AppKit imports.
@@ -68,7 +70,7 @@ Packages/RosterKit/      All non-UI logic. No SwiftUI or AppKit imports.
     Models/              GRDB record structs
     Repositories/        Read/write APIs the app uses
     Vault/               Key generation, KeyStore protocol, recovery-key encoding
-    ImportExport/        CSV and vCard import/export, JSON export, backups
+    ImportExport/        BackupFile (write and check one), BackupStore (the folder). Later CSV, vCard and JSON
   Tests/RosterKitTests/
 Vendor/GRDB.swift/       Vendored GRDB with SQLCipher enabled. Change it only as Vendor/README.md describes.
 scripts/                 build.sh, test.sh, check-entitlements.sh, install.sh, and common.sh that they share
@@ -171,6 +173,15 @@ How they work:
 - **Screen-share protection.** `sharingType = .none` has to be applied to every window, including Settings and windows created later. Put `ScreenShareProtected` behind the content of every new scene and sheet. Check with `screencapture` on the running app: in Xcode's test runner a window can't go back from `.none`, though in the real app it can. Recheck after macOS updates, because developers have reported it failing on some versions. It doesn't cover the menu bar, which still shows up in captures, so never put record names or other user data in menu bar menus. Window titles show in the Window menu, so they never have a tag's or record's name in them. Pop-up menus, context menus, popovers and suggestion lists are covered, because `ScreenShareProtection` also watches while a menu is open. Use a sheet and not an alert for a question with a name in it, since an alert can be captured for a moment before it's hidden.
 - **Don't call `pool.interrupt()` before closing the database.** It also cancels SQLite's last step of moving the WAL into the main file.
 - **Locking has to cover everything.** That means every window, sheet, popover and the Settings window. Any open import, export or restore sheet is cancelled on lock.
+- **Backups.**
+  - Write them only with `AppDatabase.writeBackup`. It checks the copy with `quick_check` before it replaces anything. Damage in the last pages gets copied with no error, and `cipher_integrity_check` passes it.
+  - Damage to the first page looks exactly like a wrong key. `VaultSession` tells them apart by trying the key on the newest backup.
+  - A leftover `-wal` file beside a swapped-in database gets replayed over it. Never move a database into place while a WAL has anything in it.
+  - An empty file opens as an empty database with any key, so check for Roster's tables before trusting a file.
+  - The file's date moves every time the database opens. `AppDatabase.changeCount` says whether anything changed.
+  - Close `RecordsModel` before `finishRestore()` and open a new one after it, even if it failed. `AppModel.finishRestore` does this.
+- **Text menus and Services.** `TextMenus` trims the right-click menu of every text view as it opens, and makes text views refuse Services. Text views answer Services only for the old type name `NSStringPboardType`, so a test that asks with `.string` proves nothing.
+- **An Objective-C exception inside a Swift task** (an AppKit or Foundation call used wrongly) doesn't stop the app there. It crashes later, in whichever `@objc` main-actor method runs next, with `_checkExpectedExecutor` in the report. Look at what ran just before.
 - **The records table is AppKit** (`NSTableView`), because SwiftUI's `Table` took seconds with 10,000 rows. Add a column by adding a `RecordField`, or in M5 an ID for a custom field. Never turn on `autosaveTableColumns`: it writes to UserDefaults.
 - **Undo doesn't tell text fields about the text it changes** (macOS 27.4, any text view that uses TextKit 2, which includes all of SwiftUI's). The screen would show the undone text while the old text got saved. `UndoneTextReporter` tells each text view whose text undo changed, and only those.
 - **Text fields keep macOS out.** Every field that takes user data turns off autocorrect, spell check, text replacement, prediction and Writing Tools: `keepTypingInsideRoster()` in AppKit, `.autocorrectionDisabled()` and `.writingToolsBehavior(.disabled)` in SwiftUI. SwiftUI has no setting for the rest, so `QuietTyping` covers whatever has the cursor.
