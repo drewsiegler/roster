@@ -13,6 +13,8 @@ struct RosterCommands: Commands {
                 .keyboardShortcut("l", modifiers: [.command, .shift])
                 .disabled(!model.isUnlocked)
         }
+        // Services send selected text to other apps.
+        CommandGroup(replacing: .systemServices) {}
         CommandGroup(replacing: .newItem) {
             Button("New Record") { model.records?.newRecord() }
                 .keyboardShortcut("n")
