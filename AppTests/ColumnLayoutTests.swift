@@ -119,6 +119,16 @@ struct ColumnLayoutTests {
         window.close()
     }
 
+    /// The table hears about a hidden column a moment later, and must not show it again in between.
+    @Test func movingAColumnKeepsAnotherHidden() async throws {
+        let (records, controller, window) = try await openTable()
+        records.setColumn(.email, isVisible: false)
+        controller.table.moveColumn(0, toColumn: 2)
+        #expect(records.layout.columns.first { $0.field == .email }?.isVisible == false)
+        #expect(try await eventually { titles(controller.table) == ["Pronouns", "Engagement", "Name", "Tags", "Phone"] })
+        window.close()
+    }
+
     @Test func theHeaderMenuShowsAndHidesColumns() async throws {
         let (records, controller, window) = try await openTable()
         let menu = try #require(controller.table.headerView?.menu)

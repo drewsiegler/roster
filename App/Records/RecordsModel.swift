@@ -191,8 +191,10 @@ final class RecordsModel {
         layoutChanged()
     }
 
-    /// - Parameter columns: The current list's columns, moved or resized.
+    /// - Parameter columns: The current list's columns, moved or resized. Which ones show doesn't change here.
     func arrange(_ columns: [TableLayout.Column]) {
+        let hidden = Set(layout.columns.filter { !$0.isVisible }.map(\.id))
+        let columns = columns.map { TableLayout.Column(id: $0.id, width: $0.width, isVisible: !hidden.contains($0.id)) }
         guard columns != layout.columns else { return }
         layout.columns = columns
         layoutChanged()
