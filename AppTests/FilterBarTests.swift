@@ -46,6 +46,25 @@ struct FilterBarTests {
         window.close()
     }
 
+    /// Arrow keys and Return should work as soon as Roster unlocks.
+    @Test func theTableStartsWithTheKeyboard() async throws {
+        #expect(try await eventually { window.firstResponder is RecordTableView })
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(window.firstResponder is RecordTableView)
+        window.close()
+    }
+
+    /// In a narrow window the filters are in a menu, which says how many are on.
+    @Test func filtersAreCounted() {
+        #expect(records.filterCount == 0)
+        records.searchText = "a"
+        #expect(records.filterCount == 0)
+        records.query.minimumEngagement = 2
+        records.query.scope = .includingArchived
+        #expect(records.filterCount == 2)
+        window.close()
+    }
+
     /// What Drew searches for can be as private as a record.
     @Test func theSearchFieldKeepsTypingInsideRoster() async throws {
         records.searchRequests += 1

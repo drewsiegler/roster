@@ -69,11 +69,23 @@ final class RecordTableController: NSObject {
         table.target = self
         table.doubleAction = #selector(doubleClicked)
         table.onReturn = { [weak self] in self?.editSelectedName() }
-        table.onWindow = { [weak self] in self?.records?.undoManager = $0?.undoManager }
+        table.onWindow = { [weak self] in
+            self?.records?.undoManager = $0?.undoManager
+            // Otherwise the search field would have the keyboard when Roster unlocks. It's too early to take it now.
+            if $0 != nil { Task { await self?.takeKeyboard() } }
+        }
         scrollView.documentView = table
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = true
         scrollView.autohidesScrollers = true
+    }
+
+    private func takeKeyboard() async {
+        guard editing == nil else { return }
+        table.window?.makeFirstResponder(table)
+        // A window that's just opening gives the keyboard to nobody once more.
+        try? await Task.sleep(for: .milliseconds(100))
+        if let window = table.window, window.firstResponder === window { window.makeFirstResponder(table) }
     }
 
     func update(_ new: Content) {

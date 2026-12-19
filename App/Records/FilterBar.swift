@@ -11,8 +11,10 @@ struct FilterBar: View {
             searchField
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 10) { filters }.fixedSize()
-                Menu("Filters") { filters }.fixedSize()
+                Menu(records.filterCount == 0 ? "Filters" : "Filters (\(records.filterCount))") { filters }.fixedSize()
             }
+            // Gets its space before the search field does.
+            .layoutPriority(1)
             // Always there, so the rest doesn't jump.
             Button("Clear") { records.clearFilters() }.disabled(!records.hasFilters)
         }

@@ -159,6 +159,11 @@ final class RecordsModel {
 
     var hasFilters: Bool { !searchText.isEmpty || query != plainQuery }
 
+    /// How many filters are on, not counting the search.
+    var filterCount: Int {
+        [query.tagID != plainQuery.tagID, query.minimumEngagement != nil, query.scope != plainQuery.scope].count(where: \.self)
+    }
+
     /// True if a filter may be why nothing is showing.
     var hidesMatches: Bool {
         !query.searchText.isEmpty || query.tagID != plainQuery.tagID || query.minimumEngagement != nil
