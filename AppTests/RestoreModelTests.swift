@@ -80,6 +80,20 @@ struct RestoreModelTests {
         #expect(test.model.restore.step == nil)
     }
 
+    /// With the real panels, which would otherwise stay open over the lock screen.
+    @Test(arguments: [true, false])
+    func lockingClosesAnOpenFilePanel(isRestoring: Bool) async throws {
+        let test = try TestApp()
+        let panels = test.model.panels
+        let asking = Task { isRestoring ? await panels.chooseFile(test.backupFolder) : await panels.chooseDestination("x") }
+        #expect(try await eventually { panels.panel?.isVisible == true })
+        let panel = try #require(panels.panel)
+        test.model.lock(.idle)
+        #expect(await asking.value == nil)
+        #expect(!panel.isVisible)
+        #expect(panels.panel == nil)
+    }
+
     @Test func aDamagedDatabaseIsReplacedFromTheLockScreen() async throws {
         let test = try TestApp()
         try test.add("Sample One")

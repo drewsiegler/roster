@@ -7,7 +7,7 @@ final class FilePanels {
     lazy var chooseFile: (_ folder: URL) async -> URL? = { [unowned self] in await openFile(startingIn: $0) }
     lazy var chooseDestination: (_ name: String) async -> URL? = { [unowned self] in await saveFile(named: $0) }
 
-    private var panel: NSSavePanel?
+    private(set) var panel: NSSavePanel?
 
     func cancel() {
         panel?.cancel(nil)
