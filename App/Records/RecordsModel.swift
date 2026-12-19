@@ -26,6 +26,12 @@ final class RecordsModel {
     var query = RecordQuery(kind: .person) {
         didSet { if query != oldValue { queryChanged() } }
     }
+    /// What's in the search field. `query` gets it once Drew stops typing for a moment.
+    var searchText = "" {
+        didSet { if searchText != oldValue { searchTextChanged() } }
+    }
+    /// Goes up each time Drew asks for the search field.
+    var searchRequests = 0
     /// Record IDs.
     var selection: Set<String> = [] {
         didSet { if selection != oldValue { selectionChanged() } }
@@ -68,15 +74,18 @@ final class RecordsModel {
     }
 
     @ObservationIgnored private let database: AppDatabase
-    @ObservationIgnored private let records: RecordRepository
+    @ObservationIgnored let records: RecordRepository
     @ObservationIgnored private let tagRepository: TagRepository
     @ObservationIgnored private let layouts: LayoutRepository
     @ObservationIgnored private var unsavedLayout: (list: String, layout: TableLayout)?
     @ObservationIgnored private var layoutTask: Task<Void, Never>?
     @ObservationIgnored private var newRecord: Record?
+    /// Records that undo brought back, until the table has their rows.
+    @ObservationIgnored private var undone: Set<String> = []
     /// The selected record and its notes, as they were when it was selected or last undone.
     @ObservationIgnored private var notesToUndo: (id: String, notes: String)?
     @ObservationIgnored private var isClosed = false
+    @ObservationIgnored private var searchTask: Task<Void, Never>?
     @ObservationIgnored private var rowsTask: Task<Void, Never>?
     @ObservationIgnored private var detailTask: Task<Void, Never>?
     @ObservationIgnored private var notesTask: Task<Void, Never>?
@@ -105,7 +114,7 @@ final class RecordsModel {
         saveDrafts()
         saveLayout()
         isClosed = true
-        for task in [rowsTask, detailTask, notesTask, layoutTask].compactMap(\.self) + sidebarTasks { task.cancel() }
+        for task in [searchTask, rowsTask, detailTask, notesTask, layoutTask].compactMap(\.self) + sidebarTasks { task.cancel() }
         undoManager = nil
         drafts = [:]
         newRecord = nil
@@ -113,6 +122,7 @@ final class RecordsModel {
         notesToUndo = nil
         selection = []
         detail = nil
+        searchText = ""
         query = RecordQuery()
         rows = []
         rowsSection = nil
@@ -134,11 +144,38 @@ final class RecordsModel {
         selection = []
         saveLayout()
         loadLayout()
-        let sort = layout.sort
-        query = switch section {
-        case .kind(let kind): RecordQuery(kind: kind, sort: sort)
-        case .archive: RecordQuery(scope: .archivedOnly, sort: sort)
-        case .tag(let id): RecordQuery(tagID: id, sort: sort)
+        query.sort = layout.sort
+        clearFilters()
+    }
+
+    /// The section's list with nothing filtered.
+    private var plainQuery: RecordQuery {
+        switch section {
+        case .kind(let kind): RecordQuery(kind: kind, sort: query.sort)
+        case .archive: RecordQuery(scope: .archivedOnly, sort: query.sort)
+        case .tag(let id): RecordQuery(tagID: id, sort: query.sort)
+        }
+    }
+
+    var hasFilters: Bool { !searchText.isEmpty || query != plainQuery }
+
+    /// True if a filter may be why nothing is showing.
+    var hidesMatches: Bool {
+        !query.searchText.isEmpty || query.tagID != plainQuery.tagID || query.minimumEngagement != nil
+    }
+
+    func clearFilters() {
+        searchText = ""
+        searchTask?.cancel()
+        query = plainQuery
+    }
+
+    private func searchTextChanged() {
+        searchTask?.cancel()
+        guard !isClosed else { return }
+        searchTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(150))
+            if let self, !Task.isCancelled { query.searchText = searchText }
         }
     }
 
@@ -161,11 +198,14 @@ final class RecordsModel {
             // Only a new list drops what it isn't showing. An edit that takes a record out of a search leaves it open.
             if isFirst { model.selection.formIntersection(Set(rows.map(\.id) + [model.newRecord?.id].compactMap(\.self))) }
             isFirst = false
+            let undone = model.undone.intersection(rows.map(\.id))
+            if !undone.isEmpty { model.selection = undone }
         }
     }
 
     private func selectionChanged() {
         guard !isClosed else { return }
+        undone = []
         saveDrafts()
         registerUndoForNotes()
         if let newRecord, !selection.contains(newRecord.id) { self.newRecord = nil }
@@ -236,8 +276,8 @@ final class RecordsModel {
         attempt(Problem.saving) {
             let record = try records.create(kind, name: "New \(kind.singular)")
             section = .kind(kind)
-            // Anything that filters the list would hide it.
-            query = RecordQuery(kind: kind, sort: query.sort)
+            // They would hide it.
+            clearFilters()
             newRecord = record
             selection = [record.id]
             recordToName = record.id
@@ -260,13 +300,6 @@ final class RecordsModel {
         change("Engagement Change") { try records.setEngagement(rank, for: ids) }
     }
 
-    func archive(_ ids: [String]) {
-        change("Archive") { try records.archive(ids) }
-    }
-
-    func restore(_ ids: [String]) {
-        change("Restore") { try records.restore(ids) }
-    }
 
     // MARK: Tags
 
@@ -300,15 +333,17 @@ final class RecordsModel {
 
     private func tagsChanged(_ tags: [TagUse]) {
         self.tags = tags
-        if case .tag(let id) = section, !tags.contains(where: { $0.id == id }) { section = .kind(.person) }
+        guard let id = query.tagID, !tags.contains(where: { $0.id == id }) else { return }
+        if section == .tag(id) { section = .kind(.person) } else { query.tagID = nil }
     }
 
     // MARK: Undo
 
     /// - Parameter name: What the Edit menu says after "Undo". The menu bar can't be hidden from a screen share, so this
     ///   never has anything from a record in it.
-    private func change(_ name: String, _ work: () throws -> any UndoableChange) {
+    func change(_ name: String, _ work: () throws -> any UndoableChange) {
         guard !isClosed else { return }
+        undone = []
         // What's typed came first, so it has to be undone last.
         saveDrafts()
         attempt(Problem.saving) { registerUndo(name, for: try work()) }
@@ -337,8 +372,24 @@ final class RecordsModel {
             reloadDetail()
             notesToUndo = detail.map { ($0.id, $0.notes) }
             let showing = opposite.recordIDs.intersection(rows.map(\.id))
-            if !showing.isEmpty, section == rowsSection { selection = showing }
+            if !showing.isEmpty, section == rowsSection {
+                selection = showing
+            } else {
+                // Set last, because changing the selection clears it.
+                undone = opposite.recordIDs
+            }
         }
+    }
+
+    /// Runs a change that can't be undone. Nothing from before it can be undone either, because that could need what's gone.
+    func changeForever(_ work: () throws -> Void) {
+        guard !isClosed else { return }
+        saveDrafts()
+        attempt(Problem.saving) {
+            try work()
+            undoManager?.removeAllActions()
+        }
+        reloadDetail()
     }
 
     /// The notes undo their own typing while they're open. This makes all of it one step once they aren't.
@@ -417,12 +468,12 @@ final class RecordsModel {
 
     // MARK: Helpers
 
-    private enum Problem {
+    enum Problem {
         static let saving = "Roster couldn't save that change. Check that your Mac has free space, then try again."
         static let reading = "Roster couldn't read your records. Lock Roster, then unlock it and try again."
     }
 
-    private func attempt(_ message: String, _ work: () throws -> Void) {
+    func attempt(_ message: String, _ work: () throws -> Void) {
         do { try work() } catch { problem = message }
     }
 

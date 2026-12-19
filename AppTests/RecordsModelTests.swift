@@ -174,17 +174,22 @@ struct RecordsModelTests {
         let ids = try ["A", "B"].map { try vault.records.create(.org, name: $0).id }
         let (model, undo) = try await openModelWithUndo()
         model.section = .kind(.org)
-        model.archive(ids)
+        #expect(try await eventually { model.rowsSection == .kind(.org) && model.rows.count == 2 })
+        model.selection = Set(ids)
+        model.archiveTargets()
         #expect(try await eventually { model.rowsSection == .kind(.org) && model.rows.isEmpty })
         undo.undo()
         #expect(try await eventually { model.rows.count == 2 })
         undo.redo()
         #expect(try await eventually { model.rows.isEmpty })
-        model.restore([ids[0]])
+        model.section = .archive
+        #expect(try await eventually { model.rowsSection == .archive && model.rows.count == 2 })
+        model.selection = [ids[0]]
+        model.restoreTargets()
         #expect(try await eventually { model.rows.count == 1 })
         #expect(undo.undoMenuItemTitle == "Undo Restore")
         undo.undo()
-        #expect(try await eventually { model.rows.isEmpty })
+        #expect(try await eventually { model.rows.count == 2 })
     }
 
     /// Otherwise ⌘Z could change a row that's scrolled out of sight.

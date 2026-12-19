@@ -1,0 +1,60 @@
+import RosterKit
+
+/// What the Records menu and the table's context menu do.
+extension RecordsModel {
+    /// The records an action applies to: the selected rows that are showing, or the one record that's open.
+    var targets: [RecordRow] {
+        if let detail { return [detail.row] }
+        guard selection.count > 1 else { return [] }
+        return rows.filter { selection.contains($0.id) }
+    }
+
+    var canArchive: Bool { targets.contains { $0.archivedAt == nil } }
+    var canRestore: Bool { targets.contains { $0.archivedAt != nil } }
+    /// Nothing is deleted for good from anywhere else.
+    var canDeleteForever: Bool { section == .archive && canRestore }
+
+    /// The kind whose ladder fits every target. Nil if they don't share one.
+    var ladder: RecordKind? {
+        let kinds = Set(targets.map(\.kind))
+        guard kinds.count == 1, let kind = kinds.first, levels[kind]?.isEmpty == false else { return nil }
+        return kind
+    }
+
+    func archiveTargets() {
+        let ids = targets.filter { $0.archivedAt == nil }.map(\.id)
+        guard !ids.isEmpty else { return }
+        if query.scope == .active { selectRow(after: ids) }
+        change("Archive") { try records.archive(ids) }
+    }
+
+    func restoreTargets() {
+        let ids = targets.filter { $0.archivedAt != nil }.map(\.id)
+        guard !ids.isEmpty else { return }
+        if query.scope == .archivedOnly { selectRow(after: ids) }
+        change("Restore") { try records.restore(ids) }
+    }
+
+    func askToDeleteForever() {
+        guard canDeleteForever else { return }
+        saveDrafts()
+        let targets = targets
+        attempt(Problem.reading) {
+            let ids = targets.map(\.id)
+            sheet = .deleteForever(ids: ids, name: targets.count == 1 ? targets[0].name : nil, try records.deletionSummary(for: ids))
+        }
+    }
+
+    func deleteForever(_ ids: [String]) {
+        selectRow(after: ids)
+        changeForever { try records.deleteForever(ids) }
+    }
+
+    /// Moves on from rows that are about to go, so the keyboard keeps its place.
+    private func selectRow(after ids: [String]) {
+        let leaving = Set(ids)
+        guard let last = rows.lastIndex(where: { leaving.contains($0.id) }) else { return selection.subtract(leaving) }
+        let next = rows[last...].first { !leaving.contains($0.id) } ?? rows[..<last].last { !leaving.contains($0.id) }
+        selection = next.map { [$0.id] } ?? []
+    }
+}

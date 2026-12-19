@@ -13,8 +13,8 @@ struct TagField: NSViewRepresentable {
     var startsEditing = false
     /// Leaving the field, or Return when there's no tag left to finish.
     let onSave: () -> Void
-    /// After Return or Esc.
-    var onDone: () -> Void = {}
+    /// Return when there's nothing left to finish.
+    var onReturn: () -> Void = {}
     /// Esc. The text should go back to what it was.
     let onCancel: () -> Void
 
@@ -75,12 +75,11 @@ struct TagField: NSViewRepresentable {
                 let typing = textView.string.trimmingCharacters(in: .whitespaces.union(["\u{FFFC}"]))
                 guard typing.isEmpty else { return false }
                 control.window?.makeFirstResponder(nil)
-                parent.onDone()
+                parent.onReturn()
             case #selector(NSResponder.cancelOperation):
                 control.abortEditing()
                 parent.onCancel()
                 control.window?.makeFirstResponder(nil)
-                parent.onDone()
             default:
                 return false
             }
@@ -155,10 +154,11 @@ struct TagEditor: View {
             suggestions: records.tags.map(\.tag.name), startsEditing: true
         ) {
             records.saveDrafts()
-        } onDone: {
+        } onReturn: {
             onDone()
         } onCancel: {
             records.discardDraft(of: .tags)
+            onDone()
         }
         .frame(width: 280)
         .padding(12)

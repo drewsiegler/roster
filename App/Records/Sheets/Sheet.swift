@@ -8,12 +8,19 @@ extension RecordsModel {
         case newRecord
         case renameTag(Tag)
         case deleteTag(Tag)
+        /// - Parameter name: The record's, if there's only one.
+        case deleteForever(ids: [String], name: String?, DeletionSummary)
+        case addTags(ids: [String])
+        case setEngagement(ids: [String], RecordKind)
 
         var id: String {
             switch self {
             case .newRecord: "new record"
             case .renameTag: "rename tag"
             case .deleteTag: "delete tag"
+            case .deleteForever: "delete forever"
+            case .addTags: "add tags"
+            case .setEngagement: "set engagement"
             }
         }
     }
@@ -31,6 +38,12 @@ struct SheetView: View {
             ConfirmationView(title: "Delete the tag “\(tag.name)”?", action: "Delete Tag") { records.deleteTag(tag.id) } details: {
                 Text("It comes off every record that has it. The records stay.")
             }
+        case .deleteForever(let ids, let name, let summary):
+            ConfirmationView(title: summary.question(name: name), action: "Delete Forever") { records.deleteForever(ids) } details: {
+                DeletionDetails(summary: summary)
+            }
+        case .addTags(let ids): AddTagsView(records: records, ids: ids)
+        case .setEngagement(let ids, let kind): SetEngagementView(records: records, ids: ids, kind: kind)
         }
     }
 }
