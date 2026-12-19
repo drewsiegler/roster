@@ -43,8 +43,8 @@ final class RecordsModel {
     private(set) var detail: Record?
     /// A record that was just added, until the table starts editing its name.
     var recordToName: String?
-    /// True while the window asks what kind of record to add.
-    var isPickingKind = false
+    /// What the window is asking.
+    var sheet: Sheet?
     /// Something that went wrong, in words for Drew.
     var problem: String?
 
@@ -69,6 +69,7 @@ final class RecordsModel {
 
     @ObservationIgnored private let database: AppDatabase
     @ObservationIgnored private let records: RecordRepository
+    @ObservationIgnored private let tagRepository: TagRepository
     @ObservationIgnored private let layouts: LayoutRepository
     @ObservationIgnored private var unsavedLayout: (list: String, layout: TableLayout)?
     @ObservationIgnored private var layoutTask: Task<Void, Never>?
@@ -84,6 +85,7 @@ final class RecordsModel {
     init(database: AppDatabase) {
         self.database = database
         records = RecordRepository(database)
+        tagRepository = TagRepository(database)
         layouts = LayoutRepository(database)
         loadLayout()
         query.sort = layout.sort
@@ -93,7 +95,7 @@ final class RecordsModel {
         observeRows()
         sidebarTasks = [
             follow(records.observeCounts()) { $0.counts = $1 },
-            follow(TagRepository(database).observeTags()) { $0.tags = $1 },
+            follow(tagRepository.observeTags()) { $0.tagsChanged($1) },
         ]
     }
 
@@ -117,7 +119,7 @@ final class RecordsModel {
         counts = [:]
         tags = []
         problem = nil
-        isPickingKind = false
+        sheet = nil
     }
 
     // MARK: Moving around
@@ -251,39 +253,74 @@ final class RecordsModel {
     }
 
     func edit(_ field: RecordField, to value: String?, for ids: [String]) {
-        change("\(field.title) Change") { try $0.setText(value, of: field, for: ids) }
+        change("\(field.title) Change") { try records.setText(value, of: field, for: ids) }
     }
 
     func setEngagement(_ rank: Int?, for ids: [String]) {
-        change("Engagement Change") { try $0.setEngagement(rank, for: ids) }
+        change("Engagement Change") { try records.setEngagement(rank, for: ids) }
     }
 
     func archive(_ ids: [String]) {
-        change("Archive") { try $0.archive(ids) }
+        change("Archive") { try records.archive(ids) }
     }
 
     func restore(_ ids: [String]) {
-        change("Restore") { try $0.restore(ids) }
+        change("Restore") { try records.restore(ids) }
+    }
+
+    // MARK: Tags
+
+    /// - Parameter names: Separated by commas.
+    func addTags(_ names: String, to ids: [String]) {
+        let names = Tag.names(in: names)
+        guard !names.isEmpty else { return }
+        change("Add Tag") { try tagRepository.add(names, to: ids) }
+    }
+
+    /// - Returns: What's wrong with the name, or nil if the tag has it now.
+    func renameTag(_ id: String, to name: String) -> String? {
+        var complaint: String?
+        change("Rename Tag") {
+            do {
+                return try tagRepository.rename(id, to: name)
+            } catch TagError.nameTaken {
+                complaint = "Another tag already has that name."
+            } catch TagError.emptyName {
+                complaint = "A tag needs a name."
+            }
+            return TagNameChange.none
+        }
+        return complaint
+    }
+
+    func deleteTag(_ id: String) {
+        if section == .tag(id) { section = .kind(.person) }
+        change("Delete Tag") { try tagRepository.delete(id) }
+    }
+
+    private func tagsChanged(_ tags: [TagUse]) {
+        self.tags = tags
+        if case .tag(let id) = section, !tags.contains(where: { $0.id == id }) { section = .kind(.person) }
     }
 
     // MARK: Undo
 
     /// - Parameter name: What the Edit menu says after "Undo". The menu bar can't be hidden from a screen share, so this
     ///   never has anything from a record in it.
-    private func change(_ name: String, _ work: (RecordRepository) throws -> RecordChange) {
+    private func change(_ name: String, _ work: () throws -> any UndoableChange) {
         guard !isClosed else { return }
         // What's typed came first, so it has to be undone last.
         saveDrafts()
-        attempt(Problem.saving) { registerUndo(name, for: try work(records)) }
+        attempt(Problem.saving) { registerUndo(name, for: try work()) }
         reloadDetail()
     }
 
-    private func registerUndo(_ name: String, for change: RecordChange) {
+    private func registerUndo(_ name: String, for change: any UndoableChange) {
         guard !change.isEmpty else { return }
-        registerUndo(name) { try $0.apply(change) }
+        registerUndo(name) { try change.applied(to: $0) }
     }
 
-    private func registerUndo(_ name: String, _ work: @escaping (RecordRepository) throws -> RecordChange) {
+    private func registerUndo(_ name: String, _ work: @escaping (AppDatabase) throws -> any UndoableChange) {
         guard let undoManager else { return }
         undoManager.beginUndoGrouping()
         undoManager.registerUndo(withTarget: self) { $0.undo(name, work) }
@@ -292,10 +329,10 @@ final class RecordsModel {
     }
 
     /// Undoes or redoes. Whatever is registered while this runs becomes the opposite of it.
-    private func undo(_ name: String, _ work: (RecordRepository) throws -> RecordChange) {
+    private func undo(_ name: String, _ work: (AppDatabase) throws -> any UndoableChange) {
         guard !isClosed else { return }
         attempt(Problem.saving) {
-            let opposite = try work(records)
+            let opposite = try work(database)
             registerUndo(name, for: opposite)
             reloadDetail()
             notesToUndo = detail.map { ($0.id, $0.notes) }
@@ -308,20 +345,24 @@ final class RecordsModel {
     private func registerUndoForNotes() {
         // `detail` may already be the next record.
         guard let (id, notes) = notesToUndo, let saved = try? records.record(id: id), saved.notes != notes else { return }
-        registerUndo("Notes Change") { try $0.setNotes(notes, for: id) }
+        registerUndo("Notes Change") { try RecordRepository($0).setNotes(notes, for: id) }
     }
 
     // MARK: Typing in the detail column
 
     func text(of field: RecordField) -> String {
         guard let detail else { return "" }
-        return drafts[DraftKey(recordID: detail.id, field: field)] ?? detail.row[field] ?? ""
+        return drafts[DraftKey(recordID: detail.id, field: field)] ?? saved(field, of: detail)
     }
 
-    /// Keeps what's typed in a field until `saveDrafts()`.
+    private func saved(_ field: RecordField, of record: Record) -> String {
+        field == .tags ? record.tags.map(\.name).joined(separator: ", ") : record.row[field] ?? ""
+    }
+
+    /// Keeps what's typed in a field until `saveDrafts()`. Tags are separated by commas.
     func type(_ text: String, in field: RecordField) {
         guard !isClosed, let detail else { return }
-        drafts[DraftKey(recordID: detail.id, field: field)] = text == detail.row[field] ?? "" ? nil : text
+        drafts[DraftKey(recordID: detail.id, field: field)] = text == saved(field, of: detail) ? nil : text
     }
 
     var notes: String {
@@ -358,7 +399,9 @@ final class RecordsModel {
             // If it can't be saved, it stays on screen and the next save tries again.
             attempt(Problem.saving) {
                 do {
-                    if let field = key.field {
+                    if key.field == .tags {
+                        registerUndo("Tags Change", for: try tagRepository.setTags(Tag.names(in: text), of: key.recordID))
+                    } else if let field = key.field {
                         registerUndo("\(field.title) Change", for: try records.setText(text, of: field, for: [key.recordID]))
                     } else {
                         try records.setNotes(text, for: key.recordID)

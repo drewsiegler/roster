@@ -31,6 +31,11 @@ struct DetailViewTests {
         return (view as? View).map { [$0] } ?? view.subviews.flatMap { views(type, in: $0) }
     }
 
+    /// Without the tags, which have tests of their own.
+    private func textFields() -> [NSTextField] {
+        views(NSTextField.self).filter { $0.isEditable && !($0 is NSTokenField) }
+    }
+
     private func notesView() async throws -> NSTextView {
         records.selection = [record.id]
         #expect(try await eventually { views(NSTextView.self).contains { !$0.isFieldEditor } })
@@ -55,7 +60,7 @@ struct DetailViewTests {
 
     @Test func leavingAFieldSavesIt() async throws {
         let notes = try await notesView()
-        let fields = views(NSTextField.self).filter(\.isEditable)
+        let fields = textFields()
         // Name, pronouns, email, phone, website, address and sort name.
         #expect(fields.count == 7)
         window.makeFirstResponder(fields[3])
@@ -86,7 +91,7 @@ struct DetailViewTests {
 
     @Test func undoneTypingInAFieldIsNotSaved() async throws {
         _ = try await notesView()
-        let field = views(NSTextField.self).filter(\.isEditable)[3]
+        let field = textFields()[3]
         window.makeFirstResponder(field)
         let editor = try #require(window.fieldEditor(false, for: field) as? NSTextView)
         type("555-0100", into: editor)
@@ -103,7 +108,7 @@ struct DetailViewTests {
     /// These send text to other parts of macOS, which can keep it or send it off the Mac.
     @Test func macOSDoesNotReadWhatIsTyped() async throws {
         let notes = try await notesView()
-        let field = try #require(views(NSTextField.self).filter(\.isEditable).first)
+        let field = try #require(textFields().first)
         window.makeFirstResponder(field)
         let editor = try #require(window.fieldEditor(false, for: field) as? NSTextView)
         for view in [notes, editor] {

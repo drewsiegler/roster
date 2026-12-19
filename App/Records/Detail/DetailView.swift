@@ -90,7 +90,13 @@ private struct RecordDetailView: View {
         case .startsAt, .endsAt:
             DateRow(field: field, isDay: record.kind == .campaign, value: value(field))
         case .tags:
-            LabeledContent(field.title, value: record.row.display(.tags, levels: [:]))
+            LabeledContent(field.title) {
+                TagField(text: text(.tags), suggestions: records.tags.map(\.tag.name), isPlain: true) {
+                    records.saveDrafts()
+                } onCancel: {
+                    records.discardDraft(of: .tags)
+                }
+            }
         case .category:
             HStack {
                 textField(field)
@@ -124,7 +130,6 @@ private struct RecordDetailView: View {
     private func isShown(_ field: RecordField) -> Bool {
         switch field {
         case .name, .createdAt, .updatedAt: false
-        case .tags: !record.tags.isEmpty
         default: true
         }
     }

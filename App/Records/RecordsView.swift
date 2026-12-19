@@ -25,8 +25,8 @@ struct RecordsView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             if model.vault.keychainSaveFailed { keychainWarning }
         }
-        .sheet(isPresented: $records.isPickingKind) {
-            KindPickerView(records: records)
+        .sheet(item: $records.sheet) {
+            SheetView(sheet: $0, records: records)
                 .background(ScreenShareProtected(protection: model.protection))
         }
         .alert("Something went wrong", isPresented: hasProblem, presenting: records.problem) { _ in

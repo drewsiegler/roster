@@ -22,6 +22,10 @@ struct SidebarView: View {
                         Label(use.tag.name, systemImage: "tag")
                             .badge(use.count)
                             .tag(RecordsModel.Section.tag(use.id))
+                            .contextMenu {
+                                Button("Rename…") { records.sheet = .renameTag(use.tag) }
+                                Button("Delete Tag…") { records.sheet = .deleteTag(use.tag) }
+                            }
                     }
                 }
             }

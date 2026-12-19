@@ -25,6 +25,9 @@ public struct TagNameChange: UndoableChange {
     /// Nil if there's nothing to change.
     var name: String?
 
+    /// Changes nothing.
+    public static let none = TagNameChange(tagID: "")
+
     public var isEmpty: Bool { name == nil }
     public var recordIDs: Set<String> { [] }
 

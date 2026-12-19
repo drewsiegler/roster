@@ -24,8 +24,16 @@ extension RecordTableController: NSPopoverDelegate {
             openMenu(menu, menu.items.first { $0.state == .on }, table.frameOfCell(atColumn: column, row: row))
         case .date, .dateTime:
             table.selectRowIndexes([row], byExtendingSelection: false)
-            openCalendar(for: field, of: record, isDay: style == .date, at: table.frameOfCell(atColumn: column, row: row))
-        case .tags, .readOnly:
+            openPopover(at: table.frameOfCell(atColumn: column, row: row)) { done in
+                DateEditor(title: field.title, isDay: style == .date, value: record[field]) { [weak self] in
+                    self?.records?.edit(field, to: $0, for: [record.id])
+                } onDone: { done() }
+            }
+        case .tags:
+            table.selectRowIndexes([row], byExtendingSelection: false)
+            guard let records, records.detail?.id == record.id else { return }
+            openPopover(at: table.frameOfCell(atColumn: column, row: row)) { done in TagEditor(records: records, onDone: done) }
+        case .readOnly:
             break
         }
     }
@@ -60,19 +68,17 @@ extension RecordTableController: NSPopoverDelegate {
         return menu
     }
 
-    private func openCalendar(for field: RecordField, of record: RecordRow, isDay: Bool, at cell: NSRect) {
+    /// - Parameter content: Gets a closure that closes the popover.
+    private func openPopover(at cell: NSRect, @ViewBuilder _ content: (@escaping () -> Void) -> some View) {
         guard table.window != nil else { return }
         popover?.close()
         let popover = NSPopover()
         popover.behavior = .transient
+        // Fading out takes a moment, and it shouldn't still be there over the lock screen.
+        popover.animates = false
         popover.delegate = self
-        let calendar = DateEditor(title: field.title, isDay: isDay, value: record[field]) { [weak self] in
-            self?.records?.edit(field, to: $0, for: [record.id])
-        } onDone: { [weak popover] in
-            popover?.close()
-        }
         popover.contentViewController = NSHostingController(
-            rootView: calendar.background { if let protection { ScreenShareProtected(protection: protection) } })
+            rootView: content { [weak popover] in popover?.close() }.background { if let protection { ScreenShareProtected(protection: protection) } })
         popover.show(relativeTo: cell, of: table, preferredEdge: .maxY)
         self.popover = popover
     }

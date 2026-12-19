@@ -46,20 +46,10 @@ final class RecordCellView: NSTableCellView {
     required init?(coder: NSCoder) { fatalError("Not used from a nib") }
 }
 
-/// Keeps macOS from sending what's typed to its other parts, or keeping it in files outside Roster.
 private final class QuietTextFieldCell: NSTextFieldCell {
     override func setUpFieldEditorAttributes(_ text: NSText) -> NSText {
         let text = super.setUpFieldEditorAttributes(text)
-        guard let editor = text as? NSTextView else { return text }
-        editor.isAutomaticSpellingCorrectionEnabled = false
-        editor.isContinuousSpellCheckingEnabled = false
-        editor.isGrammarCheckingEnabled = false
-        editor.isAutomaticTextReplacementEnabled = false
-        editor.isAutomaticTextCompletionEnabled = false
-        editor.isAutomaticDataDetectionEnabled = false
-        editor.isAutomaticLinkDetectionEnabled = false
-        editor.inlinePredictionType = .no
-        editor.writingToolsBehavior = .none
+        (text as? NSTextView)?.keepTypingInsideRoster()
         return text
     }
 }

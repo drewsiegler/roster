@@ -21,7 +21,7 @@ struct RosterCommands: Commands {
                 }
             }
             .disabled(model.records == nil)
-            Button("New Record of Any Kind…") { model.records?.isPickingKind = true }
+            Button("New Record of Any Kind…") { model.records?.sheet = .newRecord }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 .disabled(model.records == nil)
         }
