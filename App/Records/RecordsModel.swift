@@ -76,6 +76,8 @@ final class RecordsModel {
     }
 
     @ObservationIgnored private let database: AppDatabase
+    /// Different for every unlock and every restore.
+    @ObservationIgnored let id = UUID()
     @ObservationIgnored let records: RecordRepository
     @ObservationIgnored private let tagRepository: TagRepository
     @ObservationIgnored private let layouts: LayoutRepository

@@ -40,7 +40,7 @@ struct OnboardingView: View {
         let hasBackups = !model.vault.backups.list().isEmpty
         if hasBackups {
             Label(
-                "Roster’s data file is missing, but there are backups on this Mac. Restore one to get your records back.",
+                "Roster’s data file is missing, but there are backups on this Mac. Restore one to get your records back. If you continue instead, Roster moves them to its Set Aside folder, and only your old recovery key opens them.",
                 systemImage: "exclamationmark.triangle")
         }
         HStack {

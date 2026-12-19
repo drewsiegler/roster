@@ -52,9 +52,7 @@ struct RecordsView: View {
         if model.vault.keychainSaveFailed {
             warning("Roster couldn't save its key in the Keychain, so next time you'll need your recovery key. Check that your Mac has a login password.")
         }
-        if model.settings.lastBackupFailed {
-            warning("Roster's last backup didn't work. Check that your Mac has free space, then choose Back Up Now in Roster → Settings → Backups.")
-        }
+        if let failure = model.settings.lastBackupFailure { warning(failure.warning) }
     }
 
     private func warning(_ text: String) -> some View {

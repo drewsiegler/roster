@@ -54,7 +54,7 @@ struct PerformanceTests {
             let took = Int((ContinuousClock.now - start) / .milliseconds(1))
             print("SPEED lock and back up, round \(round): \(took) ms")
             #expect(took < 1_000)
-            #expect(!session.lastBackupFailed)
+            #expect(session.lastBackupFailure == nil)
             try await session.unlock(reason: "test")
             _ = try RecordRepository(#require(session.database)).create(.person, name: "Sample")
         }

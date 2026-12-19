@@ -60,15 +60,19 @@ struct LockScreenView: View {
             defer { isPrompting = false }
             do {
                 try await model.unlock()
-            } catch KeyStoreError.canceled {
-                // Drew closed the prompt. The button is still there.
-            } catch VaultError.databaseDamaged {
-                offersRestore = true
-                message = RecoveryEntryView.message(for: VaultError.databaseDamaged)
             } catch {
-                offersRestore = true
-                message = "Roster couldn't unlock. Try again, or use your recovery key."
+                (message, offersRestore) = Self.problem(for: error)
             }
+        }
+    }
+
+    /// What to say, and whether a backup could help. It can't if the trouble is Touch ID and not the database.
+    static func problem(for error: any Error) -> (message: String?, offersRestore: Bool) {
+        switch error {
+        // Drew closed the prompt. The button is still there.
+        case KeyStoreError.canceled: (nil, false)
+        case VaultError.databaseDamaged: (RecoveryEntryView.message(for: error), true)
+        default: ("Roster couldn't unlock. Try again, or use your recovery key.", !(error is KeyStoreError))
         }
     }
 }

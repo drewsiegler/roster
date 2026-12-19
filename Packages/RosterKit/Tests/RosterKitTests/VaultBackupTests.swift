@@ -54,7 +54,7 @@ final class VaultBackupTests {
         session.lock()
         #expect(session.backups.list().map(\.url.lastPathComponent) == ["roster-2026-12-19.rosterbackup"])
         #expect(try names(in: todaysBackup) == ["Sample One"])
-        #expect(!session.lastBackupFailed)
+        #expect(session.lastBackupFailure == nil)
     }
 
     @Test func lockingAgainAfterAChangeRefreshesIt() async throws {
@@ -119,15 +119,15 @@ final class VaultBackupTests {
         guard case .locked = session.state else { Issue.record("Not locked"); return }
         #expect(session.key == nil)
         #expect(database == nil)
-        #expect(session.lastBackupFailed)
+        #expect(session.lastBackupFailure == .other)
         #expect(try Data(contentsOf: todaysBackup) == good)
 
         // Nothing changes the next time, but the failed backup is still owed.
         try setWritable(true)
         try await session.unlock(reason: "test")
-        #expect(session.lastBackupFailed)
+        #expect(session.lastBackupFailure == .other)
         session.lock()
-        #expect(!session.lastBackupFailed)
+        #expect(session.lastBackupFailure == nil)
         #expect(try names(in: todaysBackup) == ["Sample One"])
     }
 
@@ -144,7 +144,7 @@ final class VaultBackupTests {
         try await session.unlock(reason: "test")
         try add("Sample One", to: session)
         session.lock()
-        #expect(session.lastBackupFailed)
+        #expect(session.lastBackupFailure == .other)
         #expect(session.backups.list().count == 8)
     }
 
@@ -187,9 +187,50 @@ final class VaultBackupTests {
             try await session.exportBackup(to: directory.url.appending(path: "No Such Folder/export.rosterbackup"))
         }
         #expect(!FileManager.default.fileExists(atPath: vaultFolder.appending(path: "Staging").path(percentEncoded: false)))
-        #expect(!session.lastBackupFailed)
+        #expect(session.lastBackupFailure == nil)
         session.lock()
         await #expect(throws: VaultError.notUnlocked) { try await session.exportBackup(to: directory.url.appending(path: "x")) }
+    }
+
+    /// Damage further in doesn't stop Roster from opening. Free space wouldn't help, so it can't be blamed for it.
+    @Test func damageIsTheReasonGiven() async throws {
+        let session = try onboarded()
+        try add("Sample One", to: session)
+        let root = try await #require(session.database).pool.read { try Int.fetchOne($0, sql: "SELECT rootpage FROM sqlite_master WHERE name = 'record'") }
+        session.lock()
+        let good = try Data(contentsOf: todaysBackup)
+        try DamagedPage.ruin(vaultFolder.appending(path: "roster.sqlite"), page: #require(root) - 1)
+        try await session.unlock(reason: "test")
+        #expect(throws: (any Error).self) { try session.backUpNow() }
+        #expect(session.lastBackupFailure == .damaged)
+        session.lock()
+        #expect(try Data(contentsOf: todaysBackup) == good)
+    }
+
+    /// They hold everything that was in Roster then, including anyone deleted forever since.
+    @Test func unfinishedBackupsFromOtherDaysGo() throws {
+        let session = try onboarded()
+        try session.backUpNow()
+        let names = [".roster-2026-12-01.rosterbackup.unfinished", ".before-restore-2026-12-01-101500.rosterbackup.unfinished-journal"]
+        for name in names { try Data("x".utf8).write(to: backupFolder.appending(path: name)) }
+        try Data("x".utf8).write(to: backupFolder.appending(path: ".DS_Store"))
+        try session.backUpNow()
+        #expect(try FileManager.default.contentsOfDirectory(atPath: backupFolder.path(percentEncoded: false)).sorted()
+            == [".DS_Store", todaysBackup.lastPathComponent])
+    }
+
+    /// If the clock was wrong for a while, there can be enough later backups to make today's look like the oldest.
+    @Test func aNewBackupIsNeverTheOneThatGoes() throws {
+        let session = try onboarded()
+        session.backupsToKeep = 3
+        for day in 1...3 {
+            now = Timestamp.date(fromDay: "2027-02-0\(day)")!
+            try session.backUpNow()
+        }
+        now = Timestamp.date(fromDay: "2026-12-19")!
+        try session.backUpNow()
+        #expect(session.backups.list().map(\.url.lastPathComponent)
+            == ["roster-2027-02-03.rosterbackup", "roster-2027-02-02.rosterbackup", "roster-2026-12-19.rosterbackup"])
     }
 
     /// They have another key, and the new vault would replace them one day at a time.

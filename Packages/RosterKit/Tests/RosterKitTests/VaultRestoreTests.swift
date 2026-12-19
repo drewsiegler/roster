@@ -224,7 +224,138 @@ final class VaultRestoreTests {
         }
     }
 
+    // MARK: Trying several
+
+    /// Looking for the right backup means trying one after another. Each try used to push out the copy of what was there.
+    @Test(arguments: [false, true]) func tryingManyBackupsKeepsWhatWasThereFirst(locksInBetween: Bool) async throws {
+        let (session, _) = try vaultWithABackup()
+        try await session.unlock(reason: "test")
+        try add("Only Here", to: session)
+        for _ in 1...5 {
+            _ = try await session.prepareRestore(from: exported, reason: "test")
+            try session.finishRestore()
+            if locksInBetween {
+                session.lock()
+                try await session.unlock(reason: "test")
+            }
+        }
+        session.lock()
+        try await session.unlock(reason: "test")
+        let copies = session.backups.list().filter(\.isBeforeRestore)
+        #expect(copies.count == 1)
+        _ = try await session.prepareRestore(from: #require(copies.first).url, reason: "test")
+        try session.finishRestore()
+        #expect(try names(session) == ["Only Here", "Sample One", "Sample Two"])
+        #expect(setAsideFiles() == [])
+    }
+
+    @Test func aChangeSinceTheLastRestoreIsCopiedToo() async throws {
+        let (session, _) = try vaultWithABackup()
+        try await session.unlock(reason: "test")
+        for name in ["First Try", "Second Try"] {
+            _ = try await session.prepareRestore(from: exported, reason: "test")
+            try session.finishRestore()
+            try add(name, to: session)
+            session.lock()
+            try await session.unlock(reason: "test")
+        }
+        _ = try await session.prepareRestore(from: exported, reason: "test")
+        try session.finishRestore()
+        #expect(session.backups.list().count { $0.isBeforeRestore } == 3)
+    }
+
+    /// Drew might protect an exported backup in Finder, with Get Info → Locked.
+    @Test(arguments: [true, false]) func aProtectedBackupCanBeRestored(isLockedInFinder: Bool) async throws {
+        let (session, _) = try vaultWithABackup()
+        let path = exported.path(percentEncoded: false)
+        try FileManager.default.setAttributes(isLockedInFinder ? [.immutable: true] : [.posixPermissions: 0o400], ofItemAtPath: path)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: path) }
+        try await session.unlock(reason: "test")
+        _ = try await session.prepareRestore(from: exported, reason: "test")
+        try session.finishRestore()
+        #expect(try names(session) == ["Sample One"])
+        try add("Can Be Changed", to: session)
+        #expect(!exists("Staging"))
+        session.lock()
+    }
+
     // MARK: Another vault's backup
+
+    /// A backup from another Mac, with "From Another Mac" in it, and the recovery key that opens it.
+    private func anotherVaultsBackup() throws -> (url: URL, recoveryKey: String) {
+        let other = makeSession(in: directory.url.appending(path: "Other"), keyStore: InMemoryKeyStore())
+        let recoveryKey = try onboard(other)
+        try add("From Another Mac", to: other)
+        let url = directory.url.appending(path: "elsewhere.rosterbackup")
+        try #require(other.database).writeBackup(to: url, key: #require(other.key))
+        other.lock()
+        return (url, recoveryKey)
+    }
+
+    /// Setting up a new Mac, then restoring the old Mac's backup before the first lock.
+    @Test func theSetupKeyIsWrongAfterRestoringAnotherVault() async throws {
+        let (url, recoveryKey) = try anotherVaultsBackup()
+        let session = makeSession()
+        let setupKey = try onboard(session)
+        _ = try await session.prepareRestore(from: url, recoveryKey: recoveryKey, reason: "test")
+        #expect(session.restoreChangesKey)
+        try session.finishRestore()
+        #expect(session.backups.list().isEmpty)
+        session.lock()
+        #expect(throws: VaultError.wrongRecoveryKey) { try session.recover(with: setupKey) }
+        try session.recover(with: recoveryKey)
+        #expect(try names(session) == ["From Another Mac"])
+    }
+
+    /// If Roster stops before the Keychain has the typed key, the records are fine and need that key.
+    @Test func stoppingBeforeTheKeychainHasTheKeyIsNotDamage() async throws {
+        let (url, recoveryKey) = try anotherVaultsBackup()
+        let (session, _) = try vaultWithABackup()
+        try await session.unlock(reason: "test")
+        let stopped = directory.url.appending(path: "Stopped")
+        let running = vaultFolder
+        keyStore.runBeforeSaving { try? FileManager.default.copyItem(at: running, to: stopped) }
+        let oldKey = keyStore.bytes
+        _ = try await session.prepareRestore(from: url, recoveryKey: recoveryKey, reason: "test")
+        try session.finishRestore()
+
+        keyStore.set(bytes: oldKey)
+        let next = makeSession(in: stopped)
+        try await next.unlock(reason: "test")
+        guard case .recovery = next.state else { Issue.record("It should ask for the recovery key"); return }
+        try next.recover(with: recoveryKey)
+        #expect(try names(next) == ["From Another Mac"])
+    }
+
+    @Test func oneRuinedBackupDoesNotSendTheRestAway() async throws {
+        let (session, _) = try vaultWithABackup()
+        now += 86_400
+        try await session.unlock(reason: "test")
+        session.lock()
+        #expect(session.backups.list().count == 2)
+        try DamagedPage.first.ruin(session.backups.dailyURL(for: now))
+        try await session.unlock(reason: "test")
+        _ = try await session.prepareRestore(from: exported, reason: "test")
+        #expect(!session.restoreChangesKey)
+        try session.finishRestore()
+        #expect(session.backups.list().count == 3)
+        #expect(setAsideFiles() == [])
+    }
+
+    @Test func itKnowsWhenTheKeyChanges() async throws {
+        let (url, otherKey) = try anotherVaultsBackup()
+        let (session, ownKey) = try vaultWithABackup()
+        #expect(!session.restoreChangesKey)
+        for isUnlocked in [false, true] {
+            if isUnlocked { try await session.unlock(reason: "test") }
+            _ = try await session.prepareRestore(from: exported, recoveryKey: ownKey, reason: "test")
+            #expect(!session.restoreChangesKey)
+            _ = try await session.prepareRestore(from: url, recoveryKey: otherKey, reason: "test")
+            #expect(session.restoreChangesKey)
+        }
+        session.lock()
+        #expect(!session.restoreChangesKey)
+    }
 
     @Test func anotherVaultsBackupNeedsItsOwnRecoveryKey() async throws {
         let otherKeys = InMemoryKeyStore()

@@ -14,6 +14,7 @@ final class InMemoryKeyStore: KeyStore {
     private let contents = Mutex(Contents())
     /// Runs while the pretend Touch ID prompt is on screen.
     private let duringPrompt = Mutex<(@Sendable () async -> Void)?>(nil)
+    private let beforeSave = Mutex<(@Sendable () -> Void)?>(nil)
 
     var bytes: Data? { contents.withLock { $0.bytes } }
     var prompts: [String] { contents.withLock { $0.prompts } }
@@ -22,6 +23,7 @@ final class InMemoryKeyStore: KeyStore {
     func failLoading(with error: KeyStoreError?) { contents.withLock { $0.loadError = error } }
     func failSaving(with error: KeyStoreError?) { contents.withLock { $0.saveError = error } }
     func whilePrompting(_ action: @escaping @Sendable () async -> Void) { duringPrompt.withLock { $0 = action } }
+    func runBeforeSaving(_ action: @escaping @Sendable () -> Void) { beforeSave.withLock { $0 = action } }
 
     func hasKey() throws -> Bool { bytes != nil }
 
@@ -35,6 +37,7 @@ final class InMemoryKeyStore: KeyStore {
     }
 
     func saveKey(_ key: DatabaseKey) throws {
+        beforeSave.withLock { $0 }?()
         let bytes = try key.bytes
         try contents.withLock { contents in
             if let error = contents.saveError { throw error }

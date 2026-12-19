@@ -31,7 +31,7 @@ struct RosterCommands: Commands {
         }
         CommandGroup(replacing: .importExport) {
             Button("Export Encrypted Backup…") {
-                Task { if await model.exportByAsking() == false { model.records?.problem = AppModel.exportFailed } }
+                Task { if case .failed(let problem) = await model.exportByAsking() { model.records?.problem = problem } }
             }
             .disabled(!canAct)
             Button("Restore from Backup…") {
@@ -112,7 +112,7 @@ struct RosterCommands: Commands {
     }
 
     /// False while a sheet is asking something.
-    private var canAct: Bool { model.restore.step == nil && model.records.map { $0.sheet == nil } ?? false }
+    private var canAct: Bool { model.canAskInMainWindow }
 
     /// The tag whose list is showing.
     private var tag: Tag? {

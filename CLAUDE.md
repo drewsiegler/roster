@@ -179,7 +179,7 @@ How they work:
   - A leftover `-wal` file beside a swapped-in database gets replayed over it. Never move a database into place while a WAL has anything in it.
   - An empty file opens as an empty database with any key, so check for Roster's tables before trusting a file.
   - The file's date moves every time the database opens. `AppDatabase.changeCount` says whether anything changed.
-  - Close `RecordsModel` before `finishRestore()` and open a new one after it, even if it failed. `AppModel.finishRestore` does this.
+  - Close `RecordsModel` before `finishRestore()` and open a new one after it, even if it failed. `AppModel.finishRestore` does this. The window stays open through it, so anything that holds the model needs `.id(records.id)` above it.
 - **Text menus and Services.** `TextMenus` trims the right-click menu of every text view as it opens, and makes text views refuse Services. Text views answer Services only for the old type name `NSStringPboardType`, so a test that asks with `.string` proves nothing.
 - **An Objective-C exception inside a Swift task** (an AppKit or Foundation call used wrongly) doesn't stop the app there. It crashes later, in whichever `@objc` main-actor method runs next, with `_checkExpectedExecutor` in the report. Look at what ran just before.
 - **The records table is AppKit** (`NSTableView`), because SwiftUI's `Table` took seconds with 10,000 rows. Add a column by adding a `RecordField`, or in M5 an ID for a custom field. Never turn on `autosaveTableColumns`: it writes to UserDefaults.

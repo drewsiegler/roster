@@ -31,7 +31,7 @@ final class AppModel {
         keyStore = KeychainKeyStore(service: Bundle.main.bundleIdentifier ?? "io.github.drewsiegler.roster")
         self.vault = vault ?? VaultSession(
             databaseURL: .applicationSupportDirectory.appending(path: "Roster/roster.sqlite"), keyStore: keyStore,
-            backupsToKeep: settings.backupsToKeep, lastBackupFailed: settings.lastBackupFailed)
+            backupsToKeep: settings.backupsToKeep, lastBackupFailure: settings.lastBackupFailure)
         protection = ScreenShareProtection(isOn: settings.hidesFromScreenSharing)
         lockMonitor = LockMonitor(timeout: .seconds(settings.idleMinutes * 60)) { [weak self] reason in
             self?.lock(reason)
@@ -42,6 +42,9 @@ final class AppModel {
     var isUnlocked: Bool {
         if case .unlocked = vault.state { true } else { false }
     }
+
+    /// False while the main window is asking something else, or has nothing to ask about.
+    var canAskInMainWindow: Bool { restore.step == nil && records.map { $0.sheet == nil } ?? false }
 
     func lock(_ reason: LockReason) {
         // Says only which trigger it was, so a test run can be checked against the log.
@@ -60,7 +63,10 @@ final class AppModel {
         // Saves what's being typed, so it's in the copy Roster keeps. The undo history goes too.
         records?.close()
         records = nil
-        defer { if isUnlocked { openRecords() } }
+        defer {
+            if isUnlocked { openRecords() }
+            rememberBackupResult()
+        }
         try vault.finishRestore()
     }
 
@@ -81,7 +87,7 @@ final class AppModel {
     }
 
     private func rememberBackupResult() {
-        if settings.lastBackupFailed != vault.lastBackupFailed { settings.lastBackupFailed = vault.lastBackupFailed }
+        if settings.lastBackupFailure != vault.lastBackupFailure { settings.lastBackupFailure = vault.lastBackupFailure }
     }
 
     private func openRecords() {

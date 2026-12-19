@@ -55,12 +55,12 @@ struct BackupSettingsTests {
         try setWritable(false)
         defer { try? setWritable(true) }
         test.relaunch()
-        #expect(test.model.settings.lastBackupFailed)
+        #expect(test.model.settings.lastBackupFailure == .other)
         try await test.model.unlock()
         #expect(throws: (any Error).self) { try test.model.backUpNow() }
         try setWritable(true)
         try test.model.backUpNow()
-        #expect(!test.model.settings.lastBackupFailed)
+        #expect(test.model.settings.lastBackupFailure == nil)
         #expect(test.model.vault.backups.list().count == 1)
         test.model.lock(.menu)
     }
@@ -70,14 +70,45 @@ struct BackupSettingsTests {
         let url = test.folder.appending(path: "chosen.rosterbackup")
         var suggested = ""
         test.model.panels.chooseDestination = { suggested = $0; return url }
-        #expect(await test.model.exportByAsking() == true)
+        #expect(await test.model.exportByAsking() == .done)
         #expect(suggested == "Roster \(Timestamp.day(from: .now)).rosterbackup")
         #expect(FileManager.default.fileExists(atPath: url.path(percentEncoded: false)))
         test.model.panels.chooseDestination = { _ in test.folder.appending(path: "nowhere/x.rosterbackup") }
-        #expect(await test.model.exportByAsking() == false)
+        #expect(await test.model.exportByAsking() == .failed("Roster couldn’t export the backup. Check that the disk is connected and has free space, then try again."))
         test.model.panels.chooseDestination = { _ in nil }
         #expect(await test.model.exportByAsking() == nil)
         test.model.lock(.menu)
+    }
+
+    /// Free space has nothing to do with it, and restoring is what helps.
+    @Test func damageIsCalledDamage() async throws {
+        let test = try TestApp()
+        try test.add("Sample One")
+        test.relaunch()
+        try await test.ruinTheRecords()
+        try await test.model.unlock()
+        test.model.panels.chooseDestination = { _ in test.folder.appending(path: "chosen.rosterbackup") }
+        #expect(await test.model.exportByAsking() == .failed("Roster’s data file is damaged, so it can’t be exported. Restore a backup instead."))
+        #expect(throws: (any Error).self) { try test.model.backUpNow() }
+        test.relaunch()
+        let failure = try #require(test.model.settings.lastBackupFailure)
+        #expect(failure == .damaged)
+        #expect(failure.warning.contains("damaged") && failure.warning.contains("Restore a backup") && !failure.warning.contains("free space"))
+        #expect(failure.settingsText.contains("damaged"))
+        #expect(BackupFailure.other.warning.contains("free space"))
+
+        // Once a good backup is in its place, nothing is damaged any more.
+        let good = try #require(test.model.vault.backups.list().first).url
+        test.model.panels.chooseFile = { _ in good }
+        try await test.model.unlock()
+        await test.model.restore.start()
+        guard case .confirm(let question) = test.model.restore.step else { Issue.record("No question"); return }
+        #expect(question.details.contains { $0.hasSuffix("Roster moves their damaged file to its Set Aside folder, next to Backups.") })
+        test.model.restore.confirm()
+        #expect(try test.names() == ["Sample One"])
+        #expect(test.model.settings.lastBackupFailure == nil)
+        test.model.lock(.menu)
+        #expect(test.model.settings.lastBackupFailure == nil)
     }
 
     @Test func saysWhenTheLastBackupWasMade() throws {

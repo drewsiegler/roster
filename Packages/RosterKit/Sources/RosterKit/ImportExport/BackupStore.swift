@@ -46,11 +46,23 @@ public struct BackupStore: Sendable {
     }
 
     /// Deletes the oldest backups past `count`. Their age doesn't matter, so time away from Roster costs nothing.
-    func prune(keeping count: Int) {
+    ///
+    /// - Parameter new: The one just made. It always stays, even if the clock went back and it looks like the oldest.
+    func prune(keeping count: Int, new: URL? = nil) {
         let backups = list()
-        let extra = backups.filter { !$0.isBeforeRestore }.dropFirst(max(count, 1))
+        let isNew = { (backup: Backup) in backup.url.lastPathComponent == new?.lastPathComponent }
+        let daily = backups.filter { !$0.isBeforeRestore }
+        let extra = (daily.filter(isNew) + daily.filter { !isNew($0) }).dropFirst(max(count, 1))
             + backups.filter(\.isBeforeRestore).dropFirst(Self.copiesFromRestoresToKeep)
         for backup in extra { try? FileManager.default.removeItem(at: backup.url) }
+    }
+
+    /// Deletes what's left of backups that stopped partway. They have everything that was in Roster then.
+    func removeUnfinished() {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))) ?? []
+        for name in names where name.hasPrefix(".") && name.contains(".\(Self.fileExtension).unfinished") {
+            try? FileManager.default.removeItem(at: folder.appending(path: name))
+        }
     }
 
     private func url(_ name: String) -> URL { folder.appending(path: "\(name).\(Self.fileExtension)") }

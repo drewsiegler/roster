@@ -518,10 +518,11 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
 - **Export Encrypted Backup…** Saves a copy anywhere Drew chooses. It uses the same key, so the recovery key opens it.
 - **Restore from Backup…**
   1. Checks that the backup opens, using the current key or a recovery key entered for it.
-  2. Saves a safety backup of the current database. The newest 3 of these are kept. If the database is damaged, it's set aside as it is.
+  2. Saves a safety backup of the current database. The newest 3 of these are kept, and trying several backups in a row makes only one. If the database is damaged, it's set aside as it is.
   3. Swaps the backup in.
+- **A backup with another key** (an old vault, another Mac) needs its own recovery key, which is Roster's key from then on. What was in Roster, and its older backups, move to `Set Aside/`. Only the old recovery key opens those, and the question says so.
 - **Where restoring works.** In Settings and the File menu, and also from the lock, recovery and welcome screens, because that's where Drew would be if the database were damaged or missing. It always takes Touch ID or the recovery key.
-- **Delete Forever doesn't reach into older backups.** The confirmation says so. They're replaced as new ones are made, and Show in Finder lets Drew delete them sooner.
+- **Delete Forever doesn't reach into older backups.** The confirmation says so. They're replaced as new ones are made, and Show in Finder lets Drew delete them sooner. Roster never deletes what's in `Set Aside/`.
 - **Moving to a new Mac.** Copy a backup over and unlock it with the recovery key.
 
 ## 8. Platform and stack

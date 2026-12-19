@@ -44,6 +44,38 @@ struct RestoreModelTests {
         test.model.lock(.menu)
     }
 
+    /// Restoring while unlocked swaps the records under a window that stays open.
+    @Test func theWindowWorksAfterARestore() async throws {
+        let test = try TestApp()
+        try test.add("Sample One")
+        try await test.export()
+        try test.add("Sample Two")
+        let window = NSWindow(contentViewController: NSHostingController(
+            rootView: VaultView().environment(test.model).frame(width: 1100, height: 600)))
+        window.isReleasedWhenClosed = false
+        window.orderFront(nil)
+        func find(_ view: NSView?) -> RecordTableView? { view as? RecordTableView ?? view?.subviews.lazy.compactMap(find).first }
+        #expect(try await eventually { find(window.contentView)?.numberOfRows == 2 })
+        await test.model.restore.start()
+        test.model.restore.confirm()
+        #expect(try await eventually { find(window.contentView)?.numberOfRows == 1 })
+
+        let records = try #require(test.model.records)
+        let table = try #require(find(window.contentView))
+        let controller = try #require(table.delegate as? RecordTableController)
+        #expect(controller.records === records)
+        table.selectRowIndexes([0], byExtendingSelection: false)
+        #expect(try await eventually { records.detail?.name == "Sample One" })
+        controller.open(row: 0, column: table.column(withIdentifier: .init("name")))
+        let editor = try #require(window.firstResponder as? NSTextView)
+        editor.insertText("Typed After", replacementRange: NSRange(location: 0, length: (editor.string as NSString).length))
+        test.model.lock(.menu)
+        try await test.model.unlock()
+        #expect(try test.names() == ["Typed After"])
+        test.model.lock(.menu)
+        window.close()
+    }
+
     @Test func cancelingChangesNothing() async throws {
         let test = try TestApp()
         try test.add("Sample One")
@@ -145,13 +177,71 @@ struct RestoreModelTests {
         #expect(restore.step == .needsKey)
         #expect(restore.message?.contains("doesn’t open this file") == true)
         await restore.submit(recoveryKey: other.recoveryKey)
-        #expect(question(restore)?.details.last == "From then on, Roster’s recovery key is the one you just typed.")
+        #expect(question(restore)?.details == [
+            "It has 1 record.",
+            "It replaces the 0 records in Roster now. Roster moves a copy of those, and your older backups, to its Set Aside folder, next to Backups.",
+            "From then on, Roster’s recovery key is the one you just typed.",
+            "Keep your old recovery key too. Only that one opens what’s set aside.",
+        ])
         restore.confirm()
         #expect(try test.names() == ["From Another Mac"])
         test.model.lock(.menu)
         try await test.model.unlock()
         #expect(try test.names() == ["From Another Mac"])
         test.model.lock(.menu)
+    }
+
+    /// The same words about the keys have to be there when Roster is locked.
+    @Test func anotherKeyIsExplainedOnTheLockScreenToo() async throws {
+        let other = try TestApp()
+        try other.add("From Another Mac")
+        let url = try await other.export()
+        other.model.lock(.menu)
+        let test = try TestApp()
+        try test.add("Sample One")
+        test.model.lock(.menu)
+        test.model.panels.chooseFile = { _ in url }
+        await test.model.restore.start(recoveryKey: other.recoveryKey)
+        #expect(question(test.model.restore)?.details == [
+            "It has 1 record.",
+            "Roster moves its old data file, if there is one, and your older backups to its Set Aside folder, next to Backups.",
+            "From then on, Roster’s recovery key is the one you just typed.",
+            "Keep your old recovery key too. Only that one opens what’s set aside.",
+        ])
+        test.model.restore.cancel()
+    }
+
+    /// Touch ID can stop working. That says nothing about the file, and the recovery key still does.
+    @Test func whenTouchIDFailsItAsksForTheRecoveryKey() async throws {
+        let test = try TestApp()
+        try test.add("Sample One")
+        try await test.export()
+        test.model.lock(.menu)
+        test.keyStore.error = .failed(-25293)
+        await test.model.restore.start()
+        #expect(test.model.restore.step == .needsKey)
+        await test.model.restore.submit(recoveryKey: test.recoveryKey)
+        #expect(question(test.model.restore)?.backupCount == 1)
+        test.model.restore.cancel()
+        let problem = LockScreenView.problem(for: KeyStoreError.failed(-25293))
+        #expect(problem.message?.contains("recovery key") == true)
+        #expect(!problem.offersRestore)
+        #expect(LockScreenView.problem(for: KeyStoreError.canceled).message == nil)
+        #expect(LockScreenView.problem(for: VaultError.databaseDamaged).offersRestore)
+    }
+
+    /// The question is in the main window, where another sheet would hide it.
+    @Test func onlyOneQuestionAtATime() async throws {
+        let test = try TestApp()
+        try await test.export()
+        #expect(test.model.canAskInMainWindow)
+        test.model.records?.sheet = .newRecord
+        #expect(!test.model.canAskInMainWindow)
+        test.model.records?.sheet = nil
+        await test.model.restore.start()
+        #expect(!test.model.canAskInMainWindow)
+        test.model.lock(.menu)
+        #expect(!test.model.canAskInMainWindow)
     }
 
     @Test func saysWhatIsWrongWithAFile() async throws {

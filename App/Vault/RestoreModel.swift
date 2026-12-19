@@ -19,7 +19,11 @@ final class RestoreModel {
         let made: Date
         /// How many records Roster has now. Nil if they can't be counted, because the database isn't open.
         let currentCount: Int?
-        let hasOtherKey: Bool
+        let keyWasTyped: Bool
+        /// The backup has another key than what's in Roster now, which can't stay in the Backups folder with it.
+        let changesKey: Bool
+        /// What's in Roster now can't be copied, so its file is kept as it is.
+        let isDamaged: Bool
     }
 
     /// What's being asked. Nil when nothing is being restored.
@@ -81,8 +85,8 @@ final class RestoreModel {
             let made = (try? FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false)))?[.modificationDate] as? Date
             let current = if case .unlocked(let database) = app.vault.state { try? database.recordCount() } else { Int?.none }
             step = .confirm(Question(
-                backupCount: summary.recordCount, made: made ?? .now, currentCount: current,
-                hasOtherKey: recoveryKey != nil && app.isUnlocked))
+                backupCount: summary.recordCount, made: made ?? .now, currentCount: current, keyWasTyped: recoveryKey != nil,
+                changesKey: app.vault.restoreChangesKey, isDamaged: app.vault.lastBackupFailure == .damaged))
         } catch VaultError.restoreCanceled {
             if step == .checking { step = nil }
         } catch let error as BackupError where error == .wrongKey {
@@ -95,8 +99,8 @@ final class RestoreModel {
             guard step == .checking else { return }
             step = .needsKey
             message = "There’s a typo somewhere. Check it against the key you saved."
-        } catch KeyStoreError.canceled {
-            // Drew closed the Touch ID prompt. The recovery key still works.
+        } catch is KeyStoreError {
+            // Drew closed the Touch ID prompt, or it isn't working. That says nothing about the file.
             if step == .checking { step = .needsKey }
         } catch {
             guard step == .checking else { return }
@@ -119,13 +123,24 @@ extension RestoreModel.Question {
 
     var details: [String] {
         let records = { (count: Int) in count == 1 ? "1 record" : "\(count.formatted()) records" }
+        let setAside = "to its Set Aside folder, next to Backups"
         var lines = ["It has \(records(backupCount))."]
         if let currentCount {
-            lines.append("It replaces the \(records(currentCount)) in Roster now. Roster keeps a copy of those in its Backups folder.")
+            let replaces = "It replaces the \(records(currentCount)) in Roster now."
+            if changesKey {
+                lines.append("\(replaces) Roster moves a copy of those, and your older backups, \(setAside).")
+            } else if isDamaged {
+                lines.append("\(replaces) Roster moves their damaged file \(setAside).")
+            } else {
+                lines.append("\(replaces) Roster keeps a copy of those in its Backups folder.")
+            }
+        } else if changesKey {
+            lines.append("Roster moves its old data file, if there is one, and your older backups \(setAside).")
         } else {
             lines.append("If there’s an old data file that can’t be opened, Roster sets it aside and doesn’t delete it.")
         }
-        if hasOtherKey { lines.append("From then on, Roster’s recovery key is the one you just typed.") }
+        if keyWasTyped { lines.append("From then on, Roster’s recovery key is the one you just typed.") }
+        if changesKey { lines.append("Keep your old recovery key too. Only that one opens what’s set aside.") }
         return lines
     }
 }

@@ -60,11 +60,17 @@ extension VaultSession {
 
         var hasSafetyCopy = false
         if case .unlocked(let database) = state, let key {
-            do {
-                try database.writeBackup(to: try makeBackupFolder().beforeRestoreURL(at: now()), key: key)
+            if isAsRestored, !hasChanged(database) {
+                // Only the newest few copies are kept. Copying each backup Drew tries would push out the one that matters.
                 hasSafetyCopy = true
-            } catch where Self.isDamage(error) {
-                Self.logger.error("The database is too damaged to copy before a restore.")
+            } else {
+                do {
+                    try makeBackupFolder()
+                    try database.writeBackup(to: backups.beforeRestoreURL(at: now()), key: key)
+                    hasSafetyCopy = true
+                } catch where Self.isDamage(error) {
+                    Self.logger.error("The database is too damaged to copy before a restore.")
+                }
             }
             close(database)
         }
@@ -77,18 +83,26 @@ extension VaultSession {
         }
         let keepsOldFiles = Self.databaseExists(at: databaseURL) && (!hasSafetyCopy || hasChangesInTheWAL)
         let moves = Self.movesToReplace(databaseURL, with: pending.url, settingAsideIn: keepsOldFiles ? try makeSetAsideFolder() : nil)
+        // Before the swap. If Roster stopped between the two, backups with the old key would make the new one look wrong.
+        if !backups.list().isEmpty, !opensABackup(pending.key) { try setOldBackupsAside() }
         for move in moves { try move.perform() }
 
         // A copy, because `cancelRestore` wipes the pending one.
         let key = try pending.key.copy()
         try open(with: key)
-        // Today's backup has what was there before.
+        isAsRestored = true
+        // Today's backup has what was there before, and any trouble with it was about that too.
         owesBackup()
         if pending.wasTyped || (try? keyStore.hasKey()) == false { saveToKeychain(key) }
-        if let newest = backups.list().first(where: { !$0.isBeforeRestore }), !BackupFile.opens(newest.url, with: key) {
-            try? setOldBackupsAside()
-        }
         Self.logger.notice("Restored a backup.")
+    }
+
+    /// True if the prepared backup has another key than what's in Roster now. Finishing then moves the backups to the Set
+    /// Aside folder, where only the old recovery key opens them.
+    public var restoreChangesKey: Bool {
+        guard let restored = pendingRestore?.key else { return false }
+        if let key { return !key.matches(restored) }
+        return !backups.list().isEmpty && !opensABackup(restored)
     }
 
     /// Forgets the prepared backup. Safe to call at any time.
@@ -105,7 +119,7 @@ extension VaultSession {
         backups.list().contains { BackupFile.opens($0.url, with: key) }
     }
 
-    static func isDamage(_ error: any Error) -> Bool {
+    public static func isDamage(_ error: any Error) -> Bool {
         if let error = error as? BackupError { return error == .damaged }
         return [.SQLITE_CORRUPT, .SQLITE_NOTADB].contains((error as? DatabaseError)?.resultCode)
     }
@@ -140,11 +154,16 @@ extension VaultSession {
     /// Off the main actor, so Roster can still lock while a big file copies, or one in iCloud downloads.
     @concurrent private static func stage(_ url: URL, at staged: URL, key: DatabaseKey) async throws -> BackupSummary {
         try FileManager.default.createDirectory(at: staged.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try FileManager.default.copyItem(at: url, to: staged)
+        // Only what's in it. A backup that's locked in Finder or read-only would make a copy that can't be opened.
+        let path = staged.path(percentEncoded: false)
+        guard copyfile(url.path(percentEncoded: false), path, nil, copyfile_flags_t(COPYFILE_DATA)) == 0 else {
+            throw POSIXError(.init(rawValue: errno) ?? .EIO)
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
         let summary = try BackupFile.check(staged, key: key)
         // Opening it runs any migrations it's missing. Better here than after it's in place.
         try AppDatabase(url: staged, key: key).close()
-        guard !hasContents(staged.path(percentEncoded: false) + "-wal") else { throw BackupError.damaged }
+        guard !hasContents(path + "-wal") else { throw BackupError.damaged }
         return summary
     }
 }

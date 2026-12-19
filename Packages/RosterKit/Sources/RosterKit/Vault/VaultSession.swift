@@ -15,6 +15,14 @@ public enum VaultError: Error, Equatable {
     case nothingToRestore
 }
 
+/// Why a backup didn't work.
+public enum BackupFailure: String, Sendable {
+    /// The database itself is damaged, so no backup will work until an older one is restored.
+    case damaged
+    /// Most likely the disk is full.
+    case other
+}
+
 /// Owns the key and the open database. Locking drops both, and nothing else may keep a reference to either.
 @MainActor
 @Observable
@@ -36,8 +44,8 @@ public final class VaultSession {
     /// True if the app is open but the Keychain wouldn't take the key, so the next unlock needs the recovery key.
     public private(set) var keychainSaveFailed = false
 
-    /// True if the last try at a backup didn't work. The app remembers this between launches.
-    public private(set) var lastBackupFailed: Bool
+    /// Why the last try at a backup didn't work, or nil if it did. The app remembers this between launches.
+    public private(set) var lastBackupFailure: BackupFailure?
     /// How many days' backups to keep.
     @ObservationIgnored public var backupsToKeep: Int
 
@@ -54,18 +62,23 @@ public final class VaultSession {
     /// What the database's count of changes was when it was opened or last backed up. Nil if a backup is owed anyway.
     @ObservationIgnored private var backedUpChanges: Int?
 
+    @ObservationIgnored private var changesWhenOpened = 0
+    /// True if the database is a backup that was restored, with nothing changed since, even if Roster locked in between.
+    @ObservationIgnored var isAsRestored = false
+
     let databaseURL: URL
     let keyStore: any KeyStore
     let now: () -> Date
     static let logger = Logger(subsystem: "io.github.drewsiegler.roster", category: "vault")
 
     public init(
-        databaseURL: URL, keyStore: any KeyStore, backupsToKeep: Int = 14, lastBackupFailed: Bool = false, now: @escaping () -> Date = { .now }
+        databaseURL: URL, keyStore: any KeyStore, backupsToKeep: Int = 14, lastBackupFailure: BackupFailure? = nil,
+        now: @escaping () -> Date = { .now }
     ) {
         self.databaseURL = databaseURL
         self.keyStore = keyStore
         self.backupsToKeep = backupsToKeep
-        self.lastBackupFailed = lastBackupFailed
+        self.lastBackupFailure = lastBackupFailure
         self.now = now
         if !Self.databaseExists(at: databaseURL) {
             state = .onboarding
@@ -98,6 +111,7 @@ public final class VaultSession {
         try setOldBackupsAside()
         // The database comes first. If the app stops before the Keychain has the key, the recovery key still opens it.
         try open(with: pendingKey)
+        isAsRestored = false
         saveToKeychain(pendingKey)
         self.pendingKey = nil
         self.pendingRecoveryKey = nil
@@ -183,6 +197,7 @@ public final class VaultSession {
     func close(_ database: AppDatabase) {
         state = .locked
         keychainSaveFailed = false
+        if hasChanged(database) { isAsRestored = false }
         key?.wipe()
         key = nil
         do {
@@ -224,33 +239,41 @@ public final class VaultSession {
     }
 
     private func needsBackup(_ database: AppDatabase) -> Bool {
-        guard !lastBackupFailed, let backedUpChanges else { return true }
+        guard lastBackupFailure == nil, let backedUpChanges else { return true }
         return database.changeCount != backedUpChanges
             || !FileManager.default.fileExists(atPath: backups.dailyURL(for: now()).path(percentEncoded: false))
     }
 
     private func backUp(_ database: AppDatabase, key: DatabaseKey) throws {
+        let today = backups.dailyURL(for: now())
         do {
-            try database.writeBackup(to: try makeBackupFolder().dailyURL(for: now()), key: key)
+            try makeBackupFolder()
+            try database.writeBackup(to: today, key: key)
         } catch {
-            lastBackupFailed = true
+            lastBackupFailure = Self.isDamage(error) ? .damaged : .other
             Self.logger.error("The backup failed (SQLite code \((error as? DatabaseError)?.extendedResultCode.rawValue ?? 0, privacy: .public)).")
             throw error
         }
-        lastBackupFailed = false
+        lastBackupFailure = nil
         backedUpChanges = database.changeCount
         // Only after a good backup, so a run of failures can't use up the older ones.
-        backups.prune(keeping: backupsToKeep)
+        backups.prune(keeping: backupsToKeep, new: today)
         Self.logger.notice("Backed up.")
     }
 
-    func makeBackupFolder() throws -> BackupStore {
+    /// Gets the Backups folder ready for another one.
+    func makeBackupFolder() throws {
         try FileManager.default.createDirectory(at: backups.folder, withIntermediateDirectories: true)
-        return backups
+        backups.removeUnfinished()
     }
 
+    func hasChanged(_ database: AppDatabase) -> Bool { database.changeCount != changesWhenOpened }
+
     /// Makes the next lock back up, even if nothing changes before then.
-    func owesBackup() { backedUpChanges = nil }
+    func owesBackup() {
+        backedUpChanges = nil
+        lastBackupFailure = nil
+    }
 
     /// Old backups have another key. A new vault would replace them one day at a time.
     func setOldBackupsAside() throws {
@@ -326,7 +349,8 @@ public final class VaultSession {
         // A WAL with something in it means Roster stopped without locking, so there was no backup either.
         let stoppedWithoutLocking = Self.hasContents(databaseURL.path(percentEncoded: false) + "-wal")
         let database = try AppDatabase(url: databaseURL, key: key)
-        backedUpChanges = stoppedWithoutLocking ? nil : database.changeCount
+        changesWhenOpened = database.changeCount
+        backedUpChanges = stoppedWithoutLocking ? nil : changesWhenOpened
         self.key = key
         state = .unlocked(database)
     }

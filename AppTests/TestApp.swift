@@ -43,20 +43,39 @@ final class TestApp {
         return url
     }
 
+    /// Ruins a page that Roster doesn't need for unlocking, so only a backup notices.
+    func ruinTheRecords() async throws {
+        let original = try Data(contentsOf: databaseURL)
+        for page in 1..<(original.count / 4096) {
+            var ruined = original
+            ruined.replaceSubrange((page * 4096 + 50)..<(page * 4096 + 114), with: Data(repeating: 7, count: 64))
+            try ruined.write(to: databaseURL)
+            let session = VaultSession(databaseURL: databaseURL, keyStore: keyStore)
+            if (try? await session.unlock(reason: "test")) != nil, case .unlocked = session.state {
+                defer { session.lock() }
+                do { try await session.exportBackup(to: folder.appending(path: "probe")) } catch BackupError.damaged { return }
+            }
+        }
+        throw BackupError.notABackup
+    }
+
     private static func makeModel(folder: URL, keyStore: RememberingKeyStore, defaults: UserDefaults) -> AppModel {
         let settings = AppSettings(defaults: defaults)
         return AppModel(settings: settings, vault: VaultSession(
             databaseURL: folder.appending(path: "Vault/roster.sqlite"), keyStore: keyStore,
-            backupsToKeep: settings.backupsToKeep, lastBackupFailed: settings.lastBackupFailed))
+            backupsToKeep: settings.backupsToKeep, lastBackupFailure: settings.lastBackupFailure))
     }
 }
 
 /// Keeps the key like the Keychain does, without touching it or asking for Touch ID.
 final class RememberingKeyStore: KeyStore, @unchecked Sendable {
     private var recoveryKey: String?
+    /// What asking for the key throws, if anything.
+    var error: KeyStoreError?
 
     func hasKey() throws -> Bool { recoveryKey != nil }
     func loadKey(reason: String) async throws -> DatabaseKey {
+        if let error { throw error }
         guard let recoveryKey else { throw KeyStoreError.notFound }
         return try RecoveryKey.databaseKey(from: recoveryKey)
     }

@@ -35,6 +35,12 @@ public final class DatabaseKey: Sendable {
         }
     }
 
+    /// True if both are the same key. A wiped key matches nothing.
+    func matches(_ other: DatabaseKey) -> Bool {
+        guard let mine = key.withLock({ $0 }), let theirs = other.key.withLock({ $0 }) else { return false }
+        return mine == theirs
+    }
+
     /// Drops the key. Everything that needs it throws `Wiped` from then on.
     public func wipe() {
         key.withLock { $0 = nil }

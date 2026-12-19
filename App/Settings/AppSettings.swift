@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import RosterKit
 
 /// Settings kept in UserDefaults. Nothing about Drew's records may ever go here.
 @MainActor
@@ -14,7 +15,7 @@ final class AppSettings {
         static let idleMinutes = "idleMinutes"
         static let hidesFromScreenSharing = "hidesFromScreenSharing"
         static let backupsToKeep = "backupsToKeep"
-        static let lastBackupFailed = "lastBackupFailed"
+        static let lastBackupFailure = "lastBackupFailure"
     }
 
     var idleMinutes: Int {
@@ -31,8 +32,8 @@ final class AppSettings {
     }
 
     /// Kept here so the warning is still there after Roster quits.
-    var lastBackupFailed: Bool {
-        didSet { defaults.set(lastBackupFailed, forKey: Key.lastBackupFailed) }
+    var lastBackupFailure: BackupFailure? {
+        didSet { defaults.set(lastBackupFailure?.rawValue, forKey: Key.lastBackupFailure) }
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -44,6 +45,6 @@ final class AppSettings {
         hidesFromScreenSharing = defaults.object(forKey: Key.hidesFromScreenSharing) as? Bool ?? true
         let savedBackups = defaults.integer(forKey: Key.backupsToKeep)
         backupsToKeep = Self.backupChoices.contains(savedBackups) ? savedBackups : Self.defaultBackups
-        lastBackupFailed = defaults.bool(forKey: Key.lastBackupFailed)
+        lastBackupFailure = defaults.string(forKey: Key.lastBackupFailure).map { BackupFailure(rawValue: $0) ?? .other }
     }
 }
