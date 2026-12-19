@@ -1,6 +1,6 @@
 # Roster: Product Spec (v1)
 
-*"Roster" is a working name. This is a personal, Mac-only CRM for Drew's community organizing. Drafted 2026-12-19.*
+*A personal, Mac-only CRM for Drew's community organizing. Drafted 2026-12-19.*
 
 ---
 
@@ -397,7 +397,7 @@ A sheet for logging an interaction from anywhere in the app.
 
 ### Smart lists
 - **Follow-ups.** Records with `followUpOn` today or within the next 7 days, plus everything overdue, soonest first. "Done" clears the follow-up and offers to log an interaction.
-- **Going cold.** People at Volunteer or above (adjustable) with no interaction in 45 days (adjustable), or none ever.
+- **Going cold.** People at Volunteer or above (adjustable) with no interaction in 90 days (adjustable), or none ever.
 - **Recently touched.** Records edited or contacted in the last 14 days.
 
 ### Keyboard shortcuts
@@ -619,10 +619,16 @@ Each milestone ends with its acceptance criteria demonstrated, `swift test` pass
 - **Sending a follow-up to Todoist** via its URL scheme. That text would then be stored in Todoist's cloud.
 - **Key rotation** (`PRAGMA rekey` plus a new recovery key).
 
-## 11. Open questions for Drew
+## 11. Decisions and open questions
 
-1. **Name.** "Roster" is a placeholder. Renaming later touches `project.yml` and the bundle IDs, so it's easiest to decide before M0.
-2. **Idle lock.** Is 5 minutes the right default?
-3. **Screen-share protection.** Should it be on by default? It also blanks your own screenshots of the app.
-4. **Going cold.** Are Volunteer and above with 45 days of no contact the right thresholds?
-5. **Org ladder.** Do the org engagement labels (Aware → Core partner) fit how you think about org relationships?
+**Decided 2026-12-19**
+
+1. **Name.** Roster.
+2. **Idle lock.** 5 minutes by default.
+3. **Screen-share protection.** On by default. It also blanks Drew's own screenshots of the app.
+4. **Going cold.** Volunteer and above, with 90 days of no contact.
+5. **Org ladder.** The labels (Aware → Core partner) stay as they are.
+
+**Open**
+
+1. **Adversarial ladder for orgs.** Drew wants one alongside the engagement ladder. Settle its design before the v1 migration in M2.

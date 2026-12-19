@@ -141,7 +141,7 @@ Write these scripts in M0.
   - write a migration that drops or rewrites data
   - change anything under Non-negotiables
 - **Only Drew can do these:** Touch ID prompts, saving the recovery key, choosing his Apple Development team for signing (ask him for his Team ID for `project.yml`), and granting folder access.
-- SPEC §11 lists open questions, starting with the app's name. Raise them before M0, since the name sets the bundle IDs.
+- SPEC §11 records Drew's decisions and any open questions. Raise an open question before starting the milestone it affects.
 
 ## Gotchas
 
