@@ -125,11 +125,50 @@ struct TextMenuTests {
     @Test func forceClickDoesNotLookWordsUp() async throws {
         let kind: AnyClass = try #require(NSClassFromString("NSImmediateActionGestureRecognizer"))
         func looksUp(_ text: NSTextView) -> Bool { text.gestureRecognizers.contains { $0.isKind(of: kind) && $0.isEnabled } }
-        // The first click on the notes can be the Force Click, before anything else has touched them.
-        let notes = try #require(notes)
-        #expect(looksUp(notes))
-        QuietTyping.quiet(under: notes.convert(NSPoint(x: 8, y: 8), to: nil), in: window)
-        #expect(!looksUp(notes))
+        // The first click can be the Force Click, before Roster has heard that there's anything to quiet.
+        #expect(!looksUp(try #require(notes)))
+        let field = NSTextField(string: "Sample")
+        window.contentView?.addSubview(field)
+        field.selectText(nil)
+        #expect(!looksUp(try #require(field.currentEditor() as? NSTextView)))
+        #expect(!looksUp(NSTextView()))
         try await forEachEditor { name, text in #expect(!looksUp(text), "\(name)") }
+    }
+
+    /// Control-Command-D and the Look Up menu item get there without a Force Click.
+    @Test func noOtherWayLooksWordsUp() async throws {
+        let word = NSAttributedString(string: "Sample")
+        let point = NSPoint(x: 8, y: 8)
+        func click(_ view: NSView) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(
+                with: .leftMouseDown, location: view.convert(point, to: nil), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        }
+        let ways: [(String, (NSView) throws -> Void)] = [
+            ("shortcut", { $0.quickLook(with: try click($0)) }),
+            ("word", { $0.showDefinition(for: word, at: point) }),
+            ("selection", { $0.showDefinition(for: word, range: NSRange(location: 0, length: 6), options: [:]) { _ in point } }),
+        ]
+        let notes = try #require(notes)
+        let content = try #require(window.contentView)
+        for (place, view) in [("notes", notes as NSView), ("window", content)] {
+            window.makeFirstResponder(notes)
+            for (way, lookUp) in ways {
+                try lookUp(view)
+                // The panel takes a moment to open.
+                for _ in 0..<40 where panels.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+                #expect(panels.isEmpty, "\(way) in the \(place)")
+                for panel in panels { panel.close() }
+            }
+        }
+        window.close()
+    }
+
+    /// What Look Up opens: a popover, and a highlight over the word.
+    private var panels: [NSWindow] {
+        NSApp.windows.filter { window in
+            let name = "\(type(of: window))"
+            return window.isVisible && (name.contains("Popover") || name.contains("TextFinderOverlay"))
+        }
     }
 }

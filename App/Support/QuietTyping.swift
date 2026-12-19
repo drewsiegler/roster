@@ -1,32 +1,38 @@
 import AppKit
+import ObjectiveC
 
 /// Applies `keepTypingInsideRoster()` to whatever Drew types in. SwiftUI has no setting for some of it, like finishing
 /// a word for you, so this covers its text fields, and any that get added later.
 @MainActor
 final class QuietTyping: NSObject {
-    private var clickMonitor: Any?
-
     override init() {
         super.init()
+        Self.refuseToLookUp
         // This is sent after every event, so a text field is quiet before the first key is pressed in it.
         NotificationCenter.default.addObserver(
             self, selector: #selector(quietEveryWindow), name: NSApplication.didUpdateNotification, object: nil)
-        // The click that brings Drew to some text can be a Force Click, so that text has to be quiet before it gets there.
-        clickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, NSEvent.EventTypeMask(type: .quickLook)]) { event in
-            // A three-finger tap. Like a Force Click, it would look a word up.
-            if event.type == .quickLook { return nil }
-            MainActor.assumeIsolated {
-                if let window = event.window { Self.quiet(under: event.locationInWindow, in: window) }
-            }
-            return event
-        }
     }
 
-    /// Quiets the text at a point in a window.
-    static func quiet(under point: NSPoint, in window: NSWindow) {
-        guard let content = window.contentView, let clicked = content.hitTest(content.superview?.convert(point, from: nil) ?? point) else { return }
-        sequence(first: clicked, next: \.superview).lazy.compactMap { $0 as? NSTextView }.first?.keepTypingInsideRoster()
-    }
+    /// Look Up hands a word to another part of macOS, which can ask the internet about it. A Force Click, a three-finger
+    /// tap, Control-Command-D and a menu item all lead there, so this closes it where they meet, for every view.
+    private static let refuseToLookUp: Void = {
+        let quickLook: @convention(block) (NSTextView, NSEvent) -> Void = { _, _ in }
+        NSTextView.replace(#selector(NSTextView.quickLook(with:)), with: quickLook)
+        let show: @convention(block) (NSView, NSAttributedString?, NSRange, NSDictionary?, AnyObject?) -> Void = { _, _, _, _, _ in }
+        for view in [NSView.self, NSTextView.self] {
+            view.replace(#selector(NSView.showDefinition(for:range:options:baselineOriginProvider:)), with: show)
+        }
+
+        // A Force Click doesn't use either of those. macOS doesn't make the type of its recognizer public.
+        let add = #selector(NSView.addGestureRecognizer(_:))
+        guard let forceClick = NSClassFromString("NSImmediateActionGestureRecognizer"),
+              let original = class_getMethodImplementation(NSTextView.self, add) else { return }
+        typealias Add = @convention(c) (NSView, Selector, NSGestureRecognizer) -> Void
+        let addOthers: @convention(block) (NSTextView, NSGestureRecognizer) -> Void = { view, recognizer in
+            if !recognizer.isKind(of: forceClick) { unsafeBitCast(original, to: Add.self)(view, add, recognizer) }
+        }
+        NSTextView.replace(add, with: addOthers)
+    }()
 
     @objc private func quietEveryWindow() {
         for window in NSApp.windows {
@@ -42,12 +48,6 @@ extension NSTextView {
         inlinePredictionType == .no && writingToolsBehavior == .none && !isAutomaticSpellingCorrectionEnabled
             && !isContinuousSpellCheckingEnabled && !isGrammarCheckingEnabled && !isAutomaticTextReplacementEnabled
             && !isAutomaticTextCompletionEnabled && !isAutomaticDataDetectionEnabled && !isAutomaticLinkDetectionEnabled
-            && !gestureRecognizers.contains { $0.isEnabled && Self.looksWordsUp($0) }
-    }
-
-    /// What a Force Click on a word goes through. macOS doesn't make the type public.
-    private static func looksWordsUp(_ recognizer: NSGestureRecognizer) -> Bool {
-        NSClassFromString("NSImmediateActionGestureRecognizer").map(recognizer.isKind) ?? false
     }
 
     /// Keeps macOS from sending what's typed to its other parts, or keeping it in files outside Roster.
@@ -61,6 +61,14 @@ extension NSTextView {
         isAutomaticLinkDetectionEnabled = false
         inlinePredictionType = .no
         writingToolsBehavior = .none
-        for recognizer in gestureRecognizers where Self.looksWordsUp(recognizer) { recognizer.isEnabled = false }
+    }
+}
+
+extension NSView {
+    /// Changes what a method does for every view of this class. SwiftUI's text views can't be subclassed, so this is the
+    /// only way to reach them. Does nothing if macOS no longer has the method.
+    static func replace(_ selector: Selector, with block: Any) {
+        guard let method = class_getInstanceMethod(self, selector) else { return }
+        class_replaceMethod(self, selector, imp_implementationWithBlock(block), method_getTypeEncoding(method))
     }
 }
