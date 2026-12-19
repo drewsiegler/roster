@@ -582,9 +582,9 @@ Each milestone ends with its acceptance criteria demonstrated, `swift test` pass
   - 10,000 generated records scroll smoothly, and search returns in under 100 ms.
 
 ### Backups (moved up from M6, after M2)
-- [ ] Automatic encrypted backups on lock, and Back Up Now
-- [ ] Export, and restore from every screen, including when the database is damaged or missing
-- [ ] Selected text stays out of Services, Look Up and the text menu's extras
+- [x] Automatic encrypted backups on lock, and Back Up Now
+- [x] Export, and restore from every screen, including when the database is damaged or missing
+- [x] Selected text stays out of Services, Look Up and the text menu's extras
 - **Accept:**
   - Locking makes an encrypted backup with no action from Drew.
   - Restoring a backup preserves everything.
