@@ -2,8 +2,8 @@ import Foundation
 import Observation
 import RosterKit
 
-/// What a sheet finds as Drew types a name. It holds every record's name, so it's made for one sheet, and the sheet calls
-/// `forget()` when it closes.
+/// What a sheet finds as Drew types a name. It holds every record's name, so it's made for one sheet, and `RecordsModel`
+/// calls `forget()` when that closes.
 @MainActor
 @Observable
 final class RecordSearch {
@@ -56,4 +56,8 @@ final class RecordSearch {
         if matches.count > 50 { matches.removeLast() }
         choice = matches.first.map(Choice.record)
     }
+}
+
+extension RecordSearch: Equatable {
+    nonisolated static func == (a: RecordSearch, b: RecordSearch) -> Bool { a === b }
 }

@@ -26,6 +26,15 @@ extension RecordsModel {
         selection = [id]
     }
 
+    /// Opens the sheet that finds any record.
+    func askToJump() {
+        guard !isClosed else { return }
+        saveDrafts()
+        attempt(Problem.reading) {
+            sheet = .jump(RecordSearch(try records.nameIndex(includingArchived: true), canCreate: false))
+        }
+    }
+
     func goBack() {
         let here = here
         go(to: history.goBack(from: here) { $0 != here && isThere($0) })
@@ -59,14 +68,17 @@ extension RecordsModel {
     // MARK: Changing links
 
     /// Opens the Link sheet for the selected records.
-    func askToLink() {
+    /// - Parameter other: What to link them to, if Drew has chosen it already.
+    func askToLink(to other: RecordMatch? = nil) {
         let targets = targets
         guard !targets.isEmpty else { return }
         saveDrafts()
         attempt(Problem.reading) {
             let search = RecordSearch(
                 try records.nameIndex(includingArchived: false), canCreate: true, excluding: targets.count == 1 ? targets[0].id : nil)
-            sheet = .link(try Linking(targets, linkRepository, search: search))
+            let linking = try Linking(targets, linkRepository, search: search)
+            if let other { linking.choose(.record(other)) }
+            sheet = .link(linking)
         }
     }
 

@@ -31,6 +31,7 @@ struct MenuTests {
         #expect(kinds.map { shortcut($0, in: view) } == ["⌘1", "⌘2", "⌘3", "⌘4", "⌘5", "⌘6"])
         #expect(view.contains { $0.title == "Archive" })
         #expect(shortcut("Back", in: view) == "⌘[" && shortcut("Forward", in: view) == "⌘]")
+        #expect(shortcut("Jump to Record…", in: view) == "⌘K")
         #expect(view.contains { $0.title == "Columns" && $0.submenu != nil })
         let edit = try await items("Edit")
         #expect(shortcut("Find Records", in: edit) == "⌘F")

@@ -2,7 +2,8 @@ import Foundation
 import Observation
 import RosterKit
 
-/// What the Link sheet is asking: first who to link to, and then how. The sheet calls `forget()` when it closes.
+/// What the Link sheet is asking: first who to link to, and then how. `RecordsModel` calls `forget()` when the sheet
+/// closes.
 @MainActor
 @Observable
 final class Linking {

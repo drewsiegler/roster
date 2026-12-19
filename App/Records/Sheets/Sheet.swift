@@ -14,6 +14,7 @@ extension RecordsModel {
         case setEngagement(ids: [String], RecordKind)
         case setStatus(ids: [String])
         case setDates(id: String)
+        case jump(RecordSearch)
         case link(Linking)
         case editLinks
         case editLink(RecordLink)
@@ -28,6 +29,7 @@ extension RecordsModel {
             case .setEngagement: "set engagement"
             case .setStatus: "set status"
             case .setDates: "set dates"
+            case .jump: "jump"
             case .link: "link"
             case .editLinks: "edit links"
             case .editLink: "edit link"
@@ -39,7 +41,11 @@ extension RecordsModel {
 extension RecordsModel.Sheet {
     /// Lets go of the names that a sheet looks through. Its window can outlast it.
     @MainActor func forget() {
-        if case .link(let linking) = self { linking.forget() }
+        switch self {
+        case .jump(let search): search.forget()
+        case .link(let linking): linking.forget()
+        default: break
+        }
     }
 }
 
@@ -64,6 +70,7 @@ struct SheetView: View {
         case .setStatus(let ids): SetStatusView(records: records, ids: ids)
         case .setDates(let id):
             if let record = records.detail?.row, record.id == id { SetDatesView(records: records, record: record) }
+        case .jump(let search): JumpView(records: records, search: search)
         case .link(let linking): LinkView(records: records, linking: linking)
         case .editLinks: EditLinksView(records: records)
         case .editLink(let link): EditLinkView(records: records, link: link)

@@ -58,6 +58,9 @@ struct RosterCommands: Commands {
             Button("Archive") { model.records?.section = .archive }
                 .disabled(!canAct)
             Divider()
+            Button("Jump to Record…") { model.records?.askToJump() }
+                .keyboardShortcut("k")
+                .disabled(!canAct)
             Button("Back") { model.records?.goBack() }
                 .keyboardShortcut("[")
                 .disabled(!canAct || model.records?.history.back.isEmpty != false)

@@ -55,7 +55,9 @@ final class RecordsModel {
     /// A record that was just added, until the table starts editing its name.
     var recordToName: String?
     /// What the window is asking.
-    var sheet: Sheet?
+    var sheet: Sheet? {
+        didSet { if let oldValue, sheet != oldValue { sheetClosed(oldValue) } }
+    }
     /// Something that went wrong, in words for Drew.
     var problem: String?
 
@@ -142,8 +144,17 @@ final class RecordsModel {
         counts = [:]
         tags = []
         problem = nil
-        sheet?.forget()
         sheet = nil
+    }
+
+    /// Not every sheet hears that it closed, so this is what empties them. It waits until the sheet is out of sight, unless
+    /// Roster is locking.
+    private func sheetClosed(_ sheet: Sheet) {
+        guard !isClosed else { return sheet.forget() }
+        Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            sheet.forget()
+        }
     }
 
     // MARK: Moving around

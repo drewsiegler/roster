@@ -32,7 +32,6 @@ struct LinkView: View {
         }
         .padding(20)
         .frame(width: 440)
-        .onDisappear { linking.forget() }
     }
 
     private func link() {
