@@ -23,7 +23,7 @@ struct BackupSettingsView: View {
                     Button("Show in Finder", action: showInFinder).disabled(newest == nil)
                 }
             } footer: {
-                Text("Roster backs up when it locks, if anything changed. It counts only days you used it.")
+                Text("Roster backs up when it locks, if anything changed. Days you don’t use it don’t count.")
             }
             Section {
                 HStack {
