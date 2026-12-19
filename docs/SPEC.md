@@ -541,11 +541,11 @@ Each milestone ends with its acceptance criteria demonstrated, `swift test` pass
   - The entitlements check passes, including its check that the app declares no URL schemes.
 
 ### M1: Vault and lock
-- [ ] Onboarding that generates the key, shows the recovery key and confirms it was saved
-- [ ] `KeyStore` backed by the Keychain with `.userPresence`, plus an in-memory version for tests
-- [ ] Lock screen, every lock trigger, wiping the key on lock
-- [ ] Unlocking with the recovery key, which then stores the key in the Keychain again
-- [ ] Screen-share protection on every window
+- [x] Onboarding that generates the key, shows the recovery key and confirms it was saved
+- [x] `KeyStore` backed by the Keychain with `.userPresence`, plus an in-memory version for tests
+- [x] Lock screen, every lock trigger, wiping the key on lock
+- [x] Unlocking with the recovery key, which then stores the key in the Keychain again
+- [x] Screen-share protection on every window
 - **Accept:**
   - A fresh install goes through onboarding, then unlocks with Touch ID.
   - After deleting the Keychain item (from the debug menu), the recovery key unlocks the app and the key is stored again.
