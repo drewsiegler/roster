@@ -599,9 +599,9 @@ Each milestone ends with its acceptance criteria demonstrated, `swift test` pass
   - A damaged database can't replace a good backup, and can be restored from the lock screen.
 
 ### M3: Links
-- [ ] Built-in link types seeded, with the Link Types settings
-- [ ] Link picker with inline record creation, and the Links section with navigation
-- [ ] Bulk "Link to…", and the ⌘K palette
+- [x] Built-in link types seeded, with the Link Types settings
+- [x] Link picker with inline record creation, and the Links section with navigation
+- [x] Bulk "Link to…", and the ⌘K palette
 - **Accept:**
   - Twelve selected people can be linked to an org as "member of" in one action.
   - The org then lists them under "members".
