@@ -22,7 +22,7 @@ struct RecordTableTests {
         case .archive: RecordQuery(scope: .archivedOnly)
         case .tag(let id): RecordQuery(tagID: id)
         }
-        controller.update(.init(rows: try vault.records.rows(query), section: section, selection: selection))
+        controller.update(.init(rows: try vault.records.rows(query), section: section, columns: section.layout(saved: nil).columns, selection: selection))
         controller.table.layoutSubtreeIfNeeded()
     }
 
@@ -42,13 +42,13 @@ struct RecordTableTests {
 
     @Test func eachListHasItsOwnColumns() throws {
         try show()
-        #expect(controller.table.tableColumns.map(\.title) == ["Name", "Pronouns", "Engagement", "Tags", "Email", "Phone"])
+        #expect(controller.table.tableColumns.filter { !$0.isHidden }.map(\.title) == ["Name", "Pronouns", "Engagement", "Tags", "Email", "Phone"])
         try show(.kind(.campaign))
-        #expect(controller.table.tableColumns.map(\.title) == ["Name", "Status", "Starts", "Ends", "Tags"])
+        #expect(controller.table.tableColumns.filter { !$0.isHidden }.map(\.title) == ["Name", "Status", "Starts", "Ends", "Tags"])
         try show(.archive)
-        #expect(controller.table.tableColumns.map(\.title) == ["Name", "Kind", "Category", "Tags", "Changed", "Archived"])
+        #expect(controller.table.tableColumns.filter { !$0.isHidden }.map(\.title) == ["Name", "Kind", "Category", "Tags", "Changed", "Archived"])
         try show(.tag("t1"))
-        #expect(controller.table.tableColumns.map(\.title) == ["Name", "Kind", "Category", "Tags", "Changed"])
+        #expect(controller.table.tableColumns.filter { !$0.isHidden }.map(\.title) == ["Name", "Kind", "Category", "Tags", "Changed"])
     }
 
     /// The same people stay selected when an edit moves them to other rows.
@@ -81,7 +81,7 @@ struct RecordTableTests {
         _ = try vault.records.create(.org, name: "Org")
         try show()
         controller.table.scrollRowToVisible(59)
-        controller.table.scrollColumnToVisible(controller.table.numberOfColumns - 1)
+        controller.table.scrollColumnToVisible(controller.table.column(withIdentifier: .init("phone")))
         #expect(controller.table.visibleRect.minX > 0)
         try show(.kind(.org))
         #expect(controller.table.visibleRect.minX == 0)
@@ -108,6 +108,37 @@ struct RecordTableTests {
         #expect(text(row: 1, column: "phone") == "555-0100")
         try show()
         #expect(controller.reloadedRows == before + 1)
+    }
+
+    /// 16 ms is one frame at 60 frames a second.
+    @Test func scrollingTenThousandRowsIsSmooth() async throws {
+        try SampleData.generate(count: 10_000, into: vault.database)
+        let section = RecordsModel.Section.kind(.person)
+        controller.update(.init(
+            rows: try vault.records.rows(RecordQuery()), section: section, columns: section.layout(saved: nil).columns,
+            levels: [.person: try vault.records.engagementLevels(for: .person)]))
+        #expect(controller.table.numberOfRows == 10_000)
+        window.setContentSize(NSSize(width: 1100, height: 700))
+        window.orderFront(nil)
+        window.displayIfNeeded()
+
+        let clip = controller.scrollView.contentView
+        var times: [Duration] = []
+        for step in 1...200 {
+            times.append(ContinuousClock().measure {
+                clip.scroll(to: NSPoint(x: 0, y: step * 72))
+                controller.scrollView.reflectScrolledClipView(clip)
+                window.contentView?.layoutSubtreeIfNeeded()
+                window.displayIfNeeded()
+                CATransaction.flush()
+            })
+            // Lets other tests run, so their work isn't counted here.
+            await Task.yield()
+        }
+        let average = times.reduce(.zero, +) / times.count
+        Attachment.record("average \(average), slowest \(times.max()!)", named: "scrolling.txt")
+        #expect(average < .milliseconds(16), "average \(average), slowest \(times.max()!)")
+        window.close()
     }
 
     /// Otherwise macOS would write the columns to a plain settings file.

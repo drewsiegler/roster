@@ -28,6 +28,7 @@ struct MenuTests {
         let kinds = ["People", "Orgs", "Campaigns", "Events", "Places", "Issues"]
         #expect(kinds.map { shortcut($0, in: view) } == ["⌘1", "⌘2", "⌘3", "⌘4", "⌘5", "⌘6"])
         #expect(view.contains { $0.title == "Archive" })
+        #expect(view.contains { $0.title == "Columns" && $0.submenu != nil })
     }
 
     @Test func recordMenusAreOffWhileLocked() async throws {

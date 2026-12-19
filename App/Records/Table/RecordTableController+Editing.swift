@@ -82,6 +82,11 @@ extension RecordTableController: NSTextFieldDelegate {
         if editing.isNewRecord { records?.removeNewRecord() }
     }
 
+    /// Saves and closes the open cell.
+    func finishEditing() {
+        if editing != nil { table.window?.makeFirstResponder(table) }
+    }
+
     /// Closes the editor without saving.
     func stopEditing() {
         guard let editing else { return }

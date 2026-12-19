@@ -37,6 +37,8 @@ final class RecordsModel {
     private(set) var counts: [RecordKind: Int] = [:]
     private(set) var tags: [TagUse] = []
     private(set) var levels: [RecordKind: [EngagementLevel]] = [:]
+    /// The current list's columns and sort order.
+    private(set) var layout = TableLayout(columns: [])
     /// The selected record, if exactly one is selected.
     private(set) var detail: Record?
     /// A record that was just added, until the table starts editing its name.
@@ -67,7 +69,9 @@ final class RecordsModel {
 
     @ObservationIgnored private let database: AppDatabase
     @ObservationIgnored private let records: RecordRepository
-    @ObservationIgnored private var sorts: [String: RecordSort] = [:]
+    @ObservationIgnored private let layouts: LayoutRepository
+    @ObservationIgnored private var unsavedLayout: (list: String, layout: TableLayout)?
+    @ObservationIgnored private var layoutTask: Task<Void, Never>?
     @ObservationIgnored private var newRecord: Record?
     /// The selected record and its notes, as they were when it was selected or last undone.
     @ObservationIgnored private var notesToUndo: (id: String, notes: String)?
@@ -80,6 +84,9 @@ final class RecordsModel {
     init(database: AppDatabase) {
         self.database = database
         records = RecordRepository(database)
+        layouts = LayoutRepository(database)
+        loadLayout()
+        query.sort = layout.sort
         attempt(Problem.reading) {
             for kind in [RecordKind.person, .org] { levels[kind] = try records.engagementLevels(for: kind) }
         }
@@ -94,8 +101,9 @@ final class RecordsModel {
     func close() {
         guard !isClosed else { return }
         saveDrafts()
+        saveLayout()
         isClosed = true
-        for task in [rowsTask, detailTask, notesTask].compactMap(\.self) + sidebarTasks { task.cancel() }
+        for task in [rowsTask, detailTask, notesTask, layoutTask].compactMap(\.self) + sidebarTasks { task.cancel() }
         undoManager = nil
         drafts = [:]
         newRecord = nil
@@ -122,7 +130,9 @@ final class RecordsModel {
     private func sectionChanged() {
         guard !isClosed else { return }
         selection = []
-        let sort = sorts[section.list] ?? RecordSort()
+        saveLayout()
+        loadLayout()
+        let sort = layout.sort
         query = switch section {
         case .kind(let kind): RecordQuery(kind: kind, sort: sort)
         case .archive: RecordQuery(scope: .archivedOnly, sort: sort)
@@ -132,7 +142,10 @@ final class RecordsModel {
 
     private func queryChanged() {
         guard !isClosed else { return }
-        sorts[section.list] = query.sort
+        if layout.sort != query.sort {
+            layout.sort = query.sort
+            layoutChanged()
+        }
         observeRows()
     }
 
@@ -168,6 +181,44 @@ final class RecordsModel {
             let record = try id.flatMap { try records.record(id: $0) }
             if record != detail { detail = record }
         }
+    }
+
+    // MARK: Columns
+
+    func setColumn(_ field: RecordField, isVisible: Bool) {
+        guard field != .name, let index = layout.columns.firstIndex(where: { $0.field == field }) else { return }
+        layout.columns[index].isVisible = isVisible
+        layoutChanged()
+    }
+
+    /// - Parameter columns: The current list's columns, moved or resized.
+    func arrange(_ columns: [TableLayout.Column]) {
+        guard columns != layout.columns else { return }
+        layout.columns = columns
+        layoutChanged()
+    }
+
+    private func loadLayout() {
+        var saved: TableLayout?
+        attempt(Problem.reading) { saved = try layouts.layout(for: section.list) }
+        layout = section.layout(saved: saved)
+    }
+
+    /// Waits a moment before saving, because dragging a column's edge changes its width many times.
+    private func layoutChanged() {
+        guard !isClosed else { return }
+        unsavedLayout = (section.list, layout)
+        layoutTask?.cancel()
+        layoutTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            if !Task.isCancelled { self?.saveLayout() }
+        }
+    }
+
+    private func saveLayout() {
+        guard !isClosed, let (list, layout) = unsavedLayout else { return }
+        unsavedLayout = nil
+        attempt(Problem.saving) { try layouts.save(layout, for: list) }
     }
 
     // MARK: Changing records

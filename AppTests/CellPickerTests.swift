@@ -25,7 +25,7 @@ struct CellPickerTests {
         records.section = .kind(record.kind)
         let section = RecordsModel.Section.kind(record.kind)
         #expect(try await eventually { records.rowsSection == section && records.rows.count == 1 })
-        controller.update(.init(rows: records.rows, section: section, selection: [], levels: records.levels))
+        controller.update(.init(rows: records.rows, section: section, columns: records.layout.columns, selection: [], levels: records.levels))
         controller.table.layoutSubtreeIfNeeded()
     }
 
@@ -109,7 +109,7 @@ struct CellPickerTests {
         try vault.records.archive([org.id])
         records.section = .archive
         #expect(try await eventually { records.rowsSection == .archive && records.rows.count == 1 })
-        controller.update(.init(rows: records.rows, section: .archive, selection: [], levels: records.levels))
+        controller.update(.init(rows: records.rows, section: .archive, columns: records.layout.columns, selection: [], levels: records.levels))
         var opened: NSMenu?
         controller.openMenu = { menu, _, _ in opened = menu }
         for field in [RecordField.kind, .updatedAt, .archivedAt] { open(field) }

@@ -89,7 +89,7 @@ extension RecordTableController: NSPopoverDelegate {
     }
 }
 
-private final class ClosureMenuItem: NSMenuItem {
+final class ClosureMenuItem: NSMenuItem {
     private let choose: () -> Void
 
     init(title: String, action: @escaping () -> Void) {

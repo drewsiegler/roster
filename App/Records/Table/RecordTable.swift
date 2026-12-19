@@ -18,7 +18,11 @@ struct RecordTable: NSViewRepresentable {
     func updateNSView(_ view: NSScrollView, context: Context) {
         guard let section = records.rowsSection else { return }
         let controller = context.coordinator
-        controller.update(.init(rows: records.rows, section: section, selection: records.selection, levels: records.levels))
+        // While a new list loads, the rows and the columns would be from different lists.
+        guard section == records.section else { return }
+        controller.update(.init(
+            rows: records.rows, section: section, columns: records.layout.columns, sort: records.sort,
+            selection: records.selection, levels: records.levels))
         // Not during a SwiftUI update, because it moves the keyboard and changes the model.
         if records.recordToName != nil { Task { controller.nameNewRecord() } }
     }

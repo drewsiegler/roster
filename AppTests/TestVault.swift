@@ -19,9 +19,11 @@ final class TestVault {
     var records: RecordRepository { RecordRepository(database) }
 
     /// Closes the database and opens it again, the way locking and unlocking do.
-    func reopened() throws -> RecordRepository {
+    func reopened() throws -> RecordRepository { RecordRepository(try reopenedDatabase()) }
+
+    func reopenedDatabase() throws -> AppDatabase {
         try database.close()
-        return RecordRepository(try AppDatabase(url: url, key: key))
+        return try AppDatabase(url: url, key: key)
     }
 }
 

@@ -35,6 +35,14 @@ struct RosterCommands: Commands {
             Button("Archive") { model.records?.section = .archive }
                 .disabled(model.records == nil)
             Divider()
+            // These are only Roster's own columns. The ones Drew adds (M5) can't be here, because their names can be private.
+            Menu("Columns") {
+                ForEach(model.records?.layout.columns.compactMap(\.field) ?? [], id: \.self) { field in
+                    Toggle(field.title, isOn: isShown(field)).disabled(field == .name)
+                }
+            }
+            .disabled(model.records == nil)
+            Divider()
         }
         #if DEBUG
         CommandMenu("Debug") {
@@ -50,5 +58,13 @@ struct RosterCommands: Commands {
             Button("Start Over") { model.startOver() }
         }
         #endif
+    }
+
+    private func isShown(_ field: RecordField) -> Binding<Bool> {
+        Binding {
+            model.records?.layout.columns.contains { $0.field == field && $0.isVisible } ?? false
+        } set: {
+            model.records?.setColumn(field, isVisible: $0)
+        }
     }
 }

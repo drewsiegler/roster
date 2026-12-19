@@ -9,6 +9,8 @@ final class RecordTableController: NSObject {
         var rows: [RecordRow] = []
         /// Nil until the first list has loaded.
         var section: RecordsModel.Section?
+        var columns: [TableLayout.Column] = []
+        var sort = RecordSort()
         var selection: Set<String> = []
         var levels: [RecordKind: [EngagementLevel]] = [:]
     }
@@ -42,7 +44,7 @@ final class RecordTableController: NSObject {
     var popover: NSPopover?
     /// True while Tab goes from one cell to the next.
     var isMovingEditor = false
-    private var isUpdating = false
+    var isUpdating = false
 
     override init() {
         super.init()
@@ -54,6 +56,10 @@ final class RecordTableController: NSObject {
         // Autosaving would write to UserDefaults, which isn't encrypted.
         table.autosaveTableColumns = false
         table.setAccessibilityLabel("Records")
+        let headerMenu = NSMenu()
+        headerMenu.autoenablesItems = false
+        headerMenu.delegate = self
+        table.headerView?.menu = headerMenu
         table.dataSource = self
         table.delegate = self
         table.target = self
@@ -87,14 +93,17 @@ final class RecordTableController: NSObject {
         let wasInSight = table.selectedRowIndexes.contains { showing.contains($0) }
         content = new
         pending = nil
+        if isNewList { popover?.close() }
+        if new.columns != old.columns { arrangeColumns(new.columns) }
+        let sort = [NSSortDescriptor(key: new.sort.field.rawValue, ascending: new.sort.ascending)]
+        if table.sortDescriptors != sort { table.sortDescriptors = sort }
 
         if isNewList || new.levels != old.levels {
-            if isNewList {
-                popover?.close()
-                setColumns(new.section?.columns ?? [])
-            }
             table.reloadData()
             if isNewList, !new.rows.isEmpty { table.scrollRowToVisible(0) }
+        } else if new.rows == old.rows, new.selection == old.selection {
+            // Only the columns changed.
+            return
         } else if old.rows.count == new.rows.count, zip(old.rows, new.rows).allSatisfy({ $0.id == $1.id }) {
             for row in new.rows.indices where new.rows[row] != old.rows[row] {
                 redraw(row)
@@ -125,14 +134,22 @@ final class RecordTableController: NSObject {
         field(column).map { content.rows[row].display($0, levels: content.levels) } ?? ""
     }
 
-    private func setColumns(_ fields: [RecordField]) {
-        for column in table.tableColumns { table.removeTableColumn(column) }
-        for field in fields {
-            let column = NSTableColumn(identifier: .init(field.rawValue))
-            column.title = field.title
-            column.width = field.columnWidth
-            column.minWidth = 50
-            table.addTableColumn(column)
+    private func arrangeColumns(_ columns: [TableLayout.Column]) {
+        if Set(table.tableColumns.map(\.identifier.rawValue)) != Set(columns.map(\.id)) {
+            for column in table.tableColumns { table.removeTableColumn(column) }
+            for field in columns.compactMap(\.field) {
+                let column = NSTableColumn(identifier: .init(field.rawValue))
+                column.title = field.title
+                column.minWidth = 50
+                column.sortDescriptorPrototype = NSSortDescriptor(key: field.rawValue, ascending: true)
+                table.addTableColumn(column)
+            }
+        }
+        for (index, column) in columns.enumerated() {
+            let current = table.column(withIdentifier: .init(column.id))
+            if current != index { table.moveColumn(current, toColumn: index) }
+            table.tableColumns[index].width = column.width
+            table.tableColumns[index].isHidden = !column.isVisible
         }
     }
 }
