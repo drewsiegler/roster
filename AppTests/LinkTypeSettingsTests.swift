@@ -67,7 +67,7 @@ struct LinkTypeSettingsTests {
         #expect(try await eventually { window.focus == "Like mentors" })
         try window.press(.enter)
         #expect(try await eventually { window.shows("Type how it reads.") })
-        try window.type("members")
+        try window.type("knows")
         #expect(try await eventually { !window.shows("Type how it reads.") })
         try window.press(.enter)
         #expect(try await eventually { window.shows("Type how it reads from the other side.") })
@@ -79,6 +79,44 @@ struct LinkTypeSettingsTests {
         #expect(try await eventually { window.shows("Another link type already reads like that.") })
         #expect(types.types.count == 16 && types.sheet == .add)
         window.close()
+    }
+
+    /// The checkboxes have to work without the mouse.
+    @Test func theCheckboxesAreReachedWithTab() async throws {
+        let window = try await tab()
+        types.sheet = .add
+        #expect(try await eventually { window.focus == "Like mentors" })
+        try window.type("neighbor of")
+        try window.press(.tab)
+        #expect(try await eventually { window.focus == "Like mentored by" })
+        func tabAndSpace() async throws {
+            try window.press(.tab)
+            try await Task.sleep(for: .milliseconds(100))
+            try window.press(.space)
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        try await tabAndSpace()
+        #expect(try await eventually { !window.shows("From the other side") })
+        // People, then orgs.
+        try window.press(.tab)
+        try await Task.sleep(for: .milliseconds(100))
+        try await tabAndSpace()
+        try window.press(.enter)
+        #expect(try await eventually { types.types.count == 17 })
+        #expect(types.types.last?.type.isSymmetric == true && types.types.last?.type.fromKinds == [.person, .org])
+        window.close()
+    }
+
+    @Test func theSameWordsOnBothSidesNeedTheCheckbox() throws {
+        var draft = LinkTypeDraft()
+        draft.name = "neighbor of"
+        draft.inverseName = "Neighbor of"
+        #expect(types.save(draft) == "Use different words for each side, or check “It reads the same from both sides”.")
+        draft.isSymmetric = true
+        #expect(types.save(draft) == nil)
+        var rename = LinkTypeDraft(try mentors())
+        rename.inverseName = rename.name
+        #expect(types.save(rename, renaming: try #require(try records.linkRepository.types().last)) == "Use different words for each side.")
     }
 
     @Test func eachSideNeedsAKind() throws {
@@ -187,6 +225,15 @@ struct LinkTypeSettingsTests {
         #expect(types.first { $0.id == BuiltInLinkType.knows.id }?.readsText == "knows")
     }
 
+    /// Otherwise ⌘N in the sheet would add a person in the window behind it.
+    @Test func menusAreOffWhileItsSheetIsOpen() {
+        #expect(test.model.canActFromMenus)
+        types.sheet = .add
+        #expect(!test.model.canActFromMenus)
+        types.sheet = nil
+        #expect(test.model.canActFromMenus)
+    }
+
     // MARK: Locking
 
     @Test func lockingEmptiesTheTabAndClosesItsSheet() async throws {
@@ -199,7 +246,12 @@ struct LinkTypeSettingsTests {
         #expect(types.types.isEmpty && types.sheet == nil && types.selection == nil)
         #expect(try await eventually { window.window.attachedSheet == nil })
         #expect(try await eventually { window.views(NSTableView.self).isEmpty })
-        #expect(types.save(LinkTypeDraft()) != nil)
+        var draft = LinkTypeDraft()
+        draft.name = "mentors"
+        draft.inverseName = "mentored by"
+        #expect(types.save(draft) != nil)
+        try await test.model.unlock()
+        #expect(try records.linkRepository.types().count == 16)
         window.close()
     }
 

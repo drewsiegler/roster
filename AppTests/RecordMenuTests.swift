@@ -209,6 +209,12 @@ struct RecordMenuTests {
         records.selection = [records.rows[0].id]
         RosterCommands.archive(records, event: try key(51, "\u{7F}"), responder: window)
         #expect(try vault.records.record(id: records.rows[0].id)?.archivedAt == nil)
+        // A sheet on Settings counts too.
+        let sheet = NSWindow(contentRect: .init(x: 0, y: 0, width: 100, height: 100), styleMask: .titled, backing: .buffered, defer: false)
+        sheet.isReleasedWhenClosed = false
+        window.beginSheet(sheet, completionHandler: nil)
+        #expect(RosterCommands.isSettings(sheet))
+        window.endSheet(sheet)
         window.close()
         self.window.close()
     }

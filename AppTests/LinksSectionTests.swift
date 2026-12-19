@@ -52,6 +52,46 @@ struct LinksSectionTests {
         window.close()
     }
 
+    @Test func peopleWithTheSameNameHaveASecondLine() async throws {
+        let people = try ["Jordan Sample", "Jordan Sample", "Riley Sample"].map { try vault.records.create(.person, name: $0).id }
+        for (number, id) in people.enumerated() { try vault.records.setText("sample\(number)@example.org", of: .email, for: [id]) }
+        try vault.link(people, .memberOf, org)
+        let window = try await window(showing: org)
+        #expect(window.shows("sample0@example.org") && window.shows("sample1@example.org"))
+        // Only where it's needed.
+        #expect(!window.shows("sample2@example.org"))
+        let link = try #require(records.links.first { $0.other.id == people[1] })
+        records.sheet = .editLink(link)
+        #expect(try await eventually { window.window.attachedSheet != nil && window.shows("Edit Link") })
+        #expect(window.shows("sample1@example.org") && !window.shows("sample0@example.org"))
+        window.close()
+    }
+
+    /// Edit Links… has the same names in a list.
+    @Test func theListForEditingTellsThemApartToo() throws {
+        let people = try ["Jordan Sample", "jordan sample"].map { try vault.records.create(.person, name: $0).id }
+        try vault.records.setText("sample@example.org", of: .email, for: [people[0]])
+        try vault.link(people, .memberOf, org)
+        try vault.link([people[0]], .worksAt, org, LinkDetails(note: "Evenings"))
+        try vault.records.archive([people[1]])
+        let links = try vault.links.links(of: org)
+        let captions = Dictionary(uniqueKeysWithValues: links.map { ("\($0.label.text) \($0.other.id == people[0] ? 0 : 1)", $0.caption(in: LinkNames(links))) })
+        #expect(captions == ["members 0": "sample@example.org", "members 1": nil, "staff 0": "sample@example.org · Evenings"])
+        // One person with two links isn't two people.
+        let sameOne = links.filter { $0.other.id == people[0] }
+        #expect(sameOne.map { $0.caption(in: LinkNames(sameOne)) } == [nil, "Evenings"])
+    }
+
+    @Test func aLinkThatEndedIsNotCurrent() async throws {
+        try vault.link(try people(1), .memberOf, org, LinkDetails(endedOn: "2020-01-01"))
+        let window = try await window(showing: org)
+        records.sheet = .editLink(records.links[0])
+        #expect(try await eventually { window.window.attachedSheet?.firstResponder is NSTextView })
+        #expect(window.shows("Past, because it ended."))
+        #expect(!window.isEnabled("Current"))
+        window.close()
+    }
+
     @Test func clickingALinkOpensIt() async throws {
         let people = try people(1)
         try vault.link(people, .memberOf, org)

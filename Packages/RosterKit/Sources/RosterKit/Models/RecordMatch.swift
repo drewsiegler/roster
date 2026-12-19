@@ -5,7 +5,8 @@ public struct RecordMatch: Identifiable, Hashable, Sendable {
     public var id: String
     public var kind: RecordKind
     public var name: String
-    /// Tells apart records with the same name: the email, or else the category, or else the tags.
+    /// Tells apart records with the same name: the email, or else the category, the tags or the phone
+    /// number.
     public var detail: String?
     public var isArchived: Bool
 
@@ -17,7 +18,7 @@ public struct RecordMatch: Identifiable, Hashable, Sendable {
         \(table).id, \(table).kind, \(table).name, coalesce(\(table).email, \(table).category, (
           SELECT group_concat(tag.name, ', ' ORDER BY tag.name COLLATE \(DatabaseCollation.localizedStandardCompare.name))
           FROM recordTag JOIN tag ON tag.id = recordTag.tagId WHERE recordTag.recordId = \(table).id
-        )), \(table).archivedAt IS NOT NULL
+        ), \(table).phone), \(table).archivedAt IS NOT NULL
         """
     }
 

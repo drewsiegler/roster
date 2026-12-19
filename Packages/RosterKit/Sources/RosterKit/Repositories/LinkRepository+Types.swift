@@ -32,22 +32,27 @@ extension LinkRepository {
     ) throws -> LinkType {
         let id = UUID().uuidString
         return try database.pool.write { db in
-            let names = try checked(name, inverseName, isSymmetric: isSymmetric, for: id, db)
+            let type = try checked(
+                LinkType(
+                    id: id, name: name, inverseName: inverseName, isSymmetric: isSymmetric, fromKinds: fromKinds,
+                    toKinds: isSymmetric ? fromKinds : toKinds, isBuiltIn: false, isHidden: false), db)
             try db.execute(
                 sql: """
                     INSERT INTO linkType (id, name, inverseName, symmetric, fromKinds, toKinds, sortOrder, builtIn, hidden)
                     SELECT ?, ?, ?, ?, ?, ?, ifnull(max(sortOrder), 0) + 1, 0, 0 FROM linkType
                     """,
-                arguments: [id, names.name, names.inverse, isSymmetric, Self.text(fromKinds), Self.text(isSymmetric ? fromKinds : toKinds)])
+                arguments: [id, type.name, type.inverseName, isSymmetric, Self.text(type.fromKinds), Self.text(type.toKinds)])
             return try Self.type(id, db)!
         }
     }
 
     public func renameType(_ id: String, name: String, inverseName: String) throws {
         try database.pool.write { db in
-            guard let type = try Self.type(id, db) else { return }
-            let names = try checked(name, inverseName, isSymmetric: type.isSymmetric, for: id, db)
-            try db.execute(sql: "UPDATE linkType SET name = ?, inverseName = ? WHERE id = ?", arguments: [names.name, names.inverse, id])
+            guard var type = try Self.type(id, db) else { return }
+            type.name = name
+            type.inverseName = inverseName
+            type = try checked(type, db)
+            try db.execute(sql: "UPDATE linkType SET name = ?, inverseName = ? WHERE id = ?", arguments: [type.name, type.inverseName, id])
         }
     }
 
@@ -67,16 +72,37 @@ extension LinkRepository {
         }
     }
 
-    /// Two types that read the same would be impossible to tell apart when linking.
-    private func checked(
-        _ name: String, _ inverseName: String, isSymmetric: Bool, for id: String, _ db: Database
-    ) throws -> (name: String, inverse: String) {
-        guard let name = RecordRepository.cleaned(name) else { throw LinkError.emptyName }
-        guard let inverse = isSymmetric ? name : RecordRepository.cleaned(inverseName) else { throw LinkError.emptyName }
-        func folded(_ text: String) -> String { text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
-        let taken = Set(try Self.fetchTypes(db).filter { $0.id != id }.flatMap { [folded($0.name), folded($0.inverseName)] })
-        guard taken.isDisjoint(with: [folded(name), folded(inverse)]) else { throw LinkError.nameTaken }
-        return (name, inverse)
+    /// Tidies the names, and makes sure that no two ways to link the same kinds of records read the same. Drew couldn't
+    /// tell them apart. Hidden types count, because Drew can show them again.
+    private func checked(_ type: LinkType, _ db: Database) throws -> LinkType {
+        guard let name = RecordRepository.cleaned(type.name) else { throw LinkError.emptyName }
+        guard let inverseName = type.isSymmetric ? name : RecordRepository.cleaned(type.inverseName) else { throw LinkError.emptyName }
+        var type = type
+        type.name = name
+        type.inverseName = inverseName
+        let others = try Self.fetchTypes(db).filter { $0.id != type.id }
+        for from in RecordKind.allCases {
+            for to in RecordKind.allCases {
+                let texts = Self.texts([type], from, to)
+                guard Set(texts).count == texts.count else { throw LinkError.sameFromBothSides }
+                guard Set(texts).isDisjoint(with: Self.texts(others, from, to)) else { throw LinkError.nameTaken }
+            }
+        }
+        return type
+    }
+
+    /// Every way to link these kinds, ignoring case, accents and extra spaces.
+    private static func texts(_ types: [LinkType], _ from: RecordKind, _ to: RecordKind) -> [String] {
+        let shown = types.map { type in
+            var type = type
+            type.isHidden = false
+            return type
+        }
+        return LinkType.labels(in: shown, from: [from], to: to)
+            .map { label in
+                label.text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+                    .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            }
     }
 
     private static func text(_ kinds: Set<RecordKind>?) -> String? {

@@ -17,7 +17,11 @@ struct EditLinkView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Edit Link").font(.headline)
-            Text("\(link.label.text): \(link.other.name)").foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("\(link.label.text): \(link.other.name)")
+                if let detail = link.other.detail { Text(detail).font(.caption) }
+            }
+            .foregroundStyle(.secondary)
             LinkFields(draft: $draft)
             if let complaint { Text(complaint).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
             HStack {
@@ -59,7 +63,11 @@ struct LinkFields: View {
                 row("Note", $draft.note, "Optional")
                 GridRow {
                     Color.clear.frame(width: 0, height: 0)
-                    Toggle("Current", isOn: $draft.isCurrent)
+                    if draft.isOver {
+                        Text("Past, because it ended.").foregroundStyle(.secondary)
+                    } else {
+                        KeyboardToggle("Current", isOn: $draft.isCurrent)
+                    }
                 }
             }
         }

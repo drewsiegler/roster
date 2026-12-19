@@ -58,7 +58,11 @@ struct RosterCommands: Commands {
             Button("Archive") { model.records?.section = .archive }
                 .disabled(!canAct)
             Divider()
-            Button("Jump to Record…") { model.records?.askToJump() }
+            Button("Jump to Record…") {
+                // Settings may be in front.
+                openWindow(id: "main")
+                model.records?.askToJump()
+            }
                 .keyboardShortcut("k")
                 .disabled(!canAct)
             Button("Back") { model.records?.goBack() }
@@ -126,7 +130,7 @@ struct RosterCommands: Commands {
     }
 
     /// False while a sheet is asking something.
-    private var canAct: Bool { model.canAskInMainWindow }
+    private var canAct: Bool { model.canActFromMenus }
 
     /// The tag whose list is showing.
     private var tag: Tag? {
@@ -148,7 +152,8 @@ struct RosterCommands: Commands {
     }
 
     static func isSettings(_ window: NSWindow?) -> Bool {
-        window?.identifier?.rawValue.localizedCaseInsensitiveContains("settings") == true
+        guard let window = window?.sheetParent ?? window else { return false }
+        return window.identifier?.rawValue.localizedCaseInsensitiveContains("settings") == true
     }
 
     private func isShown(_ field: RecordField) -> Binding<Bool> {

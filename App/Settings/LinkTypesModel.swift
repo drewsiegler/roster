@@ -62,6 +62,8 @@ final class LinkTypesModel {
                     fromKinds: draft.fromKinds, toKinds: draft.toKinds).id
             }
             return nil
+        } catch LinkError.sameFromBothSides where type == nil {
+            return "Use different words for each side, or check “It reads the same from both sides”."
         } catch {
             return Self.complaint(error)
         }

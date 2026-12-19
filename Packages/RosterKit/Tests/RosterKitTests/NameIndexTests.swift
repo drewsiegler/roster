@@ -91,15 +91,16 @@ struct NameIndexTests {
     }
 
     @Test func sameNamesHaveDifferentDetails() throws {
-        try add("Sample", "Sample", "Sample")
+        try add("Sample", "Sample", "Sample", "Sample")
         try add("Sample", "Sample", kind: .org)
         let people = try test.records.rows(RecordQuery(kind: .person)).map(\.id)
         let orgs = try test.records.rows(RecordQuery(kind: .org)).map(\.id)
         try test.records.setText("sample@example.org", of: .email, for: [people[0], orgs[0]])
         try test.tags.add(["Neighbor"], to: [people[1], orgs[0], orgs[1]])
         try test.records.setText("Union", of: .category, for: orgs)
+        try test.records.setText("555-0100", of: .phone, for: [people[0], people[1], people[2]])
         let matches = try test.records.nameIndex(includingArchived: false).matches("sample", limit: 9)
         let details = Dictionary(uniqueKeysWithValues: matches.map { ($0.id, $0.detail) })
-        #expect(details == [people[0]: "sample@example.org", people[1]: "Neighbor", people[2]: nil, orgs[0]: "sample@example.org", orgs[1]: "Union"])
+        #expect(details == [people[0]: "sample@example.org", people[1]: "Neighbor", people[2]: "555-0100", people[3]: nil, orgs[0]: "sample@example.org", orgs[1]: "Union"])
     }
 }

@@ -9,14 +9,19 @@ struct LinkView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(linking.title).font(.headline).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(linking.title).font(.headline).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                if let detail = linking.targetDetail { Text(detail).font(.callout).foregroundStyle(.secondary).lineLimit(1) }
+            }
             if linking.target == nil {
                 RecordFinder(search: linking.search, onChoose: linking.choose) { dismiss() }
             } else {
                 details
             }
             HStack {
-                if linking.target != nil { Button("Choose Another…") { linking.chooseAgain() } }
+                if linking.target != nil {
+                    Button("Choose Another…") { linking.chooseAgain() }.keyboardShortcut("[").help("Back (⌘[)")
+                }
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 if linking.target == nil {

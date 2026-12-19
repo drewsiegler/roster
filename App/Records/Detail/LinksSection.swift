@@ -13,13 +13,13 @@ struct LinksSection: View {
     private static let limit = 20
 
     var body: some View {
-        let groups = LinkGroups(records.links)
+        let groups = LinkGroups(records.links), names = LinkNames(records.links)
         Section {
             if records.links.isEmpty { Text("No links yet.").foregroundStyle(.secondary) }
             ForEach(groups.current) { group in
                 VStack(alignment: .leading, spacing: 6) {
                     Text(group.label.text).font(.callout).foregroundStyle(.secondary)
-                    rows(group.links, isWhole: whole.contains(group.label)) { whole.insert(group.label) }
+                    rows(group.links, names, isWhole: whole.contains(group.label)) { whole.insert(group.label) }
                 }
             }
             if !groups.past.isEmpty {
@@ -37,7 +37,7 @@ struct LinksSection: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Past (\(groups.past.count.formatted()))")
                     .accessibilityValue(isPastShowing ? "Showing" : "Hidden")
-                    if isPastShowing { rows(groups.past, isWhole: isPastWhole) { isPastWhole = true } }
+                    if isPastShowing { rows(groups.past, names, isWhole: isPastWhole) { isPastWhole = true } }
                 }
             }
         } header: {
@@ -51,8 +51,8 @@ struct LinksSection: View {
         }
     }
 
-    @ViewBuilder private func rows(_ links: [RecordLink], isWhole: Bool, showAll: @escaping () -> Void) -> some View {
-        ForEach(isWhole ? links : Array(links.prefix(Self.limit))) { LinkRow(records: records, link: $0) }
+    @ViewBuilder private func rows(_ links: [RecordLink], _ names: LinkNames, isWhole: Bool, showAll: @escaping () -> Void) -> some View {
+        ForEach(isWhole ? links : Array(links.prefix(Self.limit))) { LinkRow(records: records, link: $0, names: names) }
         if !isWhole, links.count > Self.limit {
             Button("Show All \(links.count.formatted())", action: showAll).buttonStyle(.link)
         }
@@ -62,6 +62,7 @@ struct LinksSection: View {
 private struct LinkRow: View {
     let records: RecordsModel
     let link: RecordLink
+    let names: LinkNames
 
     var body: some View {
         Button { records.open(link.other.id) } label: {
@@ -72,7 +73,7 @@ private struct LinkRow: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(link.title)
-                    if let caption = link.caption { Text(caption).font(.caption).foregroundStyle(.secondary) }
+                    if let caption = link.caption(in: names) { Text(caption).font(.caption).foregroundStyle(.secondary) }
                 }
                 Spacer(minLength: 0)
                 if link.other.isArchived { Text("Archived").font(.caption).foregroundStyle(.secondary) }

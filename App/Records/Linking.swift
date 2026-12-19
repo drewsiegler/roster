@@ -17,7 +17,7 @@ final class Linking {
     let search: RecordSearch
     /// Nil until Drew chooses one.
     private(set) var target: Target?
-    /// The ways to link them. The first is chosen to start with.
+    /// The ways to link them.
     private(set) var labels: [LinkLabel] = []
     var label: LinkLabel? {
         didSet { countLinked() }
@@ -31,8 +31,8 @@ final class Linking {
     /// The record's name, if there's only one.
     private var name: String?
     private let kinds: Set<RecordKind>
-    private let types: [LinkType]
-    private let repository: LinkRepository
+    private var types: [LinkType]
+    private var repository: LinkRepository?
     /// How many of the records have this link already.
     private var alreadyLinked = 0
 
@@ -47,6 +47,9 @@ final class Linking {
 
     // MARK: Choosing
 
+    /// These are chosen to start with, ahead of "leads" and "represents", so linking quickly doesn't say too much.
+    private static let modest: Set<String> = [BuiltInLinkType.involvedIn.id, BuiltInLinkType.basedIn.id]
+
     func choose(_ choice: RecordSearch.Choice) {
         let kind: RecordKind
         switch choice {
@@ -59,7 +62,7 @@ final class Linking {
             kind = new
         }
         labels = LinkType.labels(in: types, from: kinds, to: kind)
-        label = labels.first
+        label = labels.first { Self.modest.contains($0.typeID) } ?? labels.first
     }
 
     /// Goes back to the first question.
@@ -76,6 +79,8 @@ final class Linking {
         search.forget()
         draft = LinkDraft()
         name = nil
+        types = []
+        repository = nil
     }
 
     func moveLabel(by step: Int) { label = labels.moved(from: label, by: step) }
@@ -83,7 +88,7 @@ final class Linking {
     private func countLinked() {
         guard case .record(let match) = target, let label else { return alreadyLinked = 0 }
         // Without a count the sheet only says less. Linking still leaves them alone.
-        alreadyLinked = (try? repository.alreadyLinked(ids, to: match.id, as: label)) ?? 0
+        alreadyLinked = (try? repository?.alreadyLinked(ids, to: match.id, as: label)) ?? 0
     }
 
     // MARK: What it says
@@ -98,18 +103,20 @@ final class Linking {
         }
     }
 
+    /// What tells the chosen record apart from others with its name.
+    var targetDetail: String? {
+        guard case .record(let match) = target else { return nil }
+        let parts = [match.detail, match.isArchived ? "Archived" : nil].compactMap(\.self)
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     /// How many records can get the link. A record is never linked to itself.
     private var linkable: Int {
         if case .record(let match) = target { ids.count { $0 != match.id } } else { ids.count }
     }
 
-    /// True for a link that's already over. Someone can have more than one of those.
-    private var isPast: Bool {
-        guard let end = try? draft.details.endedOn else { return false }
-        return end < Timestamp.day(from: .now)
-    }
-
-    private var isAllLinked: Bool { alreadyLinked >= linkable && !isPast }
+    /// Someone can have more than one link that's already over.
+    private var isAllLinked: Bool { alreadyLinked >= linkable && !draft.isOver }
 
     var canLink: Bool { label != nil && !isAllLinked }
 
@@ -118,7 +125,7 @@ final class Linking {
         guard target != nil else { return nil }
         if labels.isEmpty { return "No link type fits these records. Add one in Roster → Settings → Link Types." }
         if isAllLinked { return linkable == 1 ? "These two are already linked this way." : "They're all linked this way already." }
-        guard alreadyLinked > 0, !isPast else { return nil }
+        guard alreadyLinked > 0, !draft.isOver else { return nil }
         let count = "\(alreadyLinked.formatted()) of these \(linkable.formatted())"
         return alreadyLinked == 1
             ? "\(count) is already linked this way. It will stay as it is."

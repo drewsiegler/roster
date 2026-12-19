@@ -281,11 +281,102 @@ struct LinkSheetTests {
         #expect(!linking.title.contains("Sample"))
         linking.search.text = "tenants"
         #expect(linking.search.matches.isEmpty)
+        #expect(linking.labels.isEmpty && linking.label == nil)
         if isLocking { #expect(try LinkRepository(vault.reopenedDatabase()).links(of: person).isEmpty) }
         window.close()
     }
 
+    /// The default button can get Return first, and the field would do the same.
+    @Test func theFieldsHandleTheirOwnKeys() async throws {
+        let person = try add(.person, "Sample Person")[0], org = try add(.org, "Tenants United")[0]
+        try await select([person], in: .kind(.person))
+        var window = try await sheet()
+        try window.press(.escape, isForText: true)
+        #expect(try await eventually { window.window.attachedSheet == nil })
+        window.close()
+        window = try await sheet()
+        try window.type("ten")
+        try window.press(.enter, isForText: true)
+        try await waitForLabels(in: window)
+        try window.press(.down, isForText: true)
+        try window.press(.enter, isForText: true)
+        #expect(try await eventually { window.window.attachedSheet == nil })
+        #expect(try shown(org) == ["staff: Sample Person"])
+        window.close()
+    }
+
+    // MARK: Telling records apart
+
+    @Test func theSecondStepSaysWhichOneWasChosen() async throws {
+        let org = try add(.org, "Tenants United")[0]
+        let people = try add(.person, "Jordan Sample", "Jordan Sample")
+        for (number, id) in people.enumerated() { try vault.records.setText("jordan\(number)@example.org", of: .email, for: [id]) }
+        try await select([org], in: .kind(.org))
+        let window = try await sheet()
+        try window.type("jordan1")
+        try window.press(.enter)
+        try await waitForLabels(in: window)
+        #expect(window.shows("jordan1@example.org") && !window.shows("jordan0@example.org"))
+        window.close()
+    }
+
+    /// A new record's name may still be only typed.
+    @Test func theTitleHasTheNameThatWasJustTyped() async throws {
+        let person = try add(.person, "New Person")[0]
+        try await select([person], in: .kind(.person))
+        #expect(try await eventually { records.detail?.id == person })
+        records.type("Jordan Sample", in: .name, of: person)
+        records.askToLink()
+        guard case .link(let linking) = records.sheet else { return #expect(Bool(false)) }
+        #expect(linking.title == "Link “Jordan Sample” to…")
+    }
+
+    /// Return, Return mustn't say more than Drew meant: most people on a campaign don't lead it.
+    @Test(arguments: [(RecordKind.person, RecordKind.campaign, "involved in"), (.campaign, .person, "involves"), (.person, .place, "based in"), (.place, .person, "home to"), (.person, .org, "member of")])
+    func theFirstChoiceIsTheModestOne(from: RecordKind, to: RecordKind, label: String) async throws {
+        let one = try add(from, "One")[0]
+        _ = try add(to, "Two")
+        try await select([one], in: .kind(from))
+        records.askToLink()
+        guard case .link(let linking) = records.sheet else { return #expect(Bool(false)) }
+        linking.search.text = "two"
+        linking.choose(try #require(linking.search.choice))
+        #expect(linking.label?.text == label)
+    }
+
+    @Test func commandBracketGoesBackToTheFirstQuestion() async throws {
+        let person = try add(.person, "Sample Person")[0]
+        _ = try add(.org, "Tenants United")
+        try await select([person], in: .kind(.person))
+        let window = try await sheet()
+        try window.type("ten")
+        try window.press(.enter)
+        try await waitForLabels(in: window)
+        try window.press(.commandBracket)
+        #expect(try await eventually { window.focus == "Name or email" })
+        window.close()
+    }
+
     // MARK: Edit Links…
+
+    @Test func commandZPutsALinkBackWhileTheListIsOpen() async throws {
+        let person = try add(.person, "Sample Person")[0]
+        for org in try add(.org, "Org 1", "Org 2", "Org 3") { try vault.link([person], .memberOf, org) }
+        try await select([person], in: .kind(.person))
+        let window = TestWindow(Host(records: records))
+        records.undoManager?.groupsByEvent = false
+        records.askToEditLinks()
+        #expect(try await eventually { window.views(NSTableView.self).first?.numberOfRows == 3 && window.window.attachedSheet?.firstResponder is NSTableView })
+        // Nothing from before the list opened is undone here, because Drew couldn't see it.
+        #expect(!window.isEnabled("Undo"))
+        try window.press(.delete)
+        #expect(try await eventually { records.links.count == 2 && window.isEnabled("Undo") })
+        try window.press(.commandZ)
+        #expect(try await eventually { records.links.map(\.other.name) == ["Org 1", "Org 2", "Org 3"] })
+        #expect(try await eventually { !window.isEnabled("Undo") })
+        #expect(records.sheet == .editLinks)
+        window.close()
+    }
 
     @Test func linksAreRemovedAndEditedWithTheKeyboard() async throws {
         let person = try add(.person, "Sample Person")[0]

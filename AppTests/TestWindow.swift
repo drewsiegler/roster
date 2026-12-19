@@ -28,7 +28,7 @@ final class TestWindow {
     // MARK: Keys
 
     enum Key {
-        case up, down, enter, optionReturn, escape, tab, delete, space, commandN
+        case up, down, enter, optionReturn, escape, tab, delete, space, commandN, commandZ, commandBracket
 
         var code: UInt16 {
             switch self {
@@ -40,6 +40,8 @@ final class TestWindow {
             case .delete: 51
             case .space: 49
             case .commandN: 45
+            case .commandZ: 6
+            case .commandBracket: 33
             }
         }
 
@@ -53,6 +55,8 @@ final class TestWindow {
             case .delete: "\u{7F}"
             case .space: " "
             case .commandN: "n"
+            case .commandZ: "z"
+            case .commandBracket: "["
             }
         }
 
@@ -60,19 +64,22 @@ final class TestWindow {
             switch self {
             case .up, .down: [.function, .numericPad]
             case .optionReturn: .option
-            case .commandN: .command
+            case .commandN, .commandZ, .commandBracket: .command
             default: []
             }
         }
     }
 
-    func press(_ key: Key) throws {
+    /// - Parameter isForText: Skips the window's buttons, so the key goes straight to what has the cursor.
+    func press(_ key: Key, isForText: Bool = false) throws {
         let window = front
+        // Outside a text field, only a window that's in front moves the cursor along itself.
+        if key == .tab, !(window.firstResponder is NSTextView) { return window.selectNextKeyView(nil) }
         let event = try #require(NSEvent.keyEvent(
             with: .keyDown, location: .zero, modifierFlags: key.modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
             windowNumber: window.windowNumber, context: nil, characters: key.characters, charactersIgnoringModifiers: key.characters,
             isARepeat: false, keyCode: key.code))
-        if !window.performKeyEquivalent(with: event) { window.sendEvent(event) }
+        if isForText { window.firstResponder?.keyDown(with: event) } else if !window.performKeyEquivalent(with: event) { window.sendEvent(event) }
     }
 
     /// Types where the cursor is.

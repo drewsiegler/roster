@@ -132,6 +132,18 @@ struct LinksModelTests {
         #expect(groups.past.map(\.other.name) == ["B", "F"])
     }
 
+    /// Drew can add a "member of" for orgs in a coalition, and it reads like the one for people.
+    @Test func labelsThatReadTheSameAreOneGroup() throws {
+        let coalition = try vault.records.create(.org, name: "Coalition").id
+        let type = try vault.links.addType(name: "member of", inverseName: "members", isSymmetric: false, fromKinds: [.org], toKinds: [.org])
+        try vault.link([person], .memberOf, coalition)
+        try vault.link([coalition], .coalitionPartner, try vault.records.create(.org, name: "Partner Org").id)
+        try vault.links.link([org], to: .record(coalition), as: type.label(isForward: true), LinkDetails())
+        let groups = LinkGroups(try vault.links.links(of: coalition)).current
+        #expect(groups.map(\.label.text) == ["members", "coalition partner"])
+        #expect(groups[0].links.map(\.other.id) == [person, org])
+    }
+
     /// Who came is the point of an event.
     @Test func attendeesComeFirstOnAnEvent() throws {
         let event = try vault.records.create(.event, name: "Sample Event").id

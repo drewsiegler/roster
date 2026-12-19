@@ -70,9 +70,10 @@ extension RecordsModel {
     /// Opens the Link sheet for the selected records.
     /// - Parameter other: What to link them to, if Drew has chosen it already.
     func askToLink(to other: RecordMatch? = nil) {
+        // The name may have just been typed.
+        saveDrafts()
         let targets = targets
         guard !targets.isEmpty else { return }
-        saveDrafts()
         attempt(Problem.reading) {
             let search = RecordSearch(
                 try records.nameIndex(includingArchived: false), canCreate: true, excluding: targets.count == 1 ? targets[0].id : nil)
@@ -132,6 +133,7 @@ extension LinkError {
         case .endsBeforeItStarts: "The end date is before the start date."
         case .emptyName: "Type a name."
         case .nameTaken: "Another link type already reads like that. Choose different words."
+        case .sameFromBothSides: "Use different words for each side."
         case .builtInType: "Roster needs this link type, so it can't be deleted. You can hide it."
         case .typeInUse: "Some links use this. Hide it instead, or remove its links first."
         }

@@ -17,6 +17,12 @@ extension LinkDraft {
             note: details.note ?? "", isCurrent: details.isCurrent)
     }
 
+    /// True if the end date has passed, which makes a link past no matter what else it says.
+    var isOver: Bool {
+        guard let end = try? details.endedOn else { return false }
+        return end < Timestamp.day(from: .now)
+    }
+
     var details: LinkDetails {
         get throws {
             func day(_ text: String) throws -> String? {

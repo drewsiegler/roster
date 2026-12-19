@@ -58,6 +58,33 @@ struct LinkTypeRepositoryTests {
         #expect(try links.types().count == 17)
     }
 
+    /// An org can be a member of a coalition, and the built-in "member of" is only for people. Drew never has to choose
+    /// between the two, because no link fits both.
+    @Test func theSameWordsAreFineForOtherKinds() throws {
+        func add(_ from: Set<RecordKind>, _ to: Set<RecordKind>) throws {
+            try links.addType(name: "Member of", inverseName: "members", isSymmetric: false, fromKinds: from, toKinds: to)
+        }
+        #expect(throws: LinkError.nameTaken) { try add([.person, .org], [.org]) }
+        try add([.org], [.org])
+        #expect(throws: LinkError.nameTaken) { try add([.org], [.org]) }
+        #expect(LinkType.labels(in: try links.types(), from: [.org], to: .org).map(\.text).suffix(2) == ["Member of", "members"])
+        // A hidden one still counts, because Drew can show it again.
+        try links.setHidden(true, type: BuiltInLinkType.memberOf.id)
+        #expect(throws: LinkError.nameTaken) { try add([.person], [.org]) }
+    }
+
+    /// Two people would be linked twice, once from each side.
+    @Test func aTypeThatReadsTheSameBothWaysHasToBeSymmetric() throws {
+        func add(_ to: Set<RecordKind>) throws -> LinkType {
+            try links.addType(name: "neighbor of", inverseName: "Neighbor  of", isSymmetric: false, fromKinds: [.person], toKinds: to)
+        }
+        #expect(throws: LinkError.sameFromBothSides) { try add([.person, .org]) }
+        let type = try addMentors()
+        #expect(throws: LinkError.sameFromBothSides) { try links.renameType(type.id, name: "knew", inverseName: "knew") }
+        // Between different kinds it can only be made one way.
+        _ = try add([.org])
+    }
+
     /// Drew can call it anything, and the code still finds it.
     @Test func aRenamedBuiltInTypeIsFoundByItsID() throws {
         try links.renameType(BuiltInLinkType.memberOf.id, name: "belongs to", inverseName: "belongers")

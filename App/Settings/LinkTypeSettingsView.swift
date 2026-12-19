@@ -95,7 +95,7 @@ struct LinkTypeSheet: View {
                 if !draft.isSymmetric { row("From the other side", $draft.inverseName, "Like mentored by") }
             }
             if type == nil {
-                Toggle("It reads the same from both sides", isOn: $draft.isSymmetric)
+                KeyboardToggle("It reads the same from both sides", isOn: $draft.isSymmetric)
                 HStack(alignment: .top, spacing: 40) {
                     if draft.isSymmetric {
                         KindChecks(title: "Links any of these", kinds: $draft.fromKinds)
@@ -146,7 +146,7 @@ private struct KindChecks: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).foregroundStyle(.secondary)
             ForEach(RecordKind.allCases, id: \.self) { kind in
-                Toggle(kind.plural, isOn: Binding(
+                KeyboardToggle(kind.plural, isOn: Binding(
                     get: { kinds.contains(kind) }, set: { if $0 { kinds.insert(kind) } else { kinds.remove(kind) } }))
             }
         }

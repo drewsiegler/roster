@@ -46,6 +46,10 @@ final class AppModel {
     /// False while the main window is asking something else, or has nothing to ask about.
     var canAskInMainWindow: Bool { restore.step == nil && records.map { $0.sheet == nil } ?? false }
 
+    /// The same for the menu bar, which also waits for a sheet in Settings. Otherwise ⌘N there would add a record in the
+    /// window behind it.
+    var canActFromMenus: Bool { canAskInMainWindow && records?.linkTypes.sheet == nil }
+
     func lock(_ reason: LockReason) {
         // Says only which trigger it was, so a test run can be checked against the log.
         if isUnlocked { Self.logger.notice("Locking: \(reason.rawValue, privacy: .public)") }

@@ -9,6 +9,8 @@ public enum LinkError: Error, Equatable {
     case invalidDate, endsBeforeItStarts, emptyName
     /// Another link type already reads like this.
     case nameTaken
+    /// Both sides read the same, so two records could be linked twice, once from each side.
+    case sameFromBothSides
     /// Link types that can't be deleted.
     case builtInType, typeInUse
 }
