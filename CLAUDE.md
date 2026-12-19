@@ -12,7 +12,7 @@ These rules protect real people's information. Don't trade them for convenience.
    - Never add `com.apple.security.network.client` or `.server`.
    - Never use URLSession, Network.framework, sockets, WebKit loading remote content, or any SDK that phones home.
    - Opening `obsidian://` URLs with `NSWorkspace` is fine.
-   - Allowed entitlements: `app-sandbox`, `files.user-selected.read-write` and `files.bookmarks.app-scope`. Hardened Runtime is on.
+   - Allowed entitlements: `app-sandbox`, `files.user-selected.read-write`, `files.bookmarks.app-scope`, and `keychain-access-groups` listing only Roster's own group. Hardened Runtime is on.
    - Xcode adds its own when it signs, and these are allowed too: `com.apple.application-identifier` and `com.apple.developer.team-identifier` in any build, and `com.apple.security.get-task-allow` in Debug only. A Release build must never have `get-task-allow`.
    - `scripts/check-entitlements.sh` must pass after every build.
 2. **Everything persistent is encrypted.**
@@ -150,7 +150,9 @@ How they work:
 ## Gotchas
 
 - **The data-protection Keychain needs real signing.** "Sign to Run Locally" isn't enough, because the app needs an application identifier backed by a provisioning profile. Use automatic signing with `DEVELOPMENT_TEAM` set in `project.yml`. If Keychain calls fail with `errSecMissingEntitlement` (-34018), signing is the cause.
-  - As of M0, Xcode signs the app without a provisioning profile or an application identifier, because nothing in `Roster.entitlements` requires one. Expect -34018 in M1 until that's sorted out.
+  - `keychain-access-groups` is what makes Xcode embed a provisioning profile. The application identifier alone still fails with -34018.
+  - The profile lasts a year (the first one ends 2027-12-19). When it runs out, the installed app won't open until `scripts/install.sh` is run again. The data isn't affected.
+  - A new Mac has to be registered with Drew's developer account once: run `xcodebuild` with `-allowProvisioningDeviceRegistration`, after asking him.
 - **Xcode adds test-only entitlements to the app it tests.** `test.sh` uses its own `DerivedData-Tests` folder so that copy never gets checked or installed.
 - **`cipher_version` doesn't prove a database is encrypted.** SQLCipher opens a plain, unencrypted file if no key is set. The tests in `EncryptionTests.swift` check the bytes on disk.
 - **SQLCipher and system SQLite must not mix.** Nothing may link the system `libsqlite3` or upstream GRDB. If you see duplicate-symbol warnings, or `PRAGMA cipher_version` returns nothing, the wrong SQLite is linked.

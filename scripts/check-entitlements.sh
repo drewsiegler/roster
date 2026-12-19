@@ -36,6 +36,11 @@ while IFS= read -r key; do
     com.apple.security.files.user-selected.read-write) ;;
     com.apple.security.files.bookmarks.app-scope) ;;
     com.apple.application-identifier | com.apple.developer.team-identifier) ;; # added by Xcode when signing
+    keychain-access-groups)
+      # Only Roster's own group: <team ID>.<bundle ID>, and nothing shared with another app.
+      groups="$(xmllint --nonet --xpath '/plist/dict/key[.="keychain-access-groups"]/following-sibling::*[1]/string/text()' - <<<"$entitlements" 2>/dev/null || true)"
+      team="$(sed -n 's/^TeamIdentifier=//p' <<<"$signature")"
+      [[ "$groups" == "$team.$bundle_id" ]] || fail "keychain-access-groups must list only $team.$bundle_id, but has: $groups" ;;
     com.apple.security.get-task-allow)
       [[ "$bundle_id" == *.debug ]] || fail "get-task-allow is only allowed in Debug builds." ;;
     com.apple.security.network*) fail "Network entitlement: $key" ;;

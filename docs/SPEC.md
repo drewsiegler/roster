@@ -54,7 +54,7 @@ Malware running as Drew with full control of his session, and anyone who has bot
    - The code uses no URLSession, Network.framework or sockets.
    - A script checks the entitlements of the signed build.
    - Opening `obsidian://` links goes through NSWorkspace, which needs no network entitlement.
-   - The only entitlements allowed are app-sandbox, `files.user-selected.read-write` and `files.bookmarks.app-scope`, with Hardened Runtime on. Xcode's signing also adds the app and team identifiers, plus `get-task-allow` in Debug builds only.
+   - The only entitlements allowed are app-sandbox, `files.user-selected.read-write`, `files.bookmarks.app-scope`, and `keychain-access-groups` for Roster's own Keychain items, with Hardened Runtime on. Xcode's signing also adds the app and team identifiers, plus `get-task-allow` in Debug builds only.
 
 2. **Encrypted at rest.**
    - The database is SQLCipher (AES-256), and its WAL file is encrypted too.
@@ -67,7 +67,7 @@ Malware running as Drew with full control of his session, and anyone who has bot
      - access control `.userPresence` (Touch ID, falling back to the Mac password)
      - accessibility `kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly`
      - not synchronizable, so it never reaches iCloud Keychain
-   - **Recovery key.** During onboarding the same key is shown once, written in Crockford base32 in groups of four with a short checksum group so typos are caught. Drew confirms he saved it by typing the last two groups, and he keeps it in his password manager.
+   - **Recovery key.** During onboarding the same key is shown once, written in Crockford base32 as 13 groups of four, plus a checksum group of four so typos are caught. The checksum is the first 20 bits of SHA-256 over `roster-recovery-key-v1` followed by the key. Drew confirms he saved it by typing the last two groups, and he keeps it in his password manager.
    - **Recovering.** If the Keychain item is ever lost (a new Mac, a Keychain reset), the recovery key unlocks the database and is then stored in the Keychain again.
    - **Seeing it again.** "Show Recovery Key" in Settings requires a fresh Touch ID.
    - **In memory.** The key is held only while the app is unlocked, by a single owner object, and is overwritten on lock. SQLCipher's `cipher_memory_security` is on.
@@ -94,7 +94,7 @@ Malware running as Drew with full control of his session, and anyone who has bot
 
 7. **Plaintext exports are deliberate.**
    - CSV and JSON exports require Touch ID and warn that the file is not encrypted.
-   - When Drew copies the recovery key, the clipboard entry is marked concealed (`org.nspasteboard.ConcealedType`). It is cleared after 90 seconds if it hasn't changed.
+   - When Drew copies the recovery key, the clipboard entry is marked concealed (`org.nspasteboard.ConcealedType`) and kept to this Mac, so Universal Clipboard doesn't send it to other devices. It is cleared after 90 seconds if it hasn't changed.
 
 ### What encryption can't fix
 The safest note is the one that was never written. Roster is built to hold relationship context, such as what someone cares about and what they've committed to. It is not built to hold anything that could hurt someone if the file were ever opened, and no built-in field asks for sensitive personal details.

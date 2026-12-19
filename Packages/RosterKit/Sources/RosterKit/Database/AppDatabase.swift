@@ -15,6 +15,9 @@ public final class AppDatabase: Sendable {
         )
     }
 
+    /// Waits for running queries, moves the WAL into the main file, and closes every connection.
+    ///
+    /// Don't call `pool.interrupt()` first. It also cancels the WAL step.
     public func close() throws {
         try pool.close()
     }
