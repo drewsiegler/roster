@@ -27,6 +27,18 @@ public struct RecordRepository: Sendable {
 
     // MARK: Reading
 
+    /// Every record's name, to find records by.
+    public func nameIndex(includingArchived: Bool) throws -> NameIndex {
+        let sql = """
+            SELECT \(RecordMatch.columns(of: "record")), record.email FROM record
+            \(includingArchived ? "" : "WHERE record.archivedAt IS NULL")
+            ORDER BY ifnull(record.sortName, record.name) COLLATE \(DatabaseCollation.localizedStandardCompare.name), record.id
+            """
+        return try database.pool.read { db in
+            NameIndex(try Array(Row.fetchCursor(db, sql: sql).map { .init(RecordMatch(row: $0), email: $0[RecordMatch.columnCount]) }))
+        }
+    }
+
     public func record(id: String) throws -> Record? {
         try database.pool.read { try Self.fetchRecord($0, id: id) }
     }

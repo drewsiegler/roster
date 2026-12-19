@@ -25,6 +25,20 @@ struct PerformanceTests {
         }
     }
 
+    @Test func findingANameIsQuickerThanTyping() throws {
+        let test = try TestDatabase()
+        try SampleData.generate(count: 10_000, into: test.database)
+        let (build, _, _) = try time { try test.records.nameIndex(includingArchived: true).matches("sample", limit: 50).count }
+        print("SPEED read every name: typical \(build) ms")
+        #expect(build < Self.limit)
+        let index = try test.records.nameIndex(includingArchived: true)
+        for text in ["s", "sample", "sample person 42", "smplprsn", "zzz"] {
+            let (typical, slowest, count) = try time { index.matches(text, limit: 50).count }
+            print("SPEED find \"\(text)\": \(count) shown, typical \(typical) ms, slowest \(slowest) ms")
+            #expect(typical < 16)
+        }
+    }
+
     @Test func linkingAThousandRecordsTakesUnderHalfASecond() throws {
         let test = try TestDatabase()
         try SampleData.generate(count: 10_000, into: test.database)
