@@ -85,6 +85,8 @@ final class RecordsModel {
     @ObservationIgnored let id = UUID()
     @ObservationIgnored let records: RecordRepository
     @ObservationIgnored let linkRepository: LinkRepository
+    /// For Settings.
+    @ObservationIgnored let linkTypes: LinkTypesModel
     @ObservationIgnored private let tagRepository: TagRepository
     @ObservationIgnored private let layouts: LayoutRepository
     @ObservationIgnored private var unsavedLayout: (list: String, layout: TableLayout)?
@@ -106,6 +108,7 @@ final class RecordsModel {
         self.database = database
         records = RecordRepository(database)
         linkRepository = LinkRepository(database)
+        linkTypes = LinkTypesModel(linkRepository)
         tagRepository = TagRepository(database)
         layouts = LayoutRepository(database)
         loadLayout()
@@ -136,6 +139,7 @@ final class RecordsModel {
         detail = nil
         links = []
         history = History()
+        linkTypes.close()
         searchText = ""
         query = RecordQuery()
         rows = []

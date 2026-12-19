@@ -130,7 +130,10 @@ extension LinkError {
         case .alreadyLinked: "These two already have a current link like this."
         case .invalidDate: "Type a date like \(TypedDate.text(.now, isDay: true))."
         case .endsBeforeItStarts: "The end date is before the start date."
-        case .emptyName: "Type a name for the new record."
+        case .emptyName: "Type a name."
+        case .nameTaken: "Another link type already reads like that. Choose different words."
+        case .builtInType: "Roster needs this link type, so it can't be deleted. You can hide it."
+        case .typeInUse: "Some links use this. Hide it instead, or remove its links first."
         }
     }
 }

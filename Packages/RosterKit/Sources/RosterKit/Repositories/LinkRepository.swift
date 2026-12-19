@@ -7,6 +7,10 @@ public enum LinkError: Error, Equatable {
     /// The two records already have a current link of this type.
     case alreadyLinked
     case invalidDate, endsBeforeItStarts, emptyName
+    /// Another link type already reads like this.
+    case nameTaken
+    /// Link types that can't be deleted.
+    case builtInType, typeInUse
 }
 
 /// Reads and changes links. Every change gives back the change that undoes it.
@@ -33,9 +37,7 @@ public struct LinkRepository: Sendable {
 
     /// Every link type, in order, hidden ones included.
     public func types() throws -> [LinkType] {
-        try database.pool.read { db in
-            try Row.fetchAll(db, sql: "SELECT \(Self.typeColumns) FROM linkType ORDER BY sortOrder, id").map(Self.type)
-        }
+        try database.pool.read(Self.fetchTypes)
     }
 
     /// How many of these records already have a current link like this to a record.

@@ -7,14 +7,15 @@ struct SettingsView: View {
         if model.isUnlocked {
             TabView {
                 Tab("Security", systemImage: "lock") { SecuritySettingsView() }
+                Tab("Link Types", systemImage: "link") { LinkTypeSettingsView() }
                 Tab("Backups", systemImage: "externaldrive") { BackupSettingsView() }
             }
-            .frame(width: 500)
+            .frame(width: 580)
         } else {
             ContentUnavailableView(
                 "Roster is locked", systemImage: "lock", description: Text("Unlock it in the main window to change settings.")
             )
-            .frame(width: 500, height: 260)
+            .frame(width: 580, height: 260)
         }
     }
 }

@@ -28,7 +28,7 @@ final class TestWindow {
     // MARK: Keys
 
     enum Key {
-        case up, down, enter, optionReturn, escape, tab, delete
+        case up, down, enter, optionReturn, escape, tab, delete, space, commandN
 
         var code: UInt16 {
             switch self {
@@ -38,6 +38,8 @@ final class TestWindow {
             case .escape: 53
             case .tab: 48
             case .delete: 51
+            case .space: 49
+            case .commandN: 45
             }
         }
 
@@ -49,6 +51,8 @@ final class TestWindow {
             case .escape: "\u{1B}"
             case .tab: "\t"
             case .delete: "\u{7F}"
+            case .space: " "
+            case .commandN: "n"
             }
         }
 
@@ -56,6 +60,7 @@ final class TestWindow {
             switch self {
             case .up, .down: [.function, .numericPad]
             case .optionReturn: .option
+            case .commandN: .command
             default: []
             }
         }
@@ -76,8 +81,11 @@ final class TestWindow {
         for character in text { editor.insertText(String(character), replacementRange: NSRange(location: NSNotFound, length: 0)) }
     }
 
-    /// The name of the field the cursor is in.
-    var focus: String? { ((front.firstResponder as? NSTextView)?.delegate as? NSTextField)?.accessibilityLabel() }
+    /// The name of the field the cursor is in, or its prompt for SwiftUI's fields, which keep their names to themselves.
+    var focus: String? {
+        guard let field = (front.firstResponder as? NSTextView)?.delegate as? NSTextField else { return nil }
+        return [field.accessibilityLabel(), field.placeholderString, field.placeholderAttributedString?.string].compactMap(\.self).first { !$0.isEmpty }
+    }
 
     // MARK: What's showing
 
