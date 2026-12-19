@@ -25,6 +25,22 @@ struct PerformanceTests {
         }
     }
 
+    /// Roster can't do anything else while it deletes, and that includes locking itself.
+    @Test func deletingAThousandRecordsForeverTakesUnderASecond() throws {
+        let test = try TestDatabase()
+        try SampleData.generate(count: 10_000, into: test.database)
+        let ids = try test.records.rows(RecordQuery()).prefix(1_000).map(\.id)
+        try test.records.archive(ids)
+        for count in [1, 999] {
+            let start = ContinuousClock.now
+            try test.records.deleteForever(Array(count == 1 ? ids.prefix(1) : ids.suffix(999)))
+            let took = Int((ContinuousClock.now - start) / .milliseconds(1))
+            print("SPEED delete \(count) forever: \(took) ms")
+            #expect(took < 1_000)
+        }
+        #expect(try test.records.rows(RecordQuery()).count == 9_000)
+    }
+
     private func time(_ work: () throws -> Int) throws -> (typical: Int, slowest: Int, result: Int) {
         var times: [Duration] = []
         var result = 0

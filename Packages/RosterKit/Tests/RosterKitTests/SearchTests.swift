@@ -76,6 +76,54 @@ struct SearchTests {
         #expect(try test.count("searchEntry") == 1)
     }
 
+    /// Looks at the index's own storage, because a deleted word can still be there when no search finds it.
+    private func indexHolds(_ word: String) throws -> Bool {
+        // A word is stored without the letters it shares with the one before it, so this looks for how it ends.
+        try !test.strings("SELECT id FROM searchIndex_data WHERE instr(block, CAST('\(word.dropFirst(3))' AS BLOB))").isEmpty
+    }
+
+    @Test func wordsDeletedForeverLeaveTheIndex() throws {
+        try SampleData.generate(count: 200, into: test.database)
+        let ids = try test.records.rows(RecordQuery()).map(\.id).filter { $0 != tenants.id }
+        try test.records.setNotes("xylophonist", for: jordan.id)
+        try test.execute("INSERT INTO fieldDefinition (id, kind, name, type) VALUES ('f1', 'person', 'Skill', 'text')")
+        try test.execute("INSERT INTO fieldValue VALUES (?, 'f1', 'quizmaster')", [jordan.id])
+        try test.addInteraction("Talked about zeppelins", with: [jordan.id])
+        for word in ["xylophonist", "quizmaster", "zeppelins", "tangerines"] { #expect(try indexHolds(word), "\(word)") }
+        try test.records.archive(ids)
+        try test.records.deleteForever(ids)
+        for word in ["xylophonist", "quizmaster", "zeppelins", "tangerines"] { #expect(try !indexHolds(word), "\(word)") }
+        #expect(try search("tenants") == ["Tenants of Example Street"])
+
+        // Edits still take words out right away.
+        try test.records.setNotes("xylophonist", for: tenants.id)
+        #expect(try indexHolds("xylophonist"))
+        try test.records.setNotes("", for: tenants.id)
+        #expect(try !indexHolds("xylophonist"))
+    }
+
+    @Test func aFailedDeletionChangesNothing() throws {
+        try test.records.setNotes("xylophonist", for: jordan.id)
+        try test.records.archive([jordan.id])
+        try test.execute("CREATE TEMP TRIGGER fails BEFORE DELETE ON record BEGIN SELECT RAISE(ABORT, 'no'); END")
+        #expect(throws: (any Error).self) { try test.records.deleteForever([jordan.id]) }
+        #expect(try test.strings("SELECT rowid FROM searchIndex WHERE searchIndex MATCH 'xylophonist'").count == 1)
+        // Edits still take words out right away.
+        try test.records.setNotes("", for: jordan.id)
+        #expect(try !indexHolds("xylophonist"))
+    }
+
+    /// SQLite skips the delete triggers when a row is replaced, unless it's told not to.
+    @Test func aReplacedValueLeavesTheIndex() throws {
+        try test.execute("INSERT INTO fieldDefinition (id, kind, name, type) VALUES ('f1', 'person', 'Skill', 'text')")
+        for skill in ["juggling", "origami"] {
+            try test.execute("INSERT OR REPLACE INTO fieldValue VALUES (?, 'f1', ?)", [jordan.id, skill])
+        }
+        #expect(try search("origami") == ["Jordan Sample"])
+        #expect(try !indexHolds("juggling"))
+        #expect(try test.count("searchIndex") == test.count("searchEntry"))
+    }
+
     /// Foreign keys delete these rows, so their own triggers have to clean up.
     @Test func deletingARecordRemovesItsCustomFieldsFromTheIndex() throws {
         try test.execute("INSERT INTO fieldDefinition (id, kind, name, type) VALUES ('f1', 'person', 'Skill', 'text')")

@@ -257,6 +257,7 @@ Triggers keep it current. A helper table, `searchEntry`, gives each indexed item
 - `interactionParticipant(recordId)`
 - `stance(recordId, issueId, recordedOn)`
 - `record(kind, archivedAt)` and `record(followUpOn)`
+- every other column that points to another table, so deleting doesn't read whole tables
 
 **Derived values.** These are computed by queries or views, never stored:
 - `lastContactAt` is the latest `interaction.occurredAt` among the interactions a record took part in.

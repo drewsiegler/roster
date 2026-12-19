@@ -3,7 +3,7 @@ import GRDB
 /// The full-text index over records, text custom fields and interactions. Triggers keep it current.
 enum SearchIndex {
     /// `searchEntry` gives each indexed item a stable number, so an edit finds its index row without scanning.
-    /// `secure-delete` removes deleted words from the index right away, so "Delete Forever" means it.
+    /// `secure-delete` removes words from the index as soon as an edit takes them out of a record.
     static let schema = """
         CREATE TABLE searchEntry (
           id       INTEGER PRIMARY KEY,
@@ -15,8 +15,22 @@ enum SearchIndex {
           name, sortName, email, notes, fieldText, summary, body,
           tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3'
         );
-        INSERT INTO searchIndex (searchIndex, rank) VALUES ('secure-delete', 1);
+        \(secureDelete(true));
         """
+
+    private static func secureDelete(_ isOn: Bool) -> String {
+        "INSERT INTO searchIndex (searchIndex, rank) VALUES ('secure-delete', \(isOn ? 1 : 0))"
+    }
+
+    /// Deletes a lot at once. `secure-delete` takes about 10 ms for each record, so this turns it off and then writes
+    /// the whole index again, which is what removes the words. FTS5's `optimize` is faster but leaves some of them behind.
+    /// Call it inside a transaction.
+    static func deleteInBulk(_ db: Database, _ delete: () throws -> Void) throws {
+        try db.execute(sql: secureDelete(false))
+        try delete()
+        try db.execute(sql: "INSERT INTO searchIndex (searchIndex) VALUES ('rebuild')")
+        try db.execute(sql: secureDelete(true))
+    }
 
     static let rebuild = """
         DELETE FROM searchIndex;

@@ -14,6 +14,8 @@ extension Configuration {
             try db.execute(sql: "PRAGMA cipher_memory_security = ON")
             // Overwrites deleted records instead of leaving them in free pages. SQLCipher's default, but Roster depends on it.
             try db.execute(sql: "PRAGMA secure_delete = ON")
+            // Without this, replacing a row skips the delete triggers, and its old words would stay in the search index.
+            try db.execute(sql: "PRAGMA recursive_triggers = ON")
         }
         return configuration
     }

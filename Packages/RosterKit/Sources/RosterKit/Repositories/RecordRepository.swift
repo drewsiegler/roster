@@ -160,9 +160,11 @@ public struct RecordRepository: Sendable {
         try database.pool.write { db in
             let active = "SELECT EXISTS (SELECT 1 FROM record WHERE id IN (SELECT value FROM json_each(?)) AND archivedAt IS NULL)"
             if try Bool.fetchOne(db, sql: active, arguments: [list]) == true { throw RecordError.notArchived }
-            try db.execute(sql: "DELETE FROM interaction WHERE \(Self.onlyTheirs)", arguments: ["ids": list])
-            // Links, stances, custom values, tags and wiki links go along through their foreign keys.
-            try db.execute(sql: "DELETE FROM record WHERE id IN (SELECT value FROM json_each(?))", arguments: [list])
+            try SearchIndex.deleteInBulk(db) {
+                try db.execute(sql: "DELETE FROM interaction WHERE \(Self.onlyTheirs)", arguments: ["ids": list])
+                // Links, stances, custom values, tags and wiki links go along through their foreign keys.
+                try db.execute(sql: "DELETE FROM record WHERE id IN (SELECT value FROM json_each(?))", arguments: [list])
+            }
         }
     }
 

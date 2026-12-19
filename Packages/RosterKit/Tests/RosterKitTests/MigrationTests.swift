@@ -70,6 +70,17 @@ struct MigrationTests {
         }
     }
 
+    /// Without one, deleting a record or an issue reads the whole table that points to it.
+    @Test func everyForeignKeyHasAnIndex() throws {
+        let missing = try TestDatabase().strings("""
+            SELECT t.name || '.' || k."from" FROM sqlite_master t, pragma_foreign_key_list(t.name) k
+            WHERE t.type = 'table' AND NOT EXISTS (
+              SELECT 1 FROM pragma_index_list(t.name) i, pragma_index_info(i.name) c WHERE c.seqno = 0 AND c.name = k."from")
+            ORDER BY 1
+            """)
+        #expect(missing == [])
+    }
+
     @Test func deletedDataIsOverwritten() throws {
         let database = try TestDatabase().database
         #expect(try database.pool.write { try Int.fetchOne($0, sql: "PRAGMA secure_delete") } == 1)

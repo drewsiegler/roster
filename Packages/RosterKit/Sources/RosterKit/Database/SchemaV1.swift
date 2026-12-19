@@ -137,10 +137,13 @@ enum SchemaV1 {
 
     CREATE INDEX linkByFrom ON link(fromId);
     CREATE INDEX linkByTo ON link(toId);
+    CREATE INDEX linkByType ON link(typeId);
     CREATE INDEX interactionParticipantByRecord ON interactionParticipant(recordId);
     CREATE INDEX stanceByRecord ON stance(recordId, issueId, recordedOn);
+    CREATE INDEX stanceByIssue ON stance(issueId);
     CREATE INDEX recordByKind ON record(kind, archivedAt);
     CREATE INDEX recordByFollowUp ON record(followUpOn);
     CREATE INDEX recordTagByTag ON recordTag(tagId);
+    CREATE INDEX fieldValueByField ON fieldValue(fieldId);
     """
 }

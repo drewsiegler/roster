@@ -47,11 +47,13 @@ public final class AppDatabase: Sendable {
     ) -> AsyncThrowingStream<Value, any Error> {
         let (stream, continuation) = AsyncThrowingStream<Value, any Error>.makeStream(bufferingPolicy: .bufferingNewest(1))
         let id = UUID()
+        // Serial, so values can't arrive out of order.
+        let queue = DispatchQueue(label: "io.github.drewsiegler.roster.observation", qos: .userInitiated)
         let observation = ValueObservation.tracking(regions: tables.map { Table($0) }, fetch: fetch).removeDuplicates()
         let started = observers.withLock { observers in
             guard !observers.isClosed else { return false }
             let cancellable = observation.start(
-                in: pool, scheduling: .async(onQueue: .global(qos: .userInitiated)),
+                in: pool, scheduling: .async(onQueue: queue),
                 onError: { continuation.finish(throwing: $0) },
                 onChange: { continuation.yield($0) })
             observers.ending[id] = {
