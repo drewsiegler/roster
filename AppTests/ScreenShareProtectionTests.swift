@@ -41,4 +41,16 @@ struct ScreenShareProtectionTests {
         protection.isOn = true
         #expect(window.sharingType == .none)
     }
+
+    /// No event reaches the app while a menu is open, so the usual sweep would miss the menu's own window.
+    @Test func menusAreHiddenWhileOpen() {
+        let protection = ScreenShareProtection(isOn: true)
+        NotificationCenter.default.post(name: NSMenu.didBeginTrackingNotification, object: NSMenu())
+        let menuWindow = makeWindow()
+        RunLoop.main.run(mode: .eventTracking, before: Date(timeIntervalSinceNow: 0.2))
+        #expect(menuWindow.sharingType == .none)
+
+        NotificationCenter.default.post(name: NSMenu.didEndTrackingNotification, object: NSMenu())
+        #expect(!protection.isWatchingMenus)
+    }
 }

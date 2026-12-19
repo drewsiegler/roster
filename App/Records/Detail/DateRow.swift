@@ -1,0 +1,41 @@
+import RosterKit
+import SwiftUI
+
+/// A date that can be empty.
+struct DateRow: View {
+    let field: RecordField
+    /// True for a calendar day with no time.
+    let isDay: Bool
+    @Binding var value: String?
+
+    var body: some View {
+        LabeledContent(field.title) {
+            if let date {
+                HStack(spacing: 4) {
+                    DatePicker(field.title, selection: Binding { date } set: { set($0) }, displayedComponents: isDay ? .date : [.date, .hourAndMinute])
+                        .labelsHidden()
+                    Button("Clear \(field.title)", systemImage: "xmark.circle.fill") { value = nil }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(.secondary)
+                }
+                .fixedSize()
+            } else {
+                Button("Add Date") { set(Self.nextHour) }
+            }
+        }
+    }
+
+    private var date: Date? {
+        value.flatMap { isDay ? Timestamp.date(fromDay: $0) : Timestamp.date(from: $0) }
+    }
+
+    private func set(_ date: Date) {
+        value = isDay ? Timestamp.day(from: date) : Timestamp.string(from: date)
+    }
+
+    /// Events rarely start at 3:47.
+    private static var nextHour: Date {
+        Calendar.current.nextDate(after: .now, matching: DateComponents(minute: 0), matchingPolicy: .nextTime) ?? .now
+    }
+}

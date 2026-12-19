@@ -13,6 +13,20 @@ public enum Timestamp {
         (try? style.parse(string)) ?? (try? wholeSeconds.parse(string))
     }
 
+    /// The calendar day it is in `zone`.
+    public static func day(from date: Date, in zone: TimeZone = .current) -> String {
+        date.formatted(Date.ISO8601FormatStyle(timeZone: zone).year().month().day())
+    }
+
+    /// Noon on that day. Some places skip midnight when the clocks change, but none skip noon.
+    public static func date(fromDay string: String, in zone: TimeZone = .current) -> Date? {
+        guard isDay(string) else { return nil }
+        let parts = string.split(separator: "-").compactMap { Int($0) }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
+    }
+
     /// A calendar day with no time, like `2026-12-19`.
     public static func isDay(_ string: String) -> Bool {
         guard string.count == 10, let date = try? day.parse(string) else { return false }

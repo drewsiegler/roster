@@ -11,6 +11,7 @@ struct RosterApp: App {
                 .background(ScreenShareProtected(protection: model.protection))
                 .environment(model)
         }
+        .defaultSize(width: 1240, height: 760)
         .restorationBehavior(.disabled)
         .commands { RosterCommands(model: model) }
 

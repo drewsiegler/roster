@@ -14,8 +14,6 @@ public enum RecordError: Error, Equatable {
 
 /// Reads and changes records. A change to several records happens to all of them or to none.
 public struct RecordRepository: Sendable {
-    static let statuses = ["active", "paused", "won", "lost"]
-
     let database: AppDatabase
     private let now: @Sendable () -> Date
 
@@ -165,7 +163,7 @@ public struct RecordRepository: Sendable {
         case .text: break
         case .date: if let value, !Timestamp.isDay(value) { throw RecordError.invalidValue }
         case .dateTime: if let value, Timestamp.date(from: value) == nil { throw RecordError.invalidValue }
-        case .choice where field == .status: if let value, !statuses.contains(value) { throw RecordError.invalidValue }
+        case .choice where field == .status: if let value, !RecordField.statuses.contains(value) { throw RecordError.invalidValue }
         case .choice, .tags, .readOnly: throw RecordError.fieldDoesNotApply
         }
     }

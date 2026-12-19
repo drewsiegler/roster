@@ -8,12 +8,20 @@ final class ScreenShareProtection: NSObject {
         didSet { applyToEveryWindow() }
     }
 
+    private var menuObserver: CFRunLoopObserver?
+    var isWatchingMenus: Bool { menuObserver != nil }
+
     init(isOn: Bool) {
         self.isOn = isOn
         super.init()
         // This is sent after every event, so it reaches sheets, popovers and panels as soon as they exist.
         NotificationCenter.default.addObserver(
             self, selector: #selector(applyToEveryWindow), name: NSApplication.didUpdateNotification, object: nil)
+        // An open menu has its own window, and no events are sent until it closes.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(menuOpened), name: NSMenu.didBeginTrackingNotification, object: nil)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(menuClosed), name: NSMenu.didEndTrackingNotification, object: nil)
         applyToEveryWindow()
     }
 
@@ -24,6 +32,22 @@ final class ScreenShareProtection: NSObject {
 
     @objc private func applyToEveryWindow() {
         NSApp.windows.forEach(apply)
+    }
+
+    /// Checks on every pass of the run loop, which catches submenus as they open too.
+    @objc private func menuOpened() {
+        guard menuObserver == nil else { return }
+        let passes: CFRunLoopActivity = [.entry, .beforeTimers, .beforeWaiting]
+        menuObserver = CFRunLoopObserverCreateWithHandler(nil, passes.rawValue, true, 0) { [weak self] _, _ in
+            MainActor.assumeIsolated { self?.applyToEveryWindow() }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), menuObserver, .commonModes)
+    }
+
+    @objc private func menuClosed() {
+        guard let menuObserver else { return }
+        CFRunLoopRemoveObserver(CFRunLoopGetMain(), menuObserver, .commonModes)
+        self.menuObserver = nil
     }
 }
 

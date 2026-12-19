@@ -89,7 +89,7 @@ struct OnboardingView: View {
 
     private func finish() {
         do {
-            try model.vault.finishOnboarding(confirmation: confirmation)
+            try model.finishOnboarding(confirmation: confirmation)
         } catch VaultError.notConfirmed {
             message = "That doesn't match. Check the last two groups of the key you saved."
         } catch {

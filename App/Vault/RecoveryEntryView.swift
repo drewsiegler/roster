@@ -45,7 +45,7 @@ struct RecoveryEntryView: View {
 
     private func unlock() {
         do {
-            try model.vault.recover(with: text)
+            try model.recover(with: text)
         } catch {
             message = Self.message(for: error)
         }

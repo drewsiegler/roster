@@ -30,6 +30,9 @@ public enum RecordField: String, CaseIterable, Codable, Sendable {
         return own + [.createdAt, .updatedAt]
     }
 
+    /// What a campaign's status can be.
+    public static let statuses = ["active", "paused", "won", "lost"]
+
     /// Columns that start hidden.
     public static func hiddenAtFirst(for kind: RecordKind) -> Set<RecordField> {
         let own: Set<RecordField> = switch kind {

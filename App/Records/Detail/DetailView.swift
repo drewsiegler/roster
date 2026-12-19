@@ -1,0 +1,142 @@
+import RosterKit
+import SwiftUI
+
+/// The selected record, or a line saying why there isn't one.
+struct DetailView: View {
+    let records: RecordsModel
+
+    var body: some View {
+        if let record = records.detail {
+            // A new view for each record, so nothing typed in one can end up in another.
+            RecordDetailView(records: records, record: record).id(record.id)
+        } else if records.selection.count > 1 {
+            ContentUnavailableView("\(records.selection.count) records selected", systemImage: "checklist")
+        } else {
+            ContentUnavailableView("No record selected", systemImage: "sidebar.right")
+        }
+    }
+}
+
+private struct RecordDetailView: View {
+    let records: RecordsModel
+    let record: Record
+    @FocusState private var focus: Focus?
+
+    private enum Focus: Hashable { case field(RecordField), notes }
+
+    var body: some View {
+        Form {
+            Section { header }
+            Section {
+                ForEach(RecordField.fields(for: record.kind).filter(isShown), id: \.self) { row($0) }
+            }
+            Section("Notes") {
+                TextEditor(text: Binding { records.notes } set: { records.draftNotes($0) })
+                    .font(.body)
+                    .scrollContentBackground(.hidden)
+                    .frame(minHeight: 160)
+                    .focused($focus, equals: .notes)
+                    .accessibilityLabel("Notes")
+            }
+            Section {
+                LabeledContent("Added", value: record.row.display(.createdAt, levels: [:]))
+                LabeledContent("Changed", value: record.row.display(.updatedAt, levels: [:]))
+                if record.archivedAt != nil {
+                    LabeledContent("Archived", value: record.row.display(.archivedAt, levels: [:]))
+                }
+            }
+            .font(.callout)
+            .foregroundStyle(.secondary)
+        }
+        .formStyle(.grouped)
+        // These can send what's typed to other parts of macOS, or keep it in files outside Roster.
+        .autocorrectionDisabled()
+        .writingToolsBehavior(.disabled)
+        .onChange(of: focus) { records.saveDrafts() }
+        .onChange(of: records.nameFocusRequests, initial: true) {
+            if records.isNewRecord(record.id) { focus = .field(.name) }
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Image(systemName: record.kind.symbol)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel(record.kind.singular)
+                TextField("Name", text: text(.name), axis: .vertical)
+                    .labelsHidden()
+                    .font(.title2.bold())
+                    .textFieldStyle(.plain)
+                    .focused($focus, equals: .field(.name))
+                    .onSubmit { records.saveDrafts() }
+            }
+            if let level = records.levels[record.kind]?.first(where: { $0.rank == record.engagementRank }) {
+                EngagementChip(level: level)
+            }
+        }
+    }
+
+    @ViewBuilder private func row(_ field: RecordField) -> some View {
+        switch field {
+        case .engagement:
+            EngagementPicker(levels: records.levels[record.kind] ?? [], rank: record.engagementRank) {
+                records.setEngagement($0, for: [record.id])
+            }
+        case .status:
+            Picker(field.title, selection: value(.status)) {
+                Text("None").tag(String?.none)
+                Divider()
+                ForEach(RecordField.statuses, id: \.self) { Text($0.capitalized).tag(String?.some($0)) }
+            }
+        case .startsAt, .endsAt:
+            DateRow(field: field, isDay: record.kind == .campaign, value: value(field))
+        case .tags:
+            LabeledContent(field.title, value: record.row.display(.tags, levels: [:]))
+        case .category:
+            HStack {
+                textField(field)
+                Menu {
+                    ForEach(record.kind.suggestedCategories, id: \.self) { category in
+                        Button(category) {
+                            records.type(category, in: .category)
+                            records.saveDrafts()
+                        }
+                    }
+                } label: {
+                    Image(systemName: "chevron.up.chevron.down")
+                }
+                .menuStyle(.button)
+                .buttonStyle(.borderless)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .accessibilityLabel("Suggested categories")
+            }
+        default:
+            textField(field)
+        }
+    }
+
+    private func textField(_ field: RecordField) -> some View {
+        TextField(field.title, text: text(field))
+            .focused($focus, equals: .field(field))
+            .onSubmit { records.saveDrafts() }
+    }
+
+    private func isShown(_ field: RecordField) -> Bool {
+        switch field {
+        case .name, .createdAt, .updatedAt: false
+        case .tags: !record.tags.isEmpty
+        default: true
+        }
+    }
+
+    private func text(_ field: RecordField) -> Binding<String> {
+        Binding { records.text(of: field) } set: { records.type($0, in: field) }
+    }
+
+    /// For menus and dates, which save as soon as they change.
+    private func value(_ field: RecordField) -> Binding<String?> {
+        Binding { record.row[field] } set: { records.edit(field, to: $0, for: [record.id]) }
+    }
+}

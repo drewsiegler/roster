@@ -11,17 +11,19 @@ final class AppModel {
     let vault: VaultSession
     let protection: ScreenShareProtection
     let secretPasteboard = SecretPasteboard()
+    /// What the main window shows. It only exists while Roster is unlocked.
+    private(set) var records: RecordsModel?
 
     @ObservationIgnored private let keyStore: KeychainKeyStore
     @ObservationIgnored private var lockMonitor: LockMonitor?
     private static let logger = Logger(subsystem: "io.github.drewsiegler.roster", category: "lock")
 
-    init() {
-        let settings = AppSettings()
+    /// - Parameter vault: Only tests pass one.
+    init(settings: AppSettings = AppSettings(), vault: VaultSession? = nil) {
         self.settings = settings
         // Debug and Release have different bundle IDs, so each has its own Keychain item and database.
         keyStore = KeychainKeyStore(service: Bundle.main.bundleIdentifier ?? "io.github.drewsiegler.roster")
-        vault = VaultSession(
+        self.vault = vault ?? VaultSession(
             databaseURL: .applicationSupportDirectory.appending(path: "Roster/roster.sqlite"), keyStore: keyStore)
         protection = ScreenShareProtection(isOn: settings.hidesFromScreenSharing)
         lockMonitor = LockMonitor(timeout: .seconds(settings.idleMinutes * 60)) { [weak self] reason in
@@ -37,7 +39,26 @@ final class AppModel {
     func lock(_ reason: LockReason) {
         // Says only which trigger it was, so a test run can be checked against the log.
         if isUnlocked { Self.logger.notice("Locking: \(reason.rawValue, privacy: .public)") }
+        // Saves what's being typed, so it has to come before the database closes.
+        records?.close()
+        records = nil
         vault.lock()
+    }
+
+    private func openRecords() {
+        if case .unlocked(let database) = vault.state { records = RecordsModel(database: database) }
+        // The time spent locked shouldn't count toward the next idle lock.
+        lockMonitor?.restart()
+    }
+
+    func recover(with text: String) throws {
+        try vault.recover(with: text)
+        openRecords()
+    }
+
+    func finishOnboarding(confirmation: String) throws {
+        try vault.finishOnboarding(confirmation: confirmation)
+        openRecords()
     }
 
     func setIdleMinutes(_ minutes: Int) {
@@ -52,8 +73,7 @@ final class AppModel {
 
     func unlock() async throws {
         try await vault.unlock(reason: "unlock your records")
-        // The time spent locked shouldn't count toward the next idle lock.
-        lockMonitor?.restart()
+        openRecords()
     }
 
     #if DEBUG
@@ -66,6 +86,8 @@ final class AppModel {
     /// Goes back to the welcome screen with nothing set up. The old test vault is moved aside, not deleted.
     func startOver() {
         secretPasteboard.clear()
+        records?.close()
+        records = nil
         do {
             try vault.startOver()
             Self.logger.notice("Started over.")

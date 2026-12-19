@@ -63,7 +63,7 @@ public enum SampleData {
                 try insert.execute(arguments: [
                     id, kind, "Sample \(title) \(number)", kind == .person ? "\(title) \(number), Sample" : nil,
                     categories[kind]?.randomElement(using: &random),
-                    kind == .campaign ? RecordRepository.statuses.randomElement(using: &random) : nil,
+                    kind == .campaign ? RecordField.statuses.randomElement(using: &random) : nil,
                     kind == .person ? ["she/her", "he/him", "they/them", nil].randomElement(using: &random)! : nil,
                     hasContact ? "sample\(number)@example.org" : nil,
                     hasContact ? "555-01" + number.suffix(2) : nil,
