@@ -9,6 +9,7 @@ struct RecoveryEntryView: View {
     @Environment(AppModel.self) private var model
     @State private var text = ""
     @State private var message: String?
+    @State private var offersRestore = false
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -29,6 +30,9 @@ struct RecoveryEntryView: View {
                 Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
             }
             HStack {
+                if offersRestore || !model.vault.backups.list().isEmpty {
+                    Button("Restore from Backup…") { Task { await model.restore.start(recoveryKey: typedKey) } }.buttonStyle(.link)
+                }
                 Spacer()
                 if let onCancel {
                     Button("Cancel", role: .cancel, action: onCancel).keyboardShortcut(.cancelAction)
@@ -47,9 +51,13 @@ struct RecoveryEntryView: View {
         do {
             try model.recover(with: text)
         } catch {
+            offersRestore = error as? VaultError == .databaseDamaged
             message = Self.message(for: error)
         }
     }
+
+    /// So Drew doesn't have to type it again. A half-typed key is no use.
+    private var typedKey: String? { (try? RecoveryKey.databaseKey(from: text)) == nil ? nil : text }
 
     static func message(for error: any Error) -> String {
         switch error {
@@ -59,6 +67,8 @@ struct RecoveryEntryView: View {
             "That has a character recovery keys don't use. Check it and try again."
         case RecoveryKey.ParseError.checksumMismatch:
             "There's a typo somewhere. Check it against the key you saved."
+        case VaultError.databaseDamaged:
+            "Roster’s data file is damaged. Your backups are separate, so you can restore one."
         case VaultError.wrongRecoveryKey:
             "That's a recovery key, but not the one for these records. Look for another saved key."
         default:

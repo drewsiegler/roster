@@ -37,7 +37,13 @@ struct OnboardingView: View {
                 "Roster locked before setup was finished, so you'll get a new recovery key. If you saved the last one, delete it.",
                 systemImage: "info.circle")
         }
+        if !model.vault.backups.list().isEmpty {
+            Label(
+                "Roster’s data file is missing, but there are backups on this Mac. Restore one to get your records back.",
+                systemImage: "exclamationmark.triangle")
+        }
         HStack {
+            Button("Restore from Backup…") { Task { await model.restore.start() } }
             Spacer()
             Button("Continue", action: begin).keyboardShortcut(.defaultAction)
         }

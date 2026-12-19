@@ -17,6 +17,10 @@ struct MainView: View {
                 }
             }
         }
+        .sheet(isPresented: Binding { model.restore.step != nil } set: { if !$0 { model.restore.cancel() } }) {
+            RestoreView(restore: model.restore)
+                .background(ScreenShareProtected(protection: model.protection))
+        }
         .frame(minWidth: 560, maxWidth: .infinity, minHeight: 440, maxHeight: .infinity)
     }
 }

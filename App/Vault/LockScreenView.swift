@@ -8,6 +8,8 @@ struct LockScreenView: View {
     @State private var hasPromptedByItself = false
     @State private var isUsingRecoveryKey = false
     @State private var message: String?
+    /// True once the database wouldn't open, which is when a backup helps.
+    @State private var offersRestore = false
 
     var body: some View {
         if isUsingRecoveryKey {
@@ -29,6 +31,9 @@ struct LockScreenView: View {
                     .disabled(isPrompting)
                 if let message {
                     Text(message).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                }
+                if offersRestore {
+                    Button("Restore from Backup…") { Task { await model.restore.start() } }.disabled(isPrompting)
                 }
             }
             .padding(40)
@@ -57,7 +62,11 @@ struct LockScreenView: View {
                 try await model.unlock()
             } catch KeyStoreError.canceled {
                 // Drew closed the prompt. The button is still there.
+            } catch VaultError.databaseDamaged {
+                offersRestore = true
+                message = RecoveryEntryView.message(for: VaultError.databaseDamaged)
             } catch {
+                offersRestore = true
                 message = "Roster couldn't unlock. Try again, or use your recovery key."
             }
         }

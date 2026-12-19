@@ -13,6 +13,9 @@ final class AppModel {
     let secretPasteboard = SecretPasteboard()
     /// What the main window shows. It only exists while Roster is unlocked.
     private(set) var records: RecordsModel?
+    let panels = FilePanels()
+    /// The questions about restoring a backup.
+    @ObservationIgnored private(set) lazy var restore = RestoreModel(app: self)
 
     @ObservationIgnored private let undoneText = UndoneTextReporter()
     @ObservationIgnored private let quietTyping = QuietTyping()
@@ -26,7 +29,8 @@ final class AppModel {
         // Debug and Release have different bundle IDs, so each has its own Keychain item and database.
         keyStore = KeychainKeyStore(service: Bundle.main.bundleIdentifier ?? "io.github.drewsiegler.roster")
         self.vault = vault ?? VaultSession(
-            databaseURL: .applicationSupportDirectory.appending(path: "Roster/roster.sqlite"), keyStore: keyStore)
+            databaseURL: .applicationSupportDirectory.appending(path: "Roster/roster.sqlite"), keyStore: keyStore,
+            backupsToKeep: settings.backupsToKeep, lastBackupFailed: settings.lastBackupFailed)
         protection = ScreenShareProtection(isOn: settings.hidesFromScreenSharing)
         lockMonitor = LockMonitor(timeout: .seconds(settings.idleMinutes * 60)) { [weak self] reason in
             self?.lock(reason)
@@ -44,7 +48,39 @@ final class AppModel {
         // Saves what's being typed, so it has to come before the database closes.
         records?.close()
         records = nil
+        panels.cancel()
+        restore.cancel()
         vault.lock()
+        rememberBackupResult()
+    }
+
+    /// Puts a checked backup in place of the records, and opens it.
+    func finishRestore() throws {
+        // Saves what's being typed, so it's in the copy Roster keeps. The undo history goes too.
+        records?.close()
+        records = nil
+        defer { if isUnlocked { openRecords() } }
+        try vault.finishRestore()
+    }
+
+    func backUpNow() throws {
+        records?.saveDrafts()
+        defer { rememberBackupResult() }
+        try vault.backUpNow()
+    }
+
+    func exportBackup(to url: URL) async throws {
+        records?.saveDrafts()
+        try await vault.exportBackup(to: url)
+    }
+
+    func setBackupsToKeep(_ count: Int) {
+        settings.backupsToKeep = count
+        vault.backupsToKeep = count
+    }
+
+    private func rememberBackupResult() {
+        if settings.lastBackupFailed != vault.lastBackupFailed { settings.lastBackupFailed = vault.lastBackupFailed }
     }
 
     private func openRecords() {
@@ -83,6 +119,12 @@ final class AppModel {
     func deleteKeychainItemAndLock() {
         try? keyStore.deleteKey()
         lock(.menu)
+    }
+
+    /// Ruins the test database, to try out restoring.
+    func damageDatabaseAndLock() {
+        lock(.menu)
+        try? vault.damageDatabase()
     }
 
     /// Goes back to the welcome screen with nothing set up. The old test vault is moved aside, not deleted.

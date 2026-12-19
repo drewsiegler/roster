@@ -18,7 +18,7 @@ final class TemporaryDirectory {
 
     /// The contents of every file in the directory, by file name.
     func files() throws -> [String: Data] {
-        let urls = try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)
+        let urls = try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil).filter { !$0.hasDirectoryPath }
         return try Dictionary(uniqueKeysWithValues: urls.map { ($0.lastPathComponent, try Data(contentsOf: $0)) })
     }
 }

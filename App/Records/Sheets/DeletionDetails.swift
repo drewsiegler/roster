@@ -34,7 +34,7 @@ struct DeletionDetails: View {
                 }
                 .frame(height: min(CGFloat(summary.interactions.count) * 22, 160))
             }
-            Text("You can’t undo this.")
+            Text("You can’t undo this. Older backups still have it until newer ones replace them.")
         }
     }
 

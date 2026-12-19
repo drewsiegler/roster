@@ -488,7 +488,7 @@ final class RecordsModel {
 
     enum Problem {
         static let saving = "Roster couldn't save that change. Check that your Mac has free space, then try again."
-        static let reading = "Roster couldn't read your records. Lock Roster, then unlock it and try again."
+        static let reading = "Roster couldn't read your records. Lock Roster, then unlock it and try again. If this keeps happening, restore a backup in Roster → Settings → Backups."
     }
 
     func attempt(_ message: String, _ work: () throws -> Void) {

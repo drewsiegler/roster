@@ -24,6 +24,8 @@ struct MenuTests {
         #expect(shortcut("New Record", in: file) == "⌘N")
         #expect(shortcut("New Record of Any Kind…", in: file) == "⇧⌘N")
         #expect(file.contains { $0.title == "New" && $0.submenu != nil })
+        #expect(file.contains { $0.title == "Export Encrypted Backup…" && !$0.isEnabled })
+        #expect(file.contains { $0.title == "Restore from Backup…" && !$0.isEnabled })
         let view = try await items("View")
         let kinds = ["People", "Orgs", "Campaigns", "Events", "Places", "Issues"]
         #expect(kinds.map { shortcut($0, in: view) } == ["⌘1", "⌘2", "⌘3", "⌘4", "⌘5", "⌘6"])

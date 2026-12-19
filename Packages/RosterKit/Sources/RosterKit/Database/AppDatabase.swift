@@ -73,6 +73,11 @@ public final class AppDatabase: Sendable {
         return stream
     }
 
+    /// How many records there are, archived ones included.
+    public func recordCount() throws -> Int {
+        try pool.read { try Int.fetchOne($0, sql: "SELECT count(*) FROM record") ?? 0 }
+    }
+
     /// Goes up whenever anything is added, changed or deleted. It starts over each time the database is opened.
     var changeCount: Int { pool.writeWithoutTransaction { $0.totalChangesCount } }
 

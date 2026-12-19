@@ -5,6 +5,7 @@ import SwiftUI
 /// The menu bar. Screen-share protection can't hide it, so nothing here may show a name from Drew's records.
 struct RosterCommands: Commands {
     let model: AppModel
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
         CommandGroup(after: .appSettings) {
@@ -25,6 +26,17 @@ struct RosterCommands: Commands {
             Button("New Record of Any Kind…") { model.records?.sheet = .newRecord }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 .disabled(!canAct)
+        }
+        CommandGroup(replacing: .importExport) {
+            Button("Export Encrypted Backup…") {
+                Task { if await model.exportByAsking() == false { model.records?.problem = AppModel.exportFailed } }
+            }
+            .disabled(!canAct)
+            Button("Restore from Backup…") {
+                openWindow(id: "main")
+                Task { await model.restore.start() }
+            }
+            .disabled(!canAct)
         }
         CommandGroup(after: .pasteboard) {
             Divider()
@@ -90,13 +102,15 @@ struct RosterCommands: Commands {
             Divider()
             Button("Delete Keychain Item and Lock") { model.deleteKeychainItemAndLock() }
                 .disabled(!model.isUnlocked)
+            Button("Damage Database and Lock") { model.damageDatabaseAndLock() }
+                .disabled(!model.isUnlocked)
             Button("Start Over") { model.startOver() }
         }
         #endif
     }
 
     /// False while a sheet is asking something.
-    private var canAct: Bool { model.records.map { $0.sheet == nil } ?? false }
+    private var canAct: Bool { model.restore.step == nil && model.records.map { $0.sheet == nil } ?? false }
 
     /// The tag whose list is showing.
     private var tag: Tag? {

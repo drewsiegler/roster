@@ -212,6 +212,18 @@ final class VaultRestoreTests {
         guard case .locked = session.state else { Issue.record("Not locked"); return }
     }
 
+    /// Opening a file that isn't there would make a new, empty one, with no word about the old records.
+    @Test func aDatabaseThatVanishesWhileLockedIsNotReplacedByAnEmptyOne() async throws {
+        for usesRecoveryKey in [false, true] {
+            let (session, recoveryKey) = try vaultWithABackup()
+            try FileManager.default.removeItem(at: databaseURL)
+            if usesRecoveryKey { try session.recover(with: recoveryKey) } else { try await session.unlock(reason: "test") }
+            guard case .onboarding = session.state else { Issue.record("Not onboarding"); return }
+            #expect(!exists("roster.sqlite"))
+            #expect(!session.backups.list().isEmpty)
+        }
+    }
+
     // MARK: Another vault's backup
 
     @Test func anotherVaultsBackupNeedsItsOwnRecoveryKey() async throws {

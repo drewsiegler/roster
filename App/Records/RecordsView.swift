@@ -23,7 +23,14 @@ struct RecordsView: View {
                 .navigationSplitViewColumnWidth(min: 280, ideal: 340)
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if model.vault.keychainSaveFailed { keychainWarning }
+            VStack(spacing: 0) {
+                if model.vault.keychainSaveFailed {
+                    warning("Roster couldn't save its key in the Keychain, so next time you'll need your recovery key. Check that your Mac has a login password.")
+                }
+                if model.settings.lastBackupFailed {
+                    warning("Roster's last backup didn't work. Check that your Mac has free space, then choose Back Up Now in Roster → Settings → Backups.")
+                }
+            }
         }
         .sheet(item: $records.sheet) {
             SheetView(sheet: $0, records: records)
@@ -47,11 +54,8 @@ struct RecordsView: View {
         Binding { records.problem != nil } set: { if !$0 { records.problem = nil } }
     }
 
-    private var keychainWarning: some View {
-        Label(
-            "Roster couldn't save its key in the Keychain, so next time you'll need your recovery key. Check that your Mac has a login password.",
-            systemImage: "exclamationmark.triangle"
-        )
+    private func warning(_ text: String) -> some View {
+        Label(text, systemImage: "exclamationmark.triangle")
         .padding()
         .frame(maxWidth: .infinity)
         .background(.bar)

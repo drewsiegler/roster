@@ -108,7 +108,7 @@ public final class VaultSession {
 
     /// Prompts for Touch ID and opens the database. Moves to `.recovery` if the Keychain has no key that works.
     public func unlock(reason: String) async throws {
-        guard case .locked = state, !isUnlocking else { return }
+        guard case .locked = state, !isUnlocking, isDatabaseStillThere() else { return }
         isUnlocking = true
         defer { isUnlocking = false }
 
@@ -146,6 +146,7 @@ public final class VaultSession {
         case .onboarding, .unlocked: return
         }
         let key = try RecoveryKey.databaseKey(from: text)
+        guard isDatabaseStillThere() else { return }
         do {
             try open(with: key)
         } catch where Self.isDamage(error) && isRightKey(key, after: error) {
@@ -200,6 +201,26 @@ public final class VaultSession {
     public func backUpNow() throws {
         guard case .unlocked(let database) = state, let key else { throw VaultError.notUnlocked }
         try backUp(database, key: key)
+    }
+
+    /// Writes a backup to a place Drew chose. It's made and checked in Roster's folder first, because outside it the
+    /// sandbox allows only the one file.
+    public func exportBackup(to url: URL) async throws {
+        guard case .unlocked(let database) = state, let key else { throw VaultError.notUnlocked }
+        let staged = stagingFolder.appending(path: "\(UUID().uuidString)/export")
+        defer {
+            try? FileManager.default.removeItem(at: staged.deletingLastPathComponent())
+            rmdir(stagingFolder.path(percentEncoded: false))
+        }
+        try FileManager.default.createDirectory(at: staged.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try database.writeBackup(to: staged, key: key)
+        try await Self.copy(staged, to: url)
+        Self.logger.notice("Exported a backup.")
+    }
+
+    /// Off the main actor, because the place Drew chose can be slow.
+    @concurrent private static func copy(_ staged: URL, to url: URL) async throws {
+        try Data(contentsOf: staged, options: .alwaysMapped).write(to: url, options: .atomic)
     }
 
     private func needsBackup(_ database: AppDatabase) -> Bool {
@@ -260,6 +281,15 @@ public final class VaultSession {
     // MARK: Starting over (Debug only)
 
     #if DEBUG
+    /// Ruins the first page of the test database, to try out restoring. The backup made on locking is fine.
+    public func damageDatabase() throws {
+        lock()
+        let file = try FileHandle(forUpdating: databaseURL)
+        defer { try? file.close() }
+        try file.seek(toOffset: 50)
+        try file.write(contentsOf: Data(repeating: 7, count: 64))
+    }
+
     /// Goes back to onboarding for another test run. The old vault is moved aside, never deleted.
     public func startOver() throws {
         lock()
@@ -279,6 +309,13 @@ public final class VaultSession {
     private var folder: URL { databaseURL.deletingLastPathComponent() }
     /// Holds a backup while it's checked. It's empty the rest of the time.
     var stagingFolder: URL { folder.appending(path: "Staging") }
+
+    /// Goes to onboarding if the file has vanished, because opening it would make a new, empty one without a word.
+    private func isDatabaseStillThere() -> Bool {
+        if Self.databaseExists(at: databaseURL) { return true }
+        state = .onboarding
+        return false
+    }
 
     /// Encrypted bytes look the same whether the key is wrong or the first page is ruined. A backup it opens settles it.
     private func isRightKey(_ key: DatabaseKey, after error: any Error) -> Bool {

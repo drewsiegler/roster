@@ -168,6 +168,30 @@ final class VaultBackupTests {
         #expect(throws: VaultError.notUnlocked) { try session.backUpNow() }
     }
 
+    @Test func exportingWritesABackupAnywhere() async throws {
+        let session = try onboarded()
+        try add("Sample One", to: session)
+        let chosen = directory.url.appending(path: "Roster 2026-12-19.rosterbackup")
+        // Drew agreed to replace this one in the save panel.
+        try Data("an older export".utf8).write(to: chosen)
+        try await session.exportBackup(to: chosen)
+        #expect(try names(in: chosen) == ["Sample One"])
+        #expect(try directory.files().keys.sorted() == [chosen.lastPathComponent])
+        #expect(!FileManager.default.fileExists(atPath: vaultFolder.appending(path: "Staging").path(percentEncoded: false)))
+        #expect(session.backups.list().isEmpty)
+    }
+
+    @Test func aFailedExportLeavesNothingBehind() async throws {
+        let session = try onboarded()
+        await #expect(throws: (any Error).self) {
+            try await session.exportBackup(to: directory.url.appending(path: "No Such Folder/export.rosterbackup"))
+        }
+        #expect(!FileManager.default.fileExists(atPath: vaultFolder.appending(path: "Staging").path(percentEncoded: false)))
+        #expect(!session.lastBackupFailed)
+        session.lock()
+        await #expect(throws: VaultError.notUnlocked) { try await session.exportBackup(to: directory.url.appending(path: "x")) }
+    }
+
     /// They have another key, and the new vault would replace them one day at a time.
     @Test func aNewVaultSetsOldBackupsAside() throws {
         let session = try onboarded()
