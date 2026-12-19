@@ -25,6 +25,23 @@ struct PerformanceTests {
         }
     }
 
+    @Test func linkingAThousandRecordsTakesUnderHalfASecond() throws {
+        let test = try TestDatabase()
+        try SampleData.generate(count: 10_000, into: test.database)
+        #expect(try test.count("link") > 7_000)
+        let people = try test.records.rows(RecordQuery(kind: .person)).map(\.id)
+        let member = try #require(LinkType.labels(in: test.links.types(), from: [.person], to: .org).first)
+        let start = ContinuousClock.now
+        let change = try test.links.link(Array(people.prefix(1_000)), to: .new(.org, name: "Sample Org"), as: member)
+        let took = Int((ContinuousClock.now - start) / .milliseconds(1))
+        print("SPEED link 1,000 to one org: \(took) ms")
+        #expect(took < 500 && change.recordIDs.count == 1_001)
+        let org = try #require(test.strings("SELECT id FROM record WHERE name = 'Sample Org'").first)
+        let (typical, slowest, count) = try time { try test.links.links(of: org).count }
+        print("SPEED read \(count) links: typical \(typical) ms, slowest \(slowest) ms")
+        #expect(typical < Self.limit && count == 1_000)
+    }
+
     /// Roster can't do anything else while it deletes, and that includes locking itself.
     @Test func deletingAThousandRecordsForeverTakesUnderASecond() throws {
         let test = try TestDatabase()

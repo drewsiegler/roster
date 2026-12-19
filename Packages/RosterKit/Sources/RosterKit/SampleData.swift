@@ -36,6 +36,7 @@ public enum SampleData {
                   startsAt, endsAt, engagementRank, notes, createdAt, updatedAt)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """)
+            var made: [RecordKind: [String]] = [:]
             let addTag = try db.makeStatement(sql: "INSERT OR IGNORE INTO recordTag (recordId, tagId) VALUES (?, ?)")
 
             for index in 0..<count {
@@ -59,6 +60,7 @@ public enum SampleData {
                 default: nil
                 }
                 let id = UUID().uuidString
+                made[kind, default: []].append(id)
                 let created = timestamp(daysFromNow: -Int.random(in: 0...400, using: &random))
                 try insert.execute(arguments: [
                     id, kind, "Sample \(title) \(number)", kind == .person ? "\(title) \(number), Sample" : nil,
@@ -75,7 +77,28 @@ public enum SampleData {
                     try addTag.execute(arguments: [id, tagIDs.randomElement(using: &random)!])
                 }
             }
+            try addLinks(between: made, createdAt: Timestamp.string(from: now), &random, db)
         }
+    }
+
+    /// Most people are in an org, and the first org has 300 members.
+    private static func addLinks(between made: [RecordKind: [String]], createdAt: String, _ random: inout Generator, _ db: Database) throws {
+        let insert = try db.makeStatement(
+            sql: "INSERT INTO link (id, fromId, typeId, toId, role, endedOn, isCurrent, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+        func link(_ from: String, _ type: BuiltInLinkType, _ to: String?, role: String? = nil, isPast: Bool = false) throws {
+            guard let to else { return }
+            try insert.execute(arguments: [UUID().uuidString, from, type.id, to, role, isPast ? "2020-01-01" : nil, !isPast, createdAt])
+        }
+        let people = made[.person] ?? [], orgs = made[.org] ?? []
+        for (index, person) in people.enumerated() {
+            if index % 8 != 7 {
+                let org = index < 300 ? orgs.first : orgs.randomElement(using: &random)
+                try link(person, .memberOf, org, role: index % 10 == 0 ? "co-chair" : nil, isPast: index % 15 == 14)
+            }
+            if index % 5 == 1 { try link(person, .knows, people[index - 1]) }
+            if index % 6 == 0 { try link(person, .attended, made[.event]?.randomElement(using: &random)) }
+        }
+        for org in orgs where Bool.random(using: &random) { try link(org, .involvedIn, made[.campaign]?.randomElement(using: &random)) }
     }
 
     /// Mostly people, some orgs, and a few of everything else.

@@ -29,6 +29,9 @@ struct SampleDataTests {
             let start = row.startsAt!
             #expect(row.kind == .campaign ? Timestamp.isDay(start) : Timestamp.date(from: start) != nil)
         }
+        let links = try rows.flatMap { try test.links.links(of: $0.id) }
+        #expect(Set(links.map(\.label.text)).isSuperset(of: ["member of", "members", "knows", "attended"]))
+        #expect(links.contains { $0.details.role != nil } && links.contains { !$0.details.isCurrent })
         // Generating twice adds more records and reuses the tags.
         try SampleData.generate(count: 20, into: test.database)
         #expect(try test.count("record") == 220)

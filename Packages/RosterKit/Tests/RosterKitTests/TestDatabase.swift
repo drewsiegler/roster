@@ -24,6 +24,7 @@ final class TestDatabase {
 
     var records: RecordRepository { RecordRepository(database, now: clock.now) }
     var tags: TagRepository { TagRepository(database, now: clock.now) }
+    var links: LinkRepository { LinkRepository(database, now: clock.now) }
 
     func advanceClock() { clock.advance() }
 
