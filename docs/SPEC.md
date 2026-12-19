@@ -25,7 +25,7 @@ It has one user on one Mac, with no accounts, no sync and no server.
 - **Fast capture.** Adding a person or logging a 1:1 takes seconds and works mostly from the keyboard.
 - **Feels like a spreadsheet.** Tables can be sorted and filtered, cells are edited in place, and Drew can add his own columns.
 - **Relational.** People, orgs, campaigns, events, places and issues all link to each other. Each link has a label that reads correctly from either side.
-- **Built for organizing.** It has an engagement ladder, follow-ups, a "going cold" list, and an issue-by-issue spectrum of allies.
+- **Built for organizing.** It has an engagement ladder, an adversarial ladder for orgs, follow-ups, a "going cold" list, and an issue-by-issue spectrum of allies.
 - **Private by construction.** Data is encrypted at rest, and the app has no network entitlement. Nothing leaves the Mac unless Drew exports it.
 - **Links out to Drew's Obsidian wiki, one way only.** A record can point to wiki notes. Nothing from Roster goes into the vault, not even a link, because the wiki may be published.
 
@@ -125,7 +125,7 @@ CREATE TABLE record (
   address        TEXT,
   startsAt       TEXT,                        -- events: ISO-8601 datetime; campaigns: YYYY-MM-DD
   endsAt         TEXT,
-  engagementRank INTEGER,                     -- people and orgs; see engagementLevel
+  engagementRank INTEGER,                     -- people and orgs; see engagementLevel. NULL = no level; negative = adversarial (orgs only)
   followUpOn     TEXT,                        -- YYYY-MM-DD
   followUpNote   TEXT,
   notes          TEXT NOT NULL DEFAULT '',
@@ -134,7 +134,8 @@ CREATE TABLE record (
   updatedAt      TEXT NOT NULL
 );
 
--- Editable ladders, one per kind that uses engagement (person, org)
+-- Editable ladders, one per kind that uses engagement (person, org).
+-- Positive ranks are the engagement ladder. Negative ranks are the adversarial ladder (org only). 0 is never used.
 CREATE TABLE engagementLevel (
   kind TEXT NOT NULL,
   rank INTEGER NOT NULL,
@@ -264,9 +265,12 @@ Triggers keep it current. There is a "Rebuild search index" command in the debug
 
 ### Seed data
 
-**Engagement ladders** (Drew can rename, add or remove levels, up to 7):
+**Ladders** (Drew can rename, add or remove levels, up to 7 on each ladder):
 - People: 1 Contact · 2 Supporter · 3 Volunteer · 4 Leader · 5 Core
 - Orgs: 1 Aware · 2 Friendly · 3 Partner · 4 Coalition member · 5 Core partner
+- Orgs, adversarial: −1 Wary · −2 Unfriendly · −3 Adversary · −4 Opposing coalition · −5 Lead adversary
+
+An org holds one spot across its two ladders: a level on one side, or no level yet. An org that's a partner on one issue and an opponent on another is shown by its stances, not by two levels. People have only the engagement ladder.
 
 **Stance scale.** This is fixed and follows the spectrum of allies:
 
@@ -328,7 +332,7 @@ This column is the spreadsheet.
   - Last contact, Follow-up, Engagement and Tags
   - every custom field, using `TableColumnForEach`
   - optional "Stance: ‹issue›" columns, picked from the column menu
-- **Sorting and layout.** Any column can be sorted. Which columns show, their order and their widths are remembered per kind (`TableColumnCustomization`).
+- **Sorting and layout.** Any column can be sorted. For orgs, Engagement sorts from Lead adversary to Core partner, with orgs that have no level between the two sides. Which columns show, their order and their widths are remembered per kind (`TableColumnCustomization`).
 - **Editing in place.**
   - Return or a double-click edits a text cell.
   - Tab moves to the next cell, and Esc cancels.
@@ -337,13 +341,14 @@ This column is the spreadsheet.
   - text search (FTS)
   - tag
   - engagement at or above a level
+  - for orgs, opposition at or above a level ("Adversary or stronger")
   - stance on an issue
   - has an overdue follow-up
   - include archived
 - **Bulk actions** for the selected rows, in the context menu and the Records menu:
   - Add tag
   - Link to…
-  - Set engagement
+  - Set engagement (for orgs, the menu lists both ladders)
   - Set stance on issue…
   - Log interaction with selected
   - Archive
@@ -352,7 +357,7 @@ This column is the spreadsheet.
 ### Detail column (the selected record)
 - **Header:**
   - name and kind icon
-  - engagement chip
+  - engagement chip; adversarial levels use their own color and always show the level's name
   - follow-up chip, red when overdue
   - last contact
 - **Fields.** Built-in and custom fields, edited in place.
@@ -420,7 +425,7 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
 ### Settings
 - **Security:** idle timeout, screen-share protection, Show Recovery Key.
 - **Lists:** the going-cold thresholds.
-- **Ladders:** edit the engagement levels.
+- **Ladders:** edit the engagement levels and the orgs' adversarial levels.
 - **Link Types:** add, rename or hide.
 - **Custom Fields:** also editable from the table's column menu.
 - **Obsidian:** the vault folder.
@@ -578,11 +583,12 @@ Each milestone ends with its acceptance criteria demonstrated, `swift test` pass
   - A follow-up appears in the Follow-ups list and clears when marked Done.
 
 ### M5: Ladders, custom fields and stances
-- [ ] Editable engagement ladders
+- [ ] Editable engagement ladders, and the adversarial ladder for orgs
 - [ ] Custom fields: the definitions UI, table columns, editing in the detail column, filtering and sorting
 - [ ] Issues and stances with history; stance columns in tables; the Spectrum view with drag
 - **Accept:**
   - A "Neighborhood" choice column can be added and sorted.
+  - An org can be moved from Partner to Adversary in one step, and the "Adversary or stronger" filter then finds it.
   - A stance change shows up in the history.
   - Dragging in the Spectrum view creates a new stance dated today.
 
@@ -628,7 +634,6 @@ Each milestone ends with its acceptance criteria demonstrated, `swift test` pass
 3. **Screen-share protection.** On by default. It also blanks Drew's own screenshots of the app.
 4. **Going cold.** Volunteer and above, with 90 days of no contact.
 5. **Org ladder.** The labels (Aware → Core partner) stay as they are.
+6. **Adversarial ladder.** Orgs get one, mirroring the engagement ladder (Wary → Lead adversary). An org holds one spot across both ladders.
 
-**Open**
-
-1. **Adversarial ladder for orgs.** Drew wants one alongside the engagement ladder. Settle its design before the v1 migration in M2.
+Nothing is open right now.
