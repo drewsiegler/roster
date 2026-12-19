@@ -1,0 +1,123 @@
+import AppKit
+import RosterKit
+import SwiftUI
+import Testing
+@testable import Roster
+
+/// Right-clicking the table, and ⌘⌫.
+@MainActor
+struct RecordMenuTests {
+    private let vault: TestVault
+    private let records: RecordsModel
+    private let controller: RecordTableController
+    private let window: NSWindow
+
+    init() async throws {
+        vault = try TestVault()
+        for name in ["A", "B", "C"] { _ = try vault.records.create(.org, name: name) }
+        records = RecordsModel(database: vault.database)
+        records.section = .kind(.org)
+        window = NSWindow(contentViewController: NSHostingController(rootView: RecordTable(records: records).frame(width: 900, height: 300)))
+        window.isReleasedWhenClosed = false
+        let window = window
+        func find(_ view: NSView?) -> RecordTableView? { view as? RecordTableView ?? view?.subviews.lazy.compactMap(find).first }
+        #expect(try await eventually { find(window.contentView)?.numberOfRows == 3 })
+        controller = try #require(find(window.contentView)?.delegate as? RecordTableController)
+    }
+
+    private func menu(clicking row: Int) -> NSMenu {
+        let menu = NSMenu()
+        controller.fill(menu, clicking: row)
+        return menu
+    }
+
+    private func titles(_ menu: NSMenu) -> [String] { menu.items.filter { !$0.isSeparatorItem }.map(\.title) }
+    private func choose(_ title: String, in menu: NSMenu) { menu.performActionForItem(at: menu.indexOfItem(withTitle: title)) }
+    private var selected: [String] { records.rows.filter { records.selection.contains($0.id) }.map(\.name) }
+
+    @Test func rightClickingOffersWhatFits() async throws {
+        #expect(controller.table.menu?.delegate === controller)
+        #expect(titles(menu(clicking: -1)) == [])
+        let first = menu(clicking: 0)
+        #expect(titles(first) == ["Add Tags…", "Set Engagement", "Archive"])
+        #expect(selected == ["A"])
+        let levels = try #require(first.item(withTitle: "Set Engagement")?.submenu)
+        #expect(titles(levels).first == "None" && titles(levels).contains("Adversarial") && levels.items.count == 12)
+        choose("Friendly", in: levels)
+        #expect(records.detail?.engagementRank == 2)
+        choose("Archive", in: first)
+        #expect(try await eventually { records.rows.map(\.name) == ["B", "C"] })
+
+        records.section = .archive
+        #expect(try await eventually { controller.content.section == .archive && controller.content.rows.count == 1 })
+        #expect(titles(menu(clicking: 0)) == ["Add Tags…", "Set Engagement", "Restore", "Delete Forever…"])
+        window.close()
+    }
+
+    /// The way every Mac table does it.
+    @Test func rightClickingASelectedRowKeepsTheSelection() async throws {
+        controller.table.selectRowIndexes([0, 1], byExtendingSelection: false)
+        choose("Add Tags…", in: menu(clicking: 1))
+        #expect(records.sheet == .addTags(ids: records.rows.prefix(2).map(\.id)))
+        _ = menu(clicking: 2)
+        #expect(selected == ["C"])
+        window.close()
+    }
+
+    @Test func rightClickingSavesTheOpenCell() async throws {
+        window.makeFirstResponder(controller.table)
+        controller.edit(.name, row: 0)
+        (window.firstResponder as? NSTextView)?.insertText("Alpha", replacementRange: NSRange(location: NSNotFound, length: 0))
+        _ = menu(clicking: 1)
+        #expect(controller.editing == nil)
+        #expect(try vault.records.record(id: records.rows[0].id)?.name == "Alpha")
+        window.close()
+    }
+
+    @Test func archivedRowsAreDimmed() async throws {
+        let second = records.rows[1].id
+        try vault.records.archive([second])
+        records.query.scope = .includingArchived
+        #expect(try await eventually { controller.content.rows.first { $0.id == second }?.archivedAt != nil })
+        let colors = (0..<3).map { (controller.table.view(atColumn: 0, row: $0, makeIfNecessary: true) as? NSTableCellView)?.textField?.textColor }
+        #expect(colors == [.labelColor, .secondaryLabelColor, .labelColor])
+        // All of them are archived there, so it would mean nothing.
+        records.section = .archive
+        #expect(try await eventually { controller.content.section == .archive && controller.content.rows.count == 1 })
+        #expect((controller.table.view(atColumn: 0, row: 0, makeIfNecessary: true) as? NSTableCellView)?.textField?.textColor == .labelColor)
+        window.close()
+    }
+
+    // MARK: ⌘⌫
+
+    private func key(_ code: UInt16, _ characters: String) throws -> NSEvent {
+        try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: window.windowNumber, context: nil,
+            characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
+    }
+
+    /// The menu gets ⌘⌫ before the text does, so without help it would archive the record Drew is writing about.
+    @Test func commandDeleteWhileTypingDeletesText() throws {
+        let text = NSTextView(frame: .init(x: 0, y: 0, width: 200, height: 50))
+        text.string = "First line\nSecond line"
+        text.setSelectedRange(NSRange(location: 17, length: 0))
+        records.selection = [records.rows[0].id]
+        RosterCommands.archive(records, event: try key(51, "\u{7F}"), responder: text)
+        #expect(text.string == "First line\n line")
+        #expect(try vault.records.record(id: records.rows[0].id)?.archivedAt == nil)
+        // Choosing it from the menu with the mouse means the record.
+        let archived = records.rows[0].id
+        RosterCommands.archive(records, event: nil, responder: text)
+        #expect(try vault.records.record(id: archived)?.archivedAt != nil)
+        #expect(text.string == "First line\n line")
+        window.close()
+    }
+
+    @Test func commandDeleteInTheTableArchives() throws {
+        let first = records.rows[0].id
+        records.selection = [first]
+        RosterCommands.archive(records, event: try key(51, "\u{7F}"), responder: controller.table)
+        #expect(try vault.records.record(id: first)?.archivedAt != nil)
+        window.close()
+    }
+}

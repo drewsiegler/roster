@@ -2,7 +2,7 @@ import AppKit
 import RosterKit
 
 /// Clicking, dragging and right-clicking the column headers.
-extension RecordTableController: NSMenuDelegate {
+extension RecordTableController {
     func tableView(_ tableView: NSTableView, mouseDownInHeaderOf column: NSTableColumn) { finishEditing() }
 
     func tableView(_ tableView: NSTableView, sortDescriptorsDidChange old: [NSSortDescriptor]) {
@@ -21,7 +21,7 @@ extension RecordTableController: NSMenuDelegate {
         records?.arrange(content.columns)
     }
 
-    func menuNeedsUpdate(_ menu: NSMenu) {
+    func fillHeaderMenu(_ menu: NSMenu) {
         menu.removeAllItems()
         for column in content.columns {
             guard let field = column.field else { continue }

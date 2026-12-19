@@ -1,3 +1,4 @@
+import AppKit
 import RosterKit
 import SwiftUI
 
@@ -25,6 +26,14 @@ struct RosterCommands: Commands {
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 .disabled(model.records == nil)
         }
+        CommandGroup(after: .pasteboard) {
+            Divider()
+            Button("Find Records") { model.records?.searchRequests += 1 }
+                .keyboardShortcut("f")
+                .disabled(!canAct)
+            Button("Clear Filters") { model.records?.clearFilters() }
+                .disabled(!canAct || model.records?.hasFilters != true)
+        }
         SidebarCommands()
         CommandGroup(before: .sidebar) {
             ForEach(Array(RecordKind.allCases.enumerated()), id: \.element) { index, kind in
@@ -44,6 +53,28 @@ struct RosterCommands: Commands {
             .disabled(model.records == nil)
             Divider()
         }
+        CommandMenu("Records") {
+            Button("Add Tags…") { model.records?.askForTags() }
+                .disabled(!canAct || model.records?.targets.isEmpty != false)
+            // The levels are in a sheet and not in a submenu, because Drew can rename them (M5).
+            Button("Set Engagement…") { model.records?.askForEngagement() }
+                .disabled(!canAct || model.records?.ladder == nil)
+            Divider()
+            Button("Archive") {
+                if let records = model.records { Self.archive(records, event: NSApp.currentEvent, responder: NSApp.keyWindow?.firstResponder) }
+            }
+            .keyboardShortcut(.delete)
+            .disabled(!canAct || model.records?.canArchive != true)
+            Button("Restore") { model.records?.restoreTargets() }
+                .disabled(!canAct || model.records?.canRestore != true)
+            Button("Delete Forever…") { model.records?.askToDeleteForever() }
+                .disabled(!canAct || model.records?.canDeleteForever != true)
+            Divider()
+            Button("Rename Tag…") { if let tag { model.records?.sheet = .renameTag(tag) } }
+                .disabled(!canAct || tag == nil)
+            Button("Delete Tag…") { if let tag { model.records?.sheet = .deleteTag(tag) } }
+                .disabled(!canAct || tag == nil)
+        }
         #if DEBUG
         CommandMenu("Debug") {
             Button("Generate 10,000 Sample Records") {
@@ -58,6 +89,24 @@ struct RosterCommands: Commands {
             Button("Start Over") { model.startOver() }
         }
         #endif
+    }
+
+    /// False while a sheet is asking something.
+    private var canAct: Bool { model.records.map { $0.sheet == nil } ?? false }
+
+    /// The tag whose list is showing.
+    private var tag: Tag? {
+        guard let records = model.records, case .tag(let id) = records.section else { return nil }
+        return records.tags.first { $0.id == id }?.tag
+    }
+
+    /// The menu gets ⌘⌫ before the text does, so while Drew is typing this does what ⌘⌫ does in text.
+    static func archive(_ records: RecordsModel, event: NSEvent?, responder: NSResponder?) {
+        if let event, event.type == .keyDown, event.keyCode == 51, let text = responder as? NSTextView {
+            text.deleteToBeginningOfLine(nil)
+        } else {
+            records.archiveTargets()
+        }
     }
 
     private func isShown(_ field: RecordField) -> Binding<Bool> {

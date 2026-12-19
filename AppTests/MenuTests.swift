@@ -29,10 +29,26 @@ struct MenuTests {
         #expect(kinds.map { shortcut($0, in: view) } == ["⌘1", "⌘2", "⌘3", "⌘4", "⌘5", "⌘6"])
         #expect(view.contains { $0.title == "Archive" })
         #expect(view.contains { $0.title == "Columns" && $0.submenu != nil })
+        #expect(shortcut("Find Records", in: try await items("Edit")) == "⌘F")
+        let records = try await items("Records")
+        #expect(records.filter { !$0.isSeparatorItem }.map(\.title)
+            == ["Add Tags…", "Set Engagement…", "Archive", "Restore", "Delete Forever…", "Rename Tag…", "Delete Tag…"])
+        #expect(shortcut("Archive", in: records) == "⌘\u{8}")
+    }
+
+    /// With nothing to archive, ⌘⌫ has to reach the text field Drew is typing in.
+    @Test func aMenuItemThatIsOffLeavesItsShortcutAlone() async throws {
+        let archive = try #require(try await items("Records").first { $0.title == "Archive" })
+        #expect(!archive.isEnabled)
+        let event = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: 0, context: nil,
+            characters: "\u{7F}", charactersIgnoringModifiers: "\u{7F}", isARepeat: false, keyCode: 51))
+        #expect(NSApp.mainMenu?.performKeyEquivalent(with: event) == false)
     }
 
     @Test func recordMenusAreOffWhileLocked() async throws {
         let titles = ["New Record", "New Record of Any Kind…", "People", "Issues", "Archive"]
+        for item in try await items("Records") where !item.isSeparatorItem { #expect(!item.isEnabled, "\(item.title)") }
         let found = try await (items("File") + items("View")).filter { titles.contains($0.title) }
         #expect(found.count == titles.count)
         for item in found { #expect(!item.isEnabled, "\(item.title)") }

@@ -20,7 +20,8 @@ extension RecordTableController: NSPopoverDelegate {
             edit(field, row: row)
         case .choice:
             table.selectRowIndexes([row], byExtendingSelection: false)
-            let menu = choices(for: field, of: record)
+            let menu = field == .engagement
+                ? engagementMenu(for: record.kind, current: record.engagementRank, ids: [record.id]) : statusMenu(for: record)
             openMenu(menu, menu.items.first { $0.state == .on }, table.frameOfCell(atColumn: column, row: row))
         case .date, .dateTime:
             table.selectRowIndexes([row], byExtendingSelection: false)
@@ -38,32 +39,14 @@ extension RecordTableController: NSPopoverDelegate {
         }
     }
 
-    private func choices(for field: RecordField, of record: RecordRow) -> NSMenu {
+    private func statusMenu(for record: RecordRow) -> NSMenu {
         let menu = NSMenu()
-        func add(_ title: String, isCurrent: Bool, _ choose: @escaping () -> Void) {
-            let item = ClosureMenuItem(title: title, action: choose)
-            item.state = isCurrent ? .on : .off
+        for status in [nil] + RecordField.statuses.map(Optional.some) {
+            let item = ClosureMenuItem(title: status?.capitalized ?? "None") { [weak self] in
+                self?.records?.edit(.status, to: status, for: [record.id])
+            }
+            item.state = status == record.status ? .on : .off
             menu.addItem(item)
-        }
-        if field == .engagement {
-            func addLevel(_ level: EngagementLevel?) {
-                add(level?.name ?? "None", isCurrent: level?.rank == record.engagementRank) { [weak self] in
-                    self?.records?.setEngagement(level?.rank, for: [record.id])
-                }
-            }
-            let levels = content.levels[record.kind] ?? []
-            addLevel(nil)
-            for level in levels where !level.isAdversarial { addLevel(level) }
-            let adversarial = levels.filter(\.isAdversarial)
-            if !adversarial.isEmpty { menu.addItem(.sectionHeader(title: "Adversarial")) }
-            // Mildest first, like the other ladder.
-            for level in adversarial.reversed() { addLevel(level) }
-        } else {
-            for status in [nil] + RecordField.statuses.map(Optional.some) {
-                add(status?.capitalized ?? "None", isCurrent: status == record.status) { [weak self] in
-                    self?.records?.edit(field, to: status, for: [record.id])
-                }
-            }
         }
         return menu
     }

@@ -1,0 +1,50 @@
+import AppKit
+import RosterKit
+
+/// The menus that open on a right-click.
+extension RecordTableController: NSMenuDelegate {
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        if menu === table.menu { fill(menu, clicking: table.clickedRow) } else { fillHeaderMenu(menu) }
+    }
+
+    /// - Parameter row: -1 for the empty space under the rows.
+    func fill(_ menu: NSMenu, clicking row: Int) {
+        menu.removeAllItems()
+        finishEditing()
+        guard let records, content.rows.indices.contains(row) else { return }
+        if !table.selectedRowIndexes.contains(row) { table.selectRowIndexes([row], byExtendingSelection: false) }
+
+        func add(_ title: String, _ action: @escaping () -> Void) { menu.addItem(ClosureMenuItem(title: title, action: action)) }
+        add("Add Tags…") { records.askForTags() }
+        if let kind = records.ladder {
+            let ranks = Set(records.targets.map(\.engagementRank))
+            let item = NSMenuItem(title: "Set Engagement", action: nil, keyEquivalent: "")
+            item.submenu = engagementMenu(for: kind, current: ranks.count == 1 ? ranks.first! : .some(0), ids: records.targets.map(\.id))
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
+        if records.canArchive { add("Archive") { records.archiveTargets() } }
+        if records.canRestore { add("Restore") { records.restoreTargets() } }
+        if records.canDeleteForever { add("Delete Forever…") { records.askToDeleteForever() } }
+    }
+
+    /// - Parameter current: The level to check. 0 checks nothing, for records that don't share one.
+    func engagementMenu(for kind: RecordKind, current: Int?, ids: [String]) -> NSMenu {
+        let menu = NSMenu()
+        func add(_ level: EngagementLevel?) {
+            let item = ClosureMenuItem(title: level?.name ?? "None") { [weak self] in
+                self?.records?.setEngagement(level?.rank, for: ids)
+            }
+            item.state = level?.rank == current ? .on : .off
+            menu.addItem(item)
+        }
+        let levels = content.levels[kind] ?? []
+        add(nil)
+        for level in levels where !level.isAdversarial { add(level) }
+        let adversarial = levels.filter(\.isAdversarial)
+        if !adversarial.isEmpty { menu.addItem(.sectionHeader(title: "Adversarial")) }
+        // Mildest first, like the other ladder.
+        for level in adversarial.reversed() { add(level) }
+        return menu
+    }
+}

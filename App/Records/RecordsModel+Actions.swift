@@ -21,6 +21,15 @@ extension RecordsModel {
         return kind
     }
 
+    func askForTags() {
+        let ids = targets.map(\.id)
+        if !ids.isEmpty { sheet = .addTags(ids: ids) }
+    }
+
+    func askForEngagement() {
+        if let ladder { sheet = .setEngagement(ids: targets.map(\.id), ladder) }
+    }
+
     func archiveTargets() {
         let ids = targets.filter { $0.archivedAt == nil }.map(\.id)
         guard !ids.isEmpty else { return }

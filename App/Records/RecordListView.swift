@@ -6,15 +6,35 @@ struct RecordListView: View {
     let records: RecordsModel
 
     var body: some View {
-        RecordTable(records: records)
-            .overlay {
-                // Not until the first rows have been read, or it would flash.
-                if records.rows.isEmpty, let section = records.rowsSection {
-                    EmptyListView(section: section)
+        VStack(spacing: 0) {
+            FilterBar(records: records)
+            Divider()
+            RecordTable(records: records)
+                .overlay {
+                    // Not until the first rows have been read, or it would flash.
+                    if records.rows.isEmpty, let section = records.rowsSection {
+                        Group {
+                            if records.hidesMatches { NoMatchesView(records: records) } else { EmptyListView(section: section) }
+                        }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(.background)
+                    }
                 }
-            }
+        }
+    }
+}
+
+private struct NoMatchesView: View {
+    let records: RecordsModel
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("No matches", systemImage: "magnifyingglass")
+        } description: {
+            Text("Nothing in this list fits the search and filters.")
+        } actions: {
+            Button("Clear Filters") { records.clearFilters() }
+        }
     }
 }
 

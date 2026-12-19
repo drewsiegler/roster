@@ -60,6 +60,10 @@ final class RecordTableController: NSObject {
         headerMenu.autoenablesItems = false
         headerMenu.delegate = self
         table.headerView?.menu = headerMenu
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        menu.delegate = self
+        table.menu = menu
         table.dataSource = self
         table.delegate = self
         table.target = self
@@ -124,8 +128,14 @@ final class RecordTableController: NSObject {
     func redraw(_ row: Int) {
         for (index, column) in table.tableColumns.enumerated() {
             guard let cell = table.view(atColumn: index, row: row, makeIfNecessary: false) as? RecordCellView else { continue }
-            cell.textField?.stringValue = text(column, row: row)
+            fill(cell, column, row: row)
         }
+    }
+
+    private func fill(_ cell: RecordCellView, _ column: NSTableColumn, row: Int) {
+        cell.textField?.stringValue = text(column, row: row)
+        let isDimmed = content.rows[row].archivedAt != nil && content.section != .archive
+        cell.textField?.textColor = isDimmed ? .secondaryLabelColor : .labelColor
     }
 
     func field(_ column: NSTableColumn) -> RecordField? { RecordField(rawValue: column.identifier.rawValue) }
@@ -160,7 +170,7 @@ extension RecordTableController: NSTableViewDataSource, NSTableViewDelegate {
     func tableView(_ table: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
         guard let column, content.rows.indices.contains(row) else { return nil }
         let cell = table.makeView(withIdentifier: column.identifier, owner: nil) as? RecordCellView ?? RecordCellView(identifier: column.identifier)
-        cell.textField?.stringValue = text(column, row: row)
+        fill(cell, column, row: row)
         return cell
     }
 
