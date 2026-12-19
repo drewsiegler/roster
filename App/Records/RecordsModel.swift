@@ -49,6 +49,9 @@ final class RecordsModel {
     private(set) var layout = TableLayout(columns: [])
     /// The selected record, if exactly one is selected.
     private(set) var detail: Record?
+    /// The open record's links.
+    private(set) var links: [RecordLink] = []
+    var history = History()
     /// A record that was just added, until the table starts editing its name.
     var recordToName: String?
     /// What the window is asking.
@@ -79,6 +82,7 @@ final class RecordsModel {
     /// Different for every unlock and every restore.
     @ObservationIgnored let id = UUID()
     @ObservationIgnored let records: RecordRepository
+    @ObservationIgnored let linkRepository: LinkRepository
     @ObservationIgnored private let tagRepository: TagRepository
     @ObservationIgnored private let layouts: LayoutRepository
     @ObservationIgnored private var unsavedLayout: (list: String, layout: TableLayout)?
@@ -88,16 +92,18 @@ final class RecordsModel {
     @ObservationIgnored private var undone: Set<String> = []
     /// The selected record and its notes, as they were when it was selected or last undone.
     @ObservationIgnored private var notesToUndo: (id: String, notes: String)?
-    @ObservationIgnored private var isClosed = false
+    @ObservationIgnored private(set) var isClosed = false
     @ObservationIgnored private var searchTask: Task<Void, Never>?
     @ObservationIgnored private var rowsTask: Task<Void, Never>?
     @ObservationIgnored private var detailTask: Task<Void, Never>?
+    @ObservationIgnored private var linksTask: Task<Void, Never>?
     @ObservationIgnored private var notesTask: Task<Void, Never>?
     @ObservationIgnored private var sidebarTasks: [Task<Void, Never>] = []
 
     init(database: AppDatabase) {
         self.database = database
         records = RecordRepository(database)
+        linkRepository = LinkRepository(database)
         tagRepository = TagRepository(database)
         layouts = LayoutRepository(database)
         loadLayout()
@@ -118,7 +124,7 @@ final class RecordsModel {
         saveDrafts()
         saveLayout()
         isClosed = true
-        for task in [searchTask, rowsTask, detailTask, notesTask, layoutTask].compactMap(\.self) + sidebarTasks { task.cancel() }
+        for task in [searchTask, rowsTask, detailTask, linksTask, notesTask, layoutTask].compactMap(\.self) + sidebarTasks { task.cancel() }
         undoManager = nil
         drafts = [:]
         newRecord = nil
@@ -126,6 +132,8 @@ final class RecordsModel {
         notesToUndo = nil
         selection = []
         detail = nil
+        links = []
+        history = History()
         searchText = ""
         query = RecordQuery()
         rows = []
@@ -224,11 +232,13 @@ final class RecordsModel {
         registerUndoForNotes()
         if let newRecord, !selection.contains(newRecord.id) { self.newRecord = nil }
         detailTask?.cancel()
+        linksTask?.cancel()
         reloadDetail()
         notesToUndo = detail.map { ($0.id, $0.notes) }
         guard let detail else { return }
         // The stream only says that something changed. Reading again means an older value can't overwrite a newer one.
         detailTask = follow(records.observeRecord(id: detail.id)) { model, _ in model.reloadDetail() }
+        linksTask = follow(linkRepository.observeLinks(of: detail.id)) { model, _ in model.reloadDetail() }
     }
 
     private func reloadDetail() {
@@ -236,6 +246,8 @@ final class RecordsModel {
         attempt(Problem.reading) {
             let record = try id.flatMap { try records.record(id: $0) }
             if record != detail { detail = record }
+            let links = try record.map { try linkRepository.links(of: $0.id) } ?? []
+            if links != self.links { self.links = links }
         }
     }
 
@@ -385,6 +397,8 @@ final class RecordsModel {
             registerUndo(name, for: opposite)
             reloadDetail()
             notesToUndo = detail.map { ($0.id, $0.notes) }
+            // A link changes the records at both ends, and Drew may be looking at one of them.
+            if opposite is LinkChange, !selection.isDisjoint(with: opposite.recordIDs) { return }
             let showing = opposite.recordIDs.intersection(rows.map(\.id))
             if !showing.isEmpty, section == rowsSection {
                 selection = showing

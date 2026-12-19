@@ -18,6 +18,14 @@ final class TestVault {
     deinit { try? FileManager.default.removeItem(at: folder) }
 
     var records: RecordRepository { RecordRepository(database) }
+    var tags: TagRepository { TagRepository(database) }
+    var links: LinkRepository { LinkRepository(database) }
+
+    /// Links records to another one, reading from the records to it.
+    func link(_ ids: [String], _ type: BuiltInLinkType, _ other: String, _ details: LinkDetails = LinkDetails()) throws {
+        let label = try links.types().first { $0.id == type.id }!.label(isForward: true)
+        _ = try links.link(ids, to: .record(other), as: label, details)
+    }
 
     /// Closes the database and opens it again, the way locking and unlocking do.
     func reopened() throws -> RecordRepository { RecordRepository(try reopenedDatabase()) }

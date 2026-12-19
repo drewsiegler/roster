@@ -58,6 +58,13 @@ struct RosterCommands: Commands {
             Button("Archive") { model.records?.section = .archive }
                 .disabled(!canAct)
             Divider()
+            Button("Back") { model.records?.goBack() }
+                .keyboardShortcut("[")
+                .disabled(!canAct || model.records?.history.back.isEmpty != false)
+            Button("Forward") { model.records?.goForward() }
+                .keyboardShortcut("]")
+                .disabled(!canAct || model.records?.history.forward.isEmpty != false)
+            Divider()
             // These are only Roster's own columns. The ones Drew adds (M5) can't be here, because their names can be private.
             Menu("Columns") {
                 ForEach(model.records?.layout.columns.compactMap(\.field) ?? [], id: \.self) { field in

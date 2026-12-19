@@ -10,6 +10,8 @@ public struct LinkChange: UndoableChange {
         var createdAt: String
     }
 
+    public static let none = LinkChange()
+
     var adding: [Link] = []
     var removing: [Link] = []
     /// Links as they should be afterward.

@@ -177,13 +177,7 @@ public struct LinkRepository: Sendable {
     }
 
     private static func checked(_ details: LinkDetails) throws -> LinkDetails {
-        func trimmed(_ text: String?) -> String? {
-            let text = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return text.isEmpty ? nil : text
-        }
-        let checked = LinkDetails(
-            role: RecordRepository.cleaned(details.role), startedOn: trimmed(details.startedOn), endedOn: trimmed(details.endedOn),
-            note: trimmed(details.note), isCurrent: details.isCurrent)
+        let checked = details.tidied
         for day in [checked.startedOn, checked.endedOn].compactMap(\.self) where !Timestamp.isDay(day) { throw LinkError.invalidDate }
         if let start = checked.startedOn, let end = checked.endedOn, end < start { throw LinkError.endsBeforeItStarts }
         return checked

@@ -14,6 +14,7 @@ extension RecordsModel {
         case setEngagement(ids: [String], RecordKind)
         case setStatus(ids: [String])
         case setDates(id: String)
+        case editLink(RecordLink)
 
         var id: String {
             switch self {
@@ -25,6 +26,7 @@ extension RecordsModel {
             case .setEngagement: "set engagement"
             case .setStatus: "set status"
             case .setDates: "set dates"
+            case .editLink: "edit link"
             }
         }
     }
@@ -51,6 +53,7 @@ struct SheetView: View {
         case .setStatus(let ids): SetStatusView(records: records, ids: ids)
         case .setDates(let id):
             if let record = records.detail?.row, record.id == id { SetDatesView(records: records, record: record) }
+        case .editLink(let link): EditLinkView(records: records, link: link)
         }
     }
 }

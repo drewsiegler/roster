@@ -1,0 +1,120 @@
+import AppKit
+import SwiftUI
+import Testing
+@testable import Roster
+
+/// A real window with a SwiftUI view in it. The test app is never in front, so keys are sent straight to the window, and
+/// buttons are pressed the way VoiceOver presses them.
+@MainActor
+final class TestWindow {
+    private final class KeyWindow: NSWindow {
+        override var canBecomeKey: Bool { true }
+    }
+
+    let window: NSWindow
+    /// The sheet that's open, or else the window.
+    var front: NSWindow { window.attachedSheet ?? window }
+
+    init(_ view: some View) {
+        window = KeyWindow(contentViewController: NSHostingController(rootView: view))
+        window.isReleasedWhenClosed = false
+        // Otherwise SwiftUI doesn't say what's in the window.
+        NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: NSNumber(value: true), with: "AXEnhancedUserInterface")
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    func close() { window.close() }
+
+    // MARK: Keys
+
+    enum Key {
+        case up, down, enter, optionReturn, escape, tab
+
+        var code: UInt16 {
+            switch self {
+            case .up: 126
+            case .down: 125
+            case .enter, .optionReturn: 36
+            case .escape: 53
+            case .tab: 48
+            }
+        }
+
+        var characters: String {
+            switch self {
+            case .up: "\u{F700}"
+            case .down: "\u{F701}"
+            case .enter, .optionReturn: "\r"
+            case .escape: "\u{1B}"
+            case .tab: "\t"
+            }
+        }
+
+        var modifiers: NSEvent.ModifierFlags {
+            switch self {
+            case .up, .down: [.function, .numericPad]
+            case .optionReturn: .option
+            default: []
+            }
+        }
+    }
+
+    func press(_ key: Key) throws {
+        let window = front
+        let event = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: key.modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil, characters: key.characters, charactersIgnoringModifiers: key.characters,
+            isARepeat: false, keyCode: key.code))
+        if !window.performKeyEquivalent(with: event) { window.sendEvent(event) }
+    }
+
+    /// Types where the cursor is.
+    func type(_ text: String) throws {
+        let editor = try #require(front.firstResponder as? NSTextView)
+        for character in text { editor.insertText(String(character), replacementRange: NSRange(location: NSNotFound, length: 0)) }
+    }
+
+    // MARK: What's showing
+
+    /// SwiftUI's accessibility elements only answer when they're asked by name.
+    private func ask(_ element: NSObject, _ question: String) -> Any? {
+        let selector = NSSelectorFromString(question)
+        return element.responds(to: selector) ? element.perform(selector)?.takeUnretainedValue() : nil
+    }
+
+    private func elements(_ root: NSObject?, depth: Int = 0) -> [NSObject] {
+        guard let root, depth < 60 else { return [] }
+        let children = ask(root, "accessibilityChildren") as? [NSObject] ?? []
+        return [root] + children.flatMap { elements($0, depth: depth + 1) }
+    }
+
+    private func name(_ element: NSObject) -> String {
+        let names = ["accessibilityLabel", "accessibilityTitle", "accessibilityValue"].map { ask(element, $0) as? String ?? "" }
+        return names.first { !$0.isEmpty } ?? ""
+    }
+
+    /// Every piece of text a screen reader would find, in order.
+    var texts: [String] { elements(front.contentView).map(name).filter { !$0.isEmpty } }
+
+    func shows(_ text: String) -> Bool { texts.contains { $0.contains(text) } }
+
+    /// Anything that can be pressed.
+    private func button(_ name: String) -> NSObject? {
+        let roles: Set<NSAccessibility.Role> = [.button, .link, .checkBox, .radioButton, .popUpButton]
+        return elements(front.contentView).first {
+            roles.contains(.init(rawValue: ask($0, "accessibilityRole") as? String ?? "")) && self.name($0).contains(name)
+        }
+    }
+
+    func isEnabled(_ name: String) -> Bool { button(name)?.value(forKey: "accessibilityEnabled") as? Bool ?? false }
+
+    func click(_ name: String) throws {
+        let button = try #require(button(name), "There's no “\(name)” button in \(texts)")
+        _ = button.perform(NSSelectorFromString("accessibilityPerformPress"))
+    }
+
+    func views<V: NSView>(_ type: V.Type, in view: NSView? = nil) -> [V] {
+        guard let view = view ?? front.contentView else { return [] }
+        return ((view as? V).map { [$0] } ?? []) + view.subviews.flatMap { views(type, in: $0) }
+    }
+}

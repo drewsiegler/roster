@@ -1,3 +1,5 @@
+import Foundation
+
 /// A link as it reads from one of its records.
 public struct RecordLink: Identifiable, Equatable, Sendable {
     public var id: String
@@ -28,6 +30,17 @@ public struct LinkDetails: Hashable, Sendable {
         self.endedOn = endedOn
         self.note = note
         self.isCurrent = isCurrent
+    }
+
+    /// Without extra spaces, and nil for anything that's blank.
+    public var tidied: LinkDetails {
+        func trimmed(_ text: String?) -> String? {
+            let text = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return text.isEmpty ? nil : text
+        }
+        return LinkDetails(
+            role: RecordRepository.cleaned(role), startedOn: trimmed(startedOn), endedOn: trimmed(endedOn), note: trimmed(note),
+            isCurrent: isCurrent)
     }
 }
 

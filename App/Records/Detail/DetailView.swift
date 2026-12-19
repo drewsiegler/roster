@@ -27,9 +27,12 @@ private struct RecordDetailView: View {
     var body: some View {
         Form {
             Section { header }
+            // Who came is the point of an event.
+            if record.kind == .event { LinksSection(records: records) }
             Section {
                 ForEach(RecordField.fields(for: record.kind).filter(isShown), id: \.self) { row($0) }
             }
+            if record.kind != .event { LinksSection(records: records) }
             Section("Notes") {
                 TextEditor(text: Binding { records.notes(of: record) } set: { records.draftNotes($0, of: record.id) })
                     .font(.body)
