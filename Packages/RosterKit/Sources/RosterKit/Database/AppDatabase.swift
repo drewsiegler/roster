@@ -5,7 +5,7 @@ import GRDB
 public final class AppDatabase: Sendable {
     let pool: DatabasePool
 
-    /// Opens the database at `url`, creating it if there isn't one yet.
+    /// Opens the database at `url`, creating it if there isn't one yet, and brings its tables up to date.
     ///
     /// Throws a `DatabaseError` with the code `SQLITE_NOTADB` if the file exists and `key` is not its key.
     public init(url: URL, key: DatabaseKey) throws {
@@ -13,6 +13,7 @@ public final class AppDatabase: Sendable {
             path: url.path(percentEncoded: false),
             configuration: .encrypted(with: key)
         )
+        try DatabaseMigrator.roster.migrate(pool)
     }
 
     /// Waits for running queries, moves the WAL into the main file, and closes every connection.

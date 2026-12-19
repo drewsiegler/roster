@@ -1,0 +1,53 @@
+import Foundation
+import GRDB
+import Synchronization
+@testable import RosterKit
+
+/// An open database in a temporary directory, with a clock the test controls.
+final class TestDatabase {
+    static let key = [UInt8](repeating: 0x42, count: 32)
+
+    private let directory: TemporaryDirectory
+    private let clock = Clock()
+    let database: AppDatabase
+
+    final class Clock: Sendable {
+        private let date = Mutex(Date(timeIntervalSince1970: 1_800_000_000))
+        func now() -> Date { date.withLock { $0 } }
+        func advance() { date.withLock { $0 += 60 } }
+    }
+
+    init() throws {
+        directory = try TemporaryDirectory()
+        database = try AppDatabase(url: directory.databaseURL, key: DatabaseKey(bytes: Self.key))
+    }
+
+    var records: RecordRepository { RecordRepository(database, now: clock.now) }
+
+    func advanceClock() { clock.advance() }
+
+    func execute(_ sql: String, _ arguments: StatementArguments = []) throws {
+        try database.pool.write { try $0.execute(sql: sql, arguments: arguments) }
+    }
+
+    func count(_ table: String) throws -> Int {
+        try database.pool.read { try Int.fetchOne($0, sql: "SELECT count(*) FROM \(table)") } ?? 0
+    }
+
+    func strings(_ sql: String) throws -> [String] {
+        try database.pool.read { try String.fetchAll($0, sql: sql) }
+    }
+
+    /// Adds an interaction the way M4 will. Returns its ID.
+    @discardableResult
+    func addInteraction(_ summary: String, body: String = "", with ids: [String]) throws -> String {
+        let id = UUID().uuidString
+        try execute(
+            "INSERT INTO interaction (id, type, occurredAt, summary, body, createdAt, updatedAt) VALUES (?, 'call', '2026-12-01T00:00:00.000Z', ?, ?, '', '')",
+            [id, summary, body])
+        for recordID in ids {
+            try execute("INSERT INTO interactionParticipant VALUES (?, ?)", [id, recordID])
+        }
+        return id
+    }
+}

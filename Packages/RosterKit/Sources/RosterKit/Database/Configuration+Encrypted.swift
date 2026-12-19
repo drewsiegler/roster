@@ -12,6 +12,8 @@ extension Configuration {
             defer { passphrase.resetBytes(in: passphrase.indices) }
             try db.usePassphrase(passphrase)
             try db.execute(sql: "PRAGMA cipher_memory_security = ON")
+            // Overwrites deleted records instead of leaving them in free pages. SQLCipher's default, but Roster depends on it.
+            try db.execute(sql: "PRAGMA secure_delete = ON")
         }
         return configuration
     }
