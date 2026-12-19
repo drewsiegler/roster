@@ -237,6 +237,12 @@ CREATE TABLE wikiLink (
   createdAt    TEXT NOT NULL,
   UNIQUE (recordId, vaultName, relativePath)
 );
+
+-- How each list's columns are arranged. It's here and not in UserDefaults because column names can be private
+CREATE TABLE tableLayout (
+  list   TEXT PRIMARY KEY,                    -- a record kind, "archive" or "tag"
+  layout TEXT NOT NULL                        -- JSON: columns in order, with widths and which ones show, and the sort
+);
 ```
 
 **Full-text search.** An FTS5 table `searchIndex` covers:
@@ -244,7 +250,7 @@ CREATE TABLE wikiLink (
 - custom-field values of type text and longText
 - interaction `summary` and `body`
 
-Triggers keep it current. There is a "Rebuild search index" command in the debug menu.
+Triggers keep it current. A helper table, `searchEntry`, gives each indexed item a stable number, so editing a record finds its index entry without scanning the whole index. There is a "Rebuild search index" command in the debug menu.
 
 **Indexes** on:
 - `link(fromId)` and `link(toId)`
@@ -326,17 +332,19 @@ The main window is a three-column `NavigationSplitView`.
 ### Content column: the table
 This column is the spreadsheet.
 
-- **Table.** A SwiftUI `Table` for each kind, with multi-select.
+- **Table.** An AppKit `NSTableView` for each kind, with multi-select. SwiftUI's `Table` was too slow with 10,000 rows.
 - **Columns.**
   - the built-in fields that apply to the kind
   - Last contact, Follow-up, Engagement and Tags
-  - every custom field, using `TableColumnForEach`
+  - every custom field
   - optional "Stance: ‹issue›" columns, picked from the column menu
-- **Sorting and layout.** Any column can be sorted. For orgs, Engagement sorts from Lead adversary to Core partner, with orgs that have no level between the two sides. Which columns show, their order and their widths are remembered per kind (`TableColumnCustomization`).
+- **Sorting and layout.** Any column can be sorted. For orgs, Engagement sorts from Lead adversary to Core partner, with orgs that have no level between the two sides. Which columns show, their order and their widths are remembered per kind, in the encrypted database. The Archive has a layout of its own, and all tags share one.
 - **Editing in place.**
   - Return or a double-click edits a text cell.
   - Tab moves to the next cell, and Esc cancels.
-  - Choice and date cells open pickers.
+  - Choice, date and tag cells open pickers.
+  - While a cell is being edited, rows stay where they are.
+- **Undo.** ⌘Z undoes edits, engagement and tag changes, and archiving. Locking empties the undo history, and so does deleting forever.
 - **Filter bar** above the table:
   - text search (FTS)
   - tag
@@ -415,7 +423,8 @@ A sheet for logging an interaction from anywhere in the app.
 | ⌘K | Jump / link palette |
 | ⌘F | Focus search |
 | ⌘1 … ⌘6 | People, Orgs, Campaigns, Events, Places, Issues |
-| ⌘⌫ | Archive |
+| ⌘⌫ | Archive (while typing, it deletes to the start of the line) |
+| ⌘Z, ⇧⌘Z | Undo, redo |
 | ⇧⌘L | Lock |
 | ⌘, | Settings |
 
@@ -635,5 +644,12 @@ Each milestone ends with its acceptance criteria demonstrated, `swift test` pass
 4. **Going cold.** Volunteer and above, with 90 days of no contact.
 5. **Org ladder.** The labels (Aware → Core partner) stay as they are.
 6. **Adversarial ladder.** Orgs get one, mirroring the engagement ladder (Wary → Lead adversary). An org holds one spot across both ladders.
+
+**Decided 2026-12-19, with the M2 plan**
+
+7. **The table** is AppKit, not SwiftUI, because of speed.
+8. **Column layouts** are saved in the encrypted database, not in Mac preferences.
+9. **Undo** covers edits, tags, engagement and archiving, and is cleared on lock.
+10. **Search** has a small helper table, `searchEntry`.
 
 Nothing is open right now.

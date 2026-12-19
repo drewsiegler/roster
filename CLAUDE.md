@@ -55,6 +55,11 @@ These rules protect real people's information. Don't trade them for convenience.
 ```
 project.yml              XcodeGen spec: targets, configs, entitlements, signing
 App/                     macOS app target: SwiftUI views, lock/onboarding UI, AppKit glue
+  Records/               The main window. RecordsModel holds what it shows, and what's typed but not saved
+    Table/               The AppKit table: RecordTableController and its extensions
+    Detail/              The selected record
+    Sheets/              Questions the window asks (RecordsModel.Sheet)
+  Support/               Locking, screen-share protection, undo and typing helpers
   Roster.entitlements
 AppTests/                Tests that run inside the Debug app (bundle ID, sandbox)
 Packages/RosterKit/      All non-UI logic. No SwiftUI or AppKit imports.
@@ -163,8 +168,14 @@ How they work:
 - **FTS5.** Check in M0 that the SQLCipher build includes FTS5 (`PRAGMA compile_options`). If it doesn't, tell Drew and fall back to indexed `LIKE` search behind the same search API.
 - **Touch ID in tests.** `.userPresence` Keychain items prompt the user, so keep them out of automated tests.
 - **Security-scoped bookmarks.** Wrap vault access in `startAccessingSecurityScopedResource()` / `stopAccessingSecurityScopedResource()`. If a bookmark is stale, refresh it.
-- **Screen-share protection.** `sharingType = .none` has to be applied to every window, including Settings and windows created later. Put `ScreenShareProtected` behind the content of every new scene and sheet. Check with `screencapture` on the running app: in Xcode's test runner a window can't go back from `.none`, though in the real app it can. Recheck after macOS updates, because developers have reported it failing on some versions. It doesn't cover the menu bar, which still shows up in captures, so never put record names or other user data in menu bar menus. Check pop-up and context menus too when M2 adds them.
+- **Screen-share protection.** `sharingType = .none` has to be applied to every window, including Settings and windows created later. Put `ScreenShareProtected` behind the content of every new scene and sheet. Check with `screencapture` on the running app: in Xcode's test runner a window can't go back from `.none`, though in the real app it can. Recheck after macOS updates, because developers have reported it failing on some versions. It doesn't cover the menu bar, which still shows up in captures, so never put record names or other user data in menu bar menus. Window titles show in the Window menu, so they never have a tag's or record's name in them. Pop-up menus, context menus, popovers and suggestion lists are covered, because `ScreenShareProtection` also watches while a menu is open. Use a sheet and not an alert for a question with a name in it, since an alert can be captured for a moment before it's hidden.
 - **Don't call `pool.interrupt()` before closing the database.** It also cancels SQLite's last step of moving the WAL into the main file.
 - **Locking has to cover everything.** That means every window, sheet, popover and the Settings window. Any open import, export or restore sheet is cancelled on lock.
-- **Dynamic table columns** (custom fields and stance columns) use `TableColumnForEach`.
+- **The records table is AppKit** (`NSTableView`), because SwiftUI's `Table` took seconds with 10,000 rows. Add a column by adding a `RecordField`, or in M5 an ID for a custom field. Never turn on `autosaveTableColumns`: it writes to UserDefaults.
+- **Undo doesn't tell text fields about the text it changes** (macOS 27.4, any text view that uses TextKit 2, which includes all of SwiftUI's). The screen would show the undone text while the old text got saved. `UndoneTextReporter` fixes it for the whole app.
+- **Text fields keep macOS out.** Every field that takes user data turns off autocorrect, spell check, text replacement, prediction and Writing Tools: `keepTypingInsideRoster()` in AppKit, `.autocorrectionDisabled()` and `.writingToolsBehavior(.disabled)` in SwiftUI.
+- **Drafts.** What's typed goes to `RecordsModel` on every keystroke and is saved on leaving the field, on locking and before any other change. A new editor has to do the same, or locking loses text.
+- **Menu shortcuts beat text editing.** ⌘⌫ reaches the menu before the text view, so `RosterCommands.archive` checks who has the keyboard. Any new shortcut that means something in text needs the same.
+- **The test app is never in front.** There, macOS ignores clicks, popover fades never end, and undo groups don't close by themselves. Set `groupsByEvent = false` on a test's undo manager.
+- **Opening Roster again doesn't restart it.** `open` brings a running copy to the front. Before a hands-on test, ask Drew to quit Roster first, and say what shows that it's the new version.
 - **vCard parsing.** `CNContactVCardSerialization` should read and write vCards without touching the address book. Confirm in M8 that it triggers no permission prompt and needs no new entitlement. If it does, write a small vCard 3.0/4.0 parser and writer in RosterKit instead. It needs to handle folded lines, escaped commas and semicolons, and quoted-printable values.
