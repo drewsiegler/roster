@@ -30,11 +30,6 @@ public struct InteractionRepository: Sendable {
         try database.pool.read { try Self.fetchInteractions($0, of: id) }
     }
 
-    /// A record's entries now, and after every change to them or to anyone in them.
-    public func observeInteractions(of id: String) -> AsyncThrowingStream<[Interaction], any Error> {
-        database.observe(["interaction", "interactionParticipant", "record", "recordTag", "tag"]) { try Self.fetchInteractions($0, of: id) }
-    }
-
     // MARK: Changing
 
     /// Saves a new entry, or changes the one it's editing. It also makes any new records in it, sets its follow-ups and

@@ -115,7 +115,6 @@ final class RecordsModel {
     @ObservationIgnored private var rowsTask: Task<Void, Never>?
     @ObservationIgnored private var detailTask: Task<Void, Never>?
     @ObservationIgnored private var linksTask: Task<Void, Never>?
-    @ObservationIgnored private var activityTask: Task<Void, Never>?
     @ObservationIgnored private var notesTask: Task<Void, Never>?
     @ObservationIgnored private var overdueTask: Task<Void, Never>?
     /// For the sidebar's tags and counts, and for a new day.
@@ -167,7 +166,7 @@ final class RecordsModel {
         saveLayout()
         keepLogDraft()
         isClosed = true
-        for task in [searchTask, rowsTask, detailTask, linksTask, activityTask, notesTask, layoutTask, overdueTask].compactMap(\.self) + otherTasks { task.cancel() }
+        for task in [searchTask, rowsTask, detailTask, linksTask, notesTask, layoutTask, overdueTask].compactMap(\.self) + otherTasks { task.cancel() }
         undoManager = nil
         drafts = [:]
         newRecord = nil
@@ -337,14 +336,13 @@ final class RecordsModel {
         if let newRecord, !selection.contains(newRecord.id) { self.newRecord = nil }
         detailTask?.cancel()
         linksTask?.cancel()
-        activityTask?.cancel()
         reloadDetail()
         notesToUndo = detail.map { ($0.id, $0.notes) }
         guard let detail else { return }
         // The stream only says that something changed. Reading again means an older value can't overwrite a newer one.
+        // This one also hears about the log.
         detailTask = follow(records.observeRecord(id: detail.id)) { model, _ in model.reloadDetail() }
         linksTask = follow(linkRepository.observeLinks(of: detail.id)) { model, _ in model.reloadDetail() }
-        activityTask = follow(interactions.observeInteractions(of: detail.id)) { model, _ in model.reloadDetail() }
     }
 
     private func reloadDetail() {

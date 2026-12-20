@@ -16,7 +16,7 @@ struct FollowUpChip: View {
             .background(isOverdue ? AnyShapeStyle(.red.opacity(0.15)) : AnyShapeStyle(.quaternary.opacity(0.7)), in: .capsule)
     }
 
-    private var isOverdue: Bool { day < today }
+    var isOverdue: Bool { day < today }
 
     private var text: String {
         if day == today { return "Follow up today" }

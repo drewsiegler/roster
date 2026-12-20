@@ -87,6 +87,11 @@ struct ActivitySectionTests {
         window.close()
     }
 
+    @Test func onlyAnOverdueFollowUpIsRed() {
+        func chip(_ day: String) -> FollowUpChip { FollowUpChip(day: day, today: "2026-12-19") }
+        #expect(chip("2026-12-18").isOverdue && !chip("2026-12-19").isOverdue && !chip("2026-12-20").isOverdue)
+    }
+
     @Test func theYearShowsOnlyWhenItIsAnother() throws {
         let now = try #require(Timestamp.date(from: "2026-12-19T20:00:00.000Z"))
         #expect(!ShortDay.text(Timestamp.date(fromDay: "2026-12-03")!, now: now).contains("2026"))

@@ -238,12 +238,4 @@ struct InteractionRepositoryTests {
             #expect(try test.strings("SELECT id FROM searchIndex_data WHERE instr(block, CAST('\(word.dropFirst(3))' AS BLOB))") == [], "\(word)")
         }
     }
-
-    @Test(.timeLimit(.minutes(1))) func anEntryLoggedSomewhereElseArrives() async throws {
-        let person = try make(.person, "Sample")
-        var updates = log.observeInteractions(of: person).makeAsyncIterator()
-        #expect(try await updates.next() == [])
-        _ = try log.save(draft(with: [person]))
-        #expect(try await updates.next()?.map(\.details.summary) == ["Sample chat"])
-    }
 }
