@@ -15,13 +15,17 @@ final class RecordTableController: NSObject {
         var sort = RecordSort()
         var selection: Set<String> = []
         var levels: [RecordKind: [EngagementLevel]] = [:]
+        /// The columns Drew added, for every kind.
+        var fields: [CustomField] = []
+        /// What's in the ones that show, by column ID and then by record ID.
+        var values: [String: [String: String]] = [:]
     }
 
     /// The text cell that's being edited.
     struct Editing {
         var id: String
         var row: Int
-        var field: RecordField
+        var column: ColumnID
         var isNewRecord: Bool
     }
 
@@ -46,7 +50,7 @@ final class RecordTableController: NSObject {
     var pending: Content?
     /// Set while a click that ended editing may become a double-click.
     var hold: Task<Void, Never>?
-    /// The open calendar or tag editor, and whose it is.
+    /// The open calendar or other editor, and whose it is.
     var popover: NSPopover?
     var popoverRecord: String?
     /// True while Tab goes from one cell to the next.
@@ -134,22 +138,24 @@ final class RecordTableController: NSObject {
         let wasInSight = table.selectedRowIndexes.contains { showing.contains($0) }
         content = new
         pending = nil
-        if isNewList || new.selection != popoverRecord.map({ [$0] }) { popover?.close() }
-        if new.columns != old.columns { arrangeColumns(new.columns) }
-        let sort = [NSSortDescriptor(key: new.sort.field.rawValue, ascending: new.sort.ascending)]
+        if isNewList || new.selection != popoverRecord.map({ [$0] }) || new.fields != old.fields { popover?.close() }
+        if new.columns != old.columns || new.fields != old.fields { arrangeColumns(new.columns) }
+        let sort = [NSSortDescriptor(key: new.sort.column.rawValue, ascending: new.sort.ascending)]
         if table.sortDescriptors != sort { table.sortDescriptors = sort }
 
-        if isNewList || new.levels != old.levels {
+        if isNewList || new.levels != old.levels || new.fields != old.fields {
             table.reloadData()
             if isNewList, !new.rows.isEmpty { table.scrollRowToVisible(0) }
         } else if new.rows == old.rows, new.selection == old.selection {
-            // Only the columns changed.
+            // Only the columns changed, or what's in them.
+            if new.values != old.values { redrawValues() }
             return
         } else if old.rows.count == new.rows.count, zip(old.rows, new.rows).allSatisfy({ $0.id == $1.id }) {
             for row in new.rows.indices where new.rows[row] != old.rows[row] {
                 redraw(row)
                 reloadedRows += 1
             }
+            if new.values != old.values { redrawValues() }
         } else {
             table.reloadData()
         }
@@ -169,32 +175,52 @@ final class RecordTableController: NSObject {
         }
     }
 
+    /// Only rows that have views need it. The rest get theirs when they scroll into sight.
+    private func redrawValues() { table.enumerateAvailableRowViews { _, row in self.redraw(row) } }
+
     private func fill(_ cell: RecordCellView, _ column: NSTableColumn, row: Int) {
         cell.textField?.stringValue = text(column, row: row)
         let isDimmed = content.rows[row].archivedAt != nil && content.section != .archive
         cell.textField?.textColor = isDimmed ? .secondaryLabelColor : .labelColor
+        cell.textField?.alignment = column.headerCell.alignment
     }
 
-    func field(_ column: NSTableColumn) -> RecordField? { RecordField(rawValue: column.identifier.rawValue) }
+    func id(_ column: NSTableColumn) -> ColumnID? { ColumnID(rawValue: column.identifier.rawValue) }
+
+    func custom(_ id: String) -> CustomField? { content.fields.first { $0.id == id } }
 
     private func text(_ column: NSTableColumn, row: Int) -> String {
-        field(column).map { content.rows[row].display($0, levels: content.levels) } ?? ""
+        let record = content.rows[row]
+        return switch id(column) {
+        case .field(let field): record.display(field, levels: content.levels)
+        case .custom(let id): custom(id)?.text(content.values[id]?[record.id]) ?? ""
+        case .stance, nil: ""
+        }
+    }
+
+    func title(_ column: ColumnID) -> String {
+        switch column {
+        case .field(let field): field.title
+        case .custom(let id): custom(id)?.name ?? ""
+        case .stance: ""
+        }
     }
 
     private func arrangeColumns(_ columns: [TableLayout.Column]) {
-        if Set(table.tableColumns.map(\.identifier.rawValue)) != Set(columns.map(\.id)) {
+        if Set(table.tableColumns.map(\.identifier.rawValue)) != Set(columns.map(\.id.rawValue)) {
             for column in table.tableColumns { table.removeTableColumn(column) }
-            for field in columns.compactMap(\.field) {
-                let column = NSTableColumn(identifier: .init(field.rawValue))
-                column.title = field.title
+            for id in columns.map(\.id) {
+                let column = NSTableColumn(identifier: .init(id.rawValue))
                 column.minWidth = 50
-                column.sortDescriptorPrototype = NSSortDescriptor(key: field.rawValue, ascending: true)
+                column.sortDescriptorPrototype = NSSortDescriptor(key: id.rawValue, ascending: true)
+                if let field = id.customID.flatMap(custom), field.type == .number { column.headerCell.alignment = .right }
                 table.addTableColumn(column)
             }
         }
         for (index, column) in columns.enumerated() {
-            let current = table.column(withIdentifier: .init(column.id))
+            let current = table.column(withIdentifier: .init(column.id.rawValue))
             if current != index { table.moveColumn(current, toColumn: index) }
+            table.tableColumns[index].title = title(column.id)
             table.tableColumns[index].width = column.width
             table.tableColumns[index].isHidden = !column.isVisible
         }

@@ -2,15 +2,57 @@ import AppKit
 import RosterKit
 import SwiftUI
 
-/// Double-clicking a cell: typing for text, a menu for choices, a calendar for dates.
+/// Double-clicking a cell: typing for text, a menu for choices, a calendar for dates, and a tick for a checkbox.
 extension RecordTableController: NSPopoverDelegate {
     @objc func doubleClicked() {
         open(row: table.clickedRow, column: table.clickedColumn)
     }
 
     func open(row: Int, column: Int) {
-        guard content.rows.indices.contains(row), table.tableColumns.indices.contains(column),
-              let field = field(table.tableColumns[column]) else { return }
+        guard content.rows.indices.contains(row), table.tableColumns.indices.contains(column) else { return }
+        switch id(table.tableColumns[column]) {
+        case .field(let field): open(field, row: row, column: column)
+        case .custom(let id): if let field = custom(id) { open(field, row: row, column: column) }
+        case .stance, nil: break
+        }
+    }
+
+    private func open(_ field: CustomField, row: Int, column: Int) {
+        let record = content.rows[row]
+        guard field.kind == record.kind else { return }
+        // A popover doesn't open over a cell that's out of sight.
+        table.scrollRowToVisible(row)
+        table.scrollColumnToVisible(column)
+        if field.type.isTypedInPlace { return edit(.custom(field.id), row: row) }
+        table.selectRowIndexes([row], byExtendingSelection: false)
+        guard let records, let detail = records.detail, detail.id == record.id else { return }
+        let cell = table.frameOfCell(atColumn: column, row: row)
+        let value = records.detailValues[field.id]
+        func set(_ value: String?) { records.setValue(value, of: field, for: [record.id]) }
+        switch field.type {
+        case .checkbox:
+            set(value == nil ? "1" : nil)
+        case .choice:
+            let menu = NSMenu()
+            let current = field.choiceIDs(in: value).first
+            for choice in [nil] + field.choices.map(Optional.some) {
+                let item = ClosureMenuItem(title: choice?.name ?? "None") { set(choice?.id) }
+                item.state = choice?.id == current ? .on : .off
+                menu.addItem(item)
+            }
+            openMenu(menu, menu.items.first { $0.state == .on }, cell)
+        case .multiChoice:
+            openPopover(for: record.id, at: cell) { done in ChoicesEditor(records: records, field: field, recordID: record.id, onDone: done) }
+        case .date:
+            openPopover(for: record.id, at: cell) { done in DateEditor(title: field.name, isDay: true, value: value, onChange: set, onDone: done) }
+        case .longText:
+            openPopover(for: record.id, at: cell) { done in LongTextEditor(records: records, field: field, record: detail, onDone: done) }
+        case .text, .number, .url:
+            break
+        }
+    }
+
+    private func open(_ field: RecordField, row: Int, column: Int) {
         let record = content.rows[row]
         // The Archive and tags mix kinds, so a column may not apply to every row.
         guard RecordField.fields(for: record.kind).contains(field) else { return }
@@ -77,6 +119,7 @@ extension RecordTableController: NSPopoverDelegate {
         guard notification.object as? NSPopover === popover else { return }
         popover = nil
         popoverRecord = nil
+        records?.saveDrafts()
     }
 
     /// Closes anything that's open over the table. What was changed in it is saved already.

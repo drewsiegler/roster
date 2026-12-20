@@ -37,7 +37,7 @@ struct SmartListViewTests {
     }
 
     private func shown(_ section: RecordsModel.Section) -> [String] {
-        section.layout(saved: nil).columns.filter(\.isVisible).map(\.id)
+        section.layout(saved: nil).columns.filter(\.isVisible).map(\.id.rawValue)
     }
 
     // MARK: Going Cold
@@ -117,7 +117,7 @@ struct SmartListViewTests {
         #expect(shown(.recent) == ["name", "kind", "touchedAt", "lastContact", "tags"])
         #expect(records.sort == RecordSort(field: .touchedAt, ascending: false) && !records.hasFilters)
         // Only this list can be in that order.
-        #expect(!RecordsModel.Section.kind(.person).layout(saved: nil).columns.contains { $0.id == "touchedAt" })
+        #expect(!RecordsModel.Section.kind(.person).layout(saved: nil).columns.contains { $0.id == .field(.touchedAt) })
     }
 
     @Test func anEmptyRecentlyTouchedSaysItsRule() async throws {
@@ -139,7 +139,7 @@ struct SmartListViewTests {
         #expect(records.sort == RecordSort(field: .followUpOn))
         records.section = .goingCold
         #expect(records.sort == RecordSort(field: .email, ascending: false))
-        #expect(!records.layout.columns.contains { $0.id == "phone" && $0.isVisible })
+        #expect(!records.layout.columns.contains { $0.id == .field(.phone) && $0.isVisible })
     }
 
     /// None of them ever has anything from the Archive, so there's nothing to include.

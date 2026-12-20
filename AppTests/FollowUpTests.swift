@@ -216,7 +216,7 @@ struct FollowUpTests {
         try set(day(1), for: person)
         #expect(try await eventually { controller.content.rows.first?.followUpOn != nil })
         open()
-        #expect(controller.editing?.field == .followUpNote)
+        #expect(controller.editing?.column == .field(.followUpNote))
         window.close()
     }
 
@@ -338,7 +338,7 @@ struct FollowUpTests {
         records.section = .followUps
         #expect(try await eventually { records.rowsSection == .followUps && records.rows.count == 3 })
         #expect(records.rows.map(\.name) == ["Overdue", "Today", "Next Week"])
-        #expect(records.layout.columns.filter(\.isVisible).map(\.id) == ["name", "kind", "followUpOn", "followUpNote", "lastContact"])
+        #expect(records.layout.columns.filter(\.isVisible).map(\.id.rawValue) == ["name", "kind", "followUpOn", "followUpNote", "lastContact"])
         #expect(!records.hasFilters)
         // It only counts what's overdue.
         #expect(try await eventually { records.overdueCount == 1 })
@@ -415,7 +415,7 @@ struct FollowUpTests {
     /// A layout from before M4 doesn't have these, and shouldn't get wider by itself.
     @Test func anOlderLayoutHasTheNewColumnsHidden() {
         var old = RecordsModel.Section.kind(.person).layout(saved: nil)
-        let new: Set = ["lastContact", "followUpOn", "followUpNote"]
+        let new: Set<ColumnID> = [.field(.lastContact), .field(.followUpOn), .field(.followUpNote)]
         old.columns.removeAll { new.contains($0.id) }
         let layout = RecordsModel.Section.kind(.person).layout(saved: old)
         #expect(layout.columns.filter { new.contains($0.id) }.map(\.isVisible) == [false, false, false])

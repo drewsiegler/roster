@@ -14,34 +14,34 @@ struct ColumnLayoutTests {
         _ = try vault.records.create(.person, name: "Sample")
     }
 
-    private func shown(_ layout: TableLayout) -> [String] { layout.columns.filter(\.isVisible).map(\.id) }
+    private func shown(_ layout: TableLayout) -> [String] { layout.columns.filter(\.isVisible).map(\.id.rawValue) }
 
     // MARK: What was saved against what there is
 
     @Test func everyColumnIsThereAndOnlySomeShow() {
         let layout = people.layout(saved: nil)
         #expect(shown(layout) == ["name", "pronouns", "engagement", "lastContact", "followUpOn", "tags", "email", "phone"])
-        #expect(Set(layout.columns.map(\.id)) == Set(RecordField.fields(for: .person).map(\.rawValue)))
+        #expect(Set(layout.columns.map(\.id.rawValue)) == Set(RecordField.fields(for: .person).map(\.rawValue)))
         #expect(layout.sort == RecordSort())
-        #expect(RecordsModel.Section.archive.layout(saved: nil).columns.filter(\.isVisible).map(\.id)
+        #expect(RecordsModel.Section.archive.layout(saved: nil).columns.filter(\.isVisible).map(\.id.rawValue)
             == ["name", "kind", "category", "tags", "updatedAt", "archivedAt"])
     }
 
     @Test func aFieldAddedLaterAppearsHiddenAtTheEnd() {
         var old = people.layout(saved: nil)
-        old.columns.removeAll { $0.id == "phone" }
+        old.columns.removeAll { $0.id == .field(.phone) }
         old.columns.swapAt(1, 2)
         let layout = people.layout(saved: old)
-        #expect(layout.columns.map(\.id) == old.columns.map(\.id) + ["phone"])
+        #expect(layout.columns.map(\.id) == old.columns.map(\.id) + [.field(.phone)])
         #expect(layout.columns.last?.isVisible == false)
     }
 
     @Test func unknownColumnsAreIgnored() {
         var saved = people.layout(saved: nil)
-        saved.columns.insert(.init(id: "gone", width: 100, isVisible: true), at: 0)
+        saved.columns.insert(.init(id: .custom("gone"), width: 100, isVisible: true), at: 0)
         // Not a column for people, and one that's there twice.
-        saved.columns.insert(.init(id: "status", width: 100, isVisible: true), at: 0)
-        saved.columns.append(saved.columns.first { $0.id == "email" }!)
+        saved.columns.insert(.init(id: .field(.status), width: 100, isVisible: true), at: 0)
+        saved.columns.append(saved.columns.first { $0.id == .field(.email) }!)
         saved.sort = RecordSort(field: .status)
         #expect(people.layout(saved: saved) == people.layout(saved: nil))
     }
@@ -109,7 +109,7 @@ struct ColumnLayoutTests {
         let (records, controller, window) = try await openTable()
         controller.table.moveColumn(0, toColumn: 2)
         controller.table.tableColumns[0].width = 222
-        #expect(records.layout.columns.prefix(3).map(\.id) == ["pronouns", "engagement", "name"])
+        #expect(records.layout.columns.prefix(3).map(\.id.rawValue) == ["pronouns", "engagement", "name"])
         #expect(records.layout.columns[0].width == 222)
         records.section = .kind(.org)
         #expect(try await eventually { titles(controller.table).contains("Category") })
@@ -124,7 +124,7 @@ struct ColumnLayoutTests {
         let (records, controller, window) = try await openTable()
         records.setColumn(.email, isVisible: false)
         controller.table.moveColumn(0, toColumn: 2)
-        #expect(records.layout.columns.first { $0.field == .email }?.isVisible == false)
+        #expect(records.layout.columns.first { $0.id == .field(.email) }?.isVisible == false)
         #expect(try await eventually { titles(controller.table) == ["Pronouns", "Engagement", "Name", "Last Contact", "Follow-up", "Tags", "Phone"] })
         window.close()
     }
@@ -133,7 +133,7 @@ struct ColumnLayoutTests {
         let (records, controller, window) = try await openTable()
         let menu = try #require(controller.table.headerView?.menu)
         menu.delegate?.menuNeedsUpdate?(menu)
-        #expect(menu.items.map(\.title) == records.layout.columns.map { RecordField(rawValue: $0.id)!.title })
+        #expect(menu.items.map(\.title) == records.layout.columns.map { $0.id.field!.title } + ["", "New Column…", "Edit Columns…"])
         #expect(menu.item(withTitle: "Name")?.isEnabled == false)
         #expect(menu.item(withTitle: "Email")?.state == .on && menu.item(withTitle: "Website")?.state == .off)
         menu.performActionForItem(at: menu.indexOfItem(withTitle: "Website"))

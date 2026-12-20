@@ -32,14 +32,14 @@ struct MenuTests {
         for list in ["Follow-ups", "Going Cold", "Recently Touched", "Archive"] { #expect(view.contains { $0.title == list }, "\(list)") }
         #expect(shortcut("Back", in: view) == "⌘[" && shortcut("Forward", in: view) == "⌘]")
         #expect(shortcut("Jump to Record…", in: view) == "⌘K")
-        for filter in ["Overdue Follow-up", "Include Archived"] { #expect(view.contains { $0.title == filter }, "\(filter)") }
+        for filter in ["Filter…", "Overdue Follow-up", "Include Archived"] { #expect(view.contains { $0.title == filter }, "\(filter)") }
         #expect(view.contains { $0.title == "Columns" && $0.submenu != nil })
         let edit = try await items("Edit")
         #expect(shortcut("Find Records", in: edit) == "⌘F")
         #expect(edit.contains { $0.title == "Clear Filters" })
         let records = try await items("Records")
         #expect(records.filter { !$0.isSeparatorItem }.map(\.title)
-            == ["Log Interaction…", "Set Follow-up…", "Follow-up Done", "Add Tags…", "Link to…", "Edit Links…", "Edit Activity…", "Set Engagement…", "Set Status…", "Set Dates…", "Archive", "Restore", "Delete Forever…", "Rename Tag…", "Delete Tag…"])
+            == ["Log Interaction…", "Set Follow-up…", "Follow-up Done", "Add Tags…", "Link to…", "Edit Links…", "Edit Activity…", "Set Engagement…", "Set Status…", "Set Dates…", "Archive", "Restore", "Delete Forever…", "New Column…", "Edit Columns…", "Rename Tag…", "Delete Tag…"])
         #expect(shortcut("Log Interaction…", in: records) == "⌘L")
         #expect(shortcut("Archive", in: records) == "⌘\u{8}")
     }

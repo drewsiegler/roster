@@ -20,6 +20,7 @@ final class TestVault {
     var records: RecordRepository { RecordRepository(database) }
     var tags: TagRepository { TagRepository(database) }
     var links: LinkRepository { LinkRepository(database) }
+    var fields: FieldRepository { FieldRepository(database) }
 
     var interactions: InteractionRepository { InteractionRepository(database) }
     var drafts: DraftRepository { DraftRepository(database) }
@@ -28,6 +29,11 @@ final class TestVault {
     func link(_ ids: [String], _ type: BuiltInLinkType, _ other: String, _ details: LinkDetails = LinkDetails()) throws {
         let label = try links.types().first { $0.id == type.id }!.label(isForward: true)
         _ = try links.link(ids, to: .record(other), as: label, details)
+    }
+
+    /// Adds a column. Nobody has anything in it yet.
+    func addColumn(_ name: String, _ type: FieldType = .text, _ kind: RecordKind = .person, choices: [String] = []) throws -> CustomField {
+        try fields.save(CustomField(kind: kind, name: name, type: type, choices: choices.map { .init(name: $0) }))
     }
 
     /// Makes records last changed on another day.
@@ -51,6 +57,12 @@ extension RecordsModel {
     var notes: String { detail.map { notes(of: $0) } ?? "" }
     func text(of field: RecordField) -> String { detail.map { text(of: field, in: $0) } ?? "" }
     func type(_ text: String, in field: RecordField) { if let detail { type(text, in: field, of: detail.id) } }
+    func text(of field: CustomField) -> String { detail.map { text(of: .custom(field.id), in: $0) } ?? "" }
+    func type(_ text: String, in field: CustomField) { if let detail { type(text, in: .custom(field.id), of: detail.id) } }
+    /// What a cell of one of Drew's columns shows.
+    func cellText(_ field: CustomField, _ recordID: String) -> String {
+        fields.first { $0.id == field.id }?.text(values[field.id]?[recordID]) ?? "no column"
+    }
     func draftNotes(_ text: String) { if let detail { draftNotes(text, of: detail.id) } }
     func discardDraft(of field: RecordField) { if let detail { discardDraft(of: field, in: detail.id) } }
 }

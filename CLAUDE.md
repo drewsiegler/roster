@@ -57,6 +57,8 @@ project.yml              XcodeGen spec: targets, configs, entitlements, signing
 App/                     macOS app target: SwiftUI views, lock/onboarding UI, AppKit glue
   Records/               The main window. RecordsModel holds what it shows, and what's typed but not saved
     Table/               The AppKit table: RecordTableController and its extensions
+    Columns/             Making and editing Drew's own columns, and editors for their values
+    Filters/             The filter bar, the Filter sheet, and the chips
     Finder/              Finding a record by name as Drew types. The Link sheet and ⌘K use it
     Detail/              The selected record
     Sheets/              Questions the window asks (RecordsModel.Sheet)
@@ -184,7 +186,7 @@ How they work:
 - **Text menus and Services.** `TextMenus` trims the right-click menu of every text view as it opens, and makes text views refuse Services. Text views answer Services only for the old type name `NSStringPboardType`, so a test that asks with `.string` proves nothing.
 - **Look Up has many ways in** (Force Click, three-finger tap, Control-Command-D, menu items), and it can ask the internet about a word. Don't block gestures one at a time. `QuietTyping` refuses the AppKit calls they all end in, and keeps text views from ever getting the Force Click recognizer. Turning it off after a click is too late for the first click in a field.
 - **An Objective-C exception inside a Swift task** (an AppKit or Foundation call used wrongly) doesn't stop the app there. It crashes later, in whichever `@objc` main-actor method runs next, with `_checkExpectedExecutor` in the report. Look at what ran just before.
-- **The records table is AppKit** (`NSTableView`), because SwiftUI's `Table` took seconds with 10,000 rows. Add a column by adding a `RecordField`, or in M5 an ID for a custom field. Never turn on `autosaveTableColumns`: it writes to UserDefaults.
+- **The records table is AppKit** (`NSTableView`), because SwiftUI's `Table` took seconds with 10,000 rows. A column is a `ColumnID`: one of Roster's own (`RecordField`), or one of Drew's (a `CustomField`'s ID). Never turn on `autosaveTableColumns`: it writes to UserDefaults.
 - **Undo doesn't tell text fields about the text it changes** (macOS 27.4, any text view that uses TextKit 2, which includes all of SwiftUI's). The screen would show the undone text while the old text got saved. `UndoneTextReporter` tells each text view whose text undo changed, and only those.
 - **macOS undoes a deletion by taking away more.** Backspacing over what was just typed only shortens that undo step, in every Mac app, so ⌘Z removes the rest and the deleted words are gone for good. `DeletionUndo` makes deleting its own step for every text view.
 - **Test text undo with `TestWindow.typeKeys` and `pressKey`.** They end the undo step after each key, as the event loop does in a running app. Without that, everything a test types is one step.
@@ -196,6 +198,10 @@ How they work:
 - **The test app is never in front.** There, macOS ignores clicks, popover fades never end, and undo groups don't close by themselves. Set `groupsByEvent = false` on a test's undo manager.
 - **Last contact is worked out from the log on each read, never stored.** In SQL it took 700 ms for 10,000 people. `LastContact.all` reads the log once and matches it up in memory, in about 36 ms. Lists ask for it only while they show or need it (`RecordQuery.readsLog`).
 - **Ladder ranks move.** Adding or removing a level in Settings renumbers the others. Anything that holds a rank outside the database (a filter, a setting, an open sheet, an undo step) has to follow in `RecordsModel.laddersChanged`.
+- **Drew's columns and choices can go away at any time.** Settings can delete one while a cell, a filter, a sheet, a sort or a layout still uses it. Whatever holds a column's or a choice's ID has to follow in `RecordsModel.fieldsChanged`.
+- **Drew's columns load after the rows,** and only the ones that show (`RecordsModel.values`). With 10,000 records, reading three of them and a stance in one go with the list took 188 ms instead of 62. A cell that isn't filled in yet looks blank, so don't take blank to mean empty: read the database.
+- **Sorting 10,000 rows by a slow comparison takes longer than reading them.** In the first try, web addresses with the word-by-word comparison took 148 ms and JSON functions took 170 to 235. Look at `RecordRepository+Queries` and run the speed tests before adding a sort.
+- **Toggles in a grouped `Form` turn into switches with no name of their own.** Use `.toggleStyle(.checkbox)` in a `LabeledContent`.
 - **A window that's just opening can drop the first `@FocusState` request,** when its fields arrive a moment later. `LadderSettingsView.placeCursor` asks until it takes.
 - **"Today" is `RecordsModel.today`,** the Mac's local day. It moves at midnight, on waking and in a new time zone, and `upToDate(_:)` moves the list's query with it. Don't compare a follow-up with `Date.now`.
 - **An alert on a window waits behind its sheet** until the sheet closes, and what was typed is gone by then. `SheetView` gives every sheet its own with `showsProblems(of:)`.
@@ -205,6 +211,6 @@ How they work:
 - **SwiftUI tells tests nothing about a window** until something asks for accessibility. `TestWindow` turns it on. A window that isn't in front also ignores Tab outside a text field, so `TestWindow` moves the cursor itself. Wait 50 ms between typing and Return, or the key arrives before SwiftUI has seen the text.
 - **`TestWindow` can't read what's in a table or the sidebar.** Ask the table's controller, or draw the window and look.
 - **Built-in link types are found by `BuiltInLinkType.id`,** never by name, because Drew can rename them. Undo titles and menus never include a link type's name, since Drew can type anything there.
-- **The speed tests fail while something else is building.** Check `uptime` first.
+- **The speed tests fail while something else is building.** Check `uptime` first. The scrolling test also shares the Mac with every other app test. If it's the only one that fails, run it alone, and time the last commit's code the same way before blaming a change.
 - **Opening Roster again doesn't restart it.** `open` brings a running copy to the front. Before a hands-on test, ask Drew to quit Roster first, and say what shows that it's the new version.
 - **vCard parsing.** `CNContactVCardSerialization` should read and write vCards without touching the address book. Confirm in M8 that it triggers no permission prompt and needs no new entitlement. If it does, write a small vCard 3.0/4.0 parser and writer in RosterKit instead. It needs to handle folded lines, escaped commas and semicolons, and quoted-printable values.

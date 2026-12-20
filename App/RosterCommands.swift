@@ -74,12 +74,18 @@ struct RosterCommands: Commands {
                 .keyboardShortcut("]")
                 .disabled(!canAct || model.records?.history.forward.isEmpty != false)
             Divider()
+            Button("Filter…") {
+                // Settings may be in front.
+                openWindow(id: "main")
+                model.records?.askToFilter()
+            }
+            .disabled(!canAct || model.records?.canFilter != true)
             Toggle("Overdue Follow-up", isOn: filter(\.isOnlyOverdue)).disabled(!canAct || model.records?.canShowOnlyOverdue != true)
             Toggle("Include Archived", isOn: filter(\.includesArchived)).disabled(!canAct || model.records?.canIncludeArchived != true)
             Divider()
-            // These are only Roster's own columns. The ones Drew adds (M5) can't be here, because their names can be private.
+            // These are only Roster's own columns. The ones Drew adds can't be here, because their names can be private.
             Menu("Columns") {
-                ForEach(model.records?.layout.columns.compactMap(\.field) ?? [], id: \.self) { field in
+                ForEach(model.records?.layout.columns.compactMap(\.id.field) ?? [], id: \.self) { field in
                     Toggle(field.title, isOn: isShown(field)).disabled(field == .name)
                 }
             }
@@ -125,6 +131,18 @@ struct RosterCommands: Commands {
             Button("Delete Forever…") { model.records?.askToDeleteForever() }
                 .disabled(!canAct || model.records?.canDeleteForever != true)
             Divider()
+            Button("New Column…") {
+                // Settings may be in front.
+                openWindow(id: "main")
+                model.records?.askForNewColumn()
+            }
+            .disabled(!canAct)
+            Button("Edit Columns…") {
+                openWindow(id: "main")
+                model.records?.askToEditColumns()
+            }
+            .disabled(!canAct)
+            Divider()
             Button("Rename Tag…") { if let tag { model.records?.sheet = .renameTag(tag) } }
                 .disabled(!canAct || tag == nil)
             Button("Delete Tag…") { if let tag { model.records?.sheet = .deleteTag(tag) } }
@@ -136,6 +154,8 @@ struct RosterCommands: Commands {
                 Task { await model.records?.generateSampleRecords(count: 10_000) }
             }
             .disabled(model.records == nil)
+            Button("Add Sample Columns") { Task { await model.records?.addSampleColumns() } }
+                .disabled(model.records == nil)
             Button("Rebuild Search Index") { model.records?.rebuildSearchIndex() }
                 .disabled(model.records == nil)
             Divider()
@@ -181,7 +201,7 @@ struct RosterCommands: Commands {
 
     private func isShown(_ field: RecordField) -> Binding<Bool> {
         Binding {
-            model.records?.layout.columns.contains { $0.field == field && $0.isVisible } ?? false
+            model.records?.layout.columns.contains { $0.id == .field(field) && $0.isVisible } ?? false
         } set: {
             model.records?.setColumn(field, isVisible: $0)
         }

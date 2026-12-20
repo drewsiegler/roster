@@ -12,8 +12,12 @@ final class TestWindow {
     }
 
     let window: NSWindow
-    /// The sheet that's open, or else the window.
-    var front: NSWindow { window.attachedSheet ?? window }
+    /// The sheet that's open, or else the window. A sheet can have a sheet of its own.
+    var front: NSWindow {
+        var front = window
+        while let sheet = front.attachedSheet { front = sheet }
+        return front
+    }
 
     init(_ view: some View) {
         window = KeyWindow(contentViewController: NSHostingController(rootView: view))
@@ -28,12 +32,12 @@ final class TestWindow {
     // MARK: Keys
 
     enum Key {
-        case up, down, enter, optionReturn, escape, tab, delete, space, commandN, commandZ, commandBracket, commandReturn, commandD, commandR
+        case up, down, enter, optionReturn, escape, tab, delete, space, commandN, commandZ, commandBracket, commandReturn, commandD, commandR, moveUp, moveDown
 
         var code: UInt16 {
             switch self {
-            case .up: 126
-            case .down: 125
+            case .up, .moveUp: 126
+            case .down, .moveDown: 125
             case .enter, .optionReturn, .commandReturn: 36
             case .commandD: 2
             case .commandR: 15
@@ -49,8 +53,8 @@ final class TestWindow {
 
         var characters: String {
             switch self {
-            case .up: "\u{F700}"
-            case .down: "\u{F701}"
+            case .up, .moveUp: "\u{F700}"
+            case .down, .moveDown: "\u{F701}"
             case .enter, .optionReturn, .commandReturn: "\r"
             case .commandD: "d"
             case .commandR: "r"
@@ -67,6 +71,7 @@ final class TestWindow {
         var modifiers: NSEvent.ModifierFlags {
             switch self {
             case .up, .down: [.function, .numericPad]
+            case .moveUp, .moveDown: [.command, .option, .function, .numericPad]
             case .optionReturn: .option
             case .commandN, .commandZ, .commandBracket, .commandReturn, .commandD, .commandR: .command
             default: []

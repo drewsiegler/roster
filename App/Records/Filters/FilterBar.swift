@@ -1,12 +1,26 @@
 import RosterKit
 import SwiftUI
 
-/// Above the table: search, then whichever filters fit the list.
+/// Above the table: search, then whichever filters fit the list. Filters on Drew's columns are under it.
 struct FilterBar: View {
     @Bindable var records: RecordsModel
     @FocusState private var isSearching: Bool
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            bar
+            if !records.chips.isEmpty {
+                FlowLayout {
+                    ForEach(records.chips, id: \.id) { chip in FilterChip(text: chip.text) { records.removeFilter(chip.id) } }
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .onChange(of: records.searchRequests) { isSearching = true }
+    }
+
+    private var bar: some View {
         HStack(spacing: 10) {
             searchField
             ViewThatFits(in: .horizontal) {
@@ -18,9 +32,6 @@ struct FilterBar: View {
             // Always there, so the rest doesn't jump.
             Button("Clear") { records.clearFilters() }.disabled(!records.hasFilters)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .onChange(of: records.searchRequests) { isSearching = true }
     }
 
     private var searchField: some View {
@@ -41,7 +52,7 @@ struct FilterBar: View {
     }
 
     @ViewBuilder private var filters: some View {
-        if case .tag = records.section {} else if !records.tags.isEmpty {
+        if records.canFilterByTag {
             Picker("Tag", selection: $records.query.tagID) {
                 Text("Any Tag").tag(String?.none)
                 Divider()
@@ -59,6 +70,9 @@ struct FilterBar: View {
                 if !adversarial.isEmpty { Section("Adversarial") { choices(adversarial) } }
             }
             .labelsHidden()
+        }
+        if case .kind(let kind) = records.section, !records.fields(of: kind).isEmpty {
+            Button("Filter…", action: records.askToFilter)
         }
         // Tab skips these, so they're in the View menu too.
         if records.canShowOnlyOverdue { Toggle("Overdue Follow-up", isOn: $records.isOnlyOverdue) }

@@ -48,6 +48,37 @@ struct PerformanceTests {
         }
     }
 
+    /// With one column of each type, filled in for 8,000 people and orgs.
+    @Test func drewsColumnsTakeUnderATenthOfASecond() throws {
+        let test = try TestDatabase()
+        try SampleData.generate(count: 10_000, into: test.database)
+        try SampleData.addColumns(to: test.database)
+        let fields = try test.fields.fields().filter { $0.kind == .person }
+        #expect(fields.count == 8)
+        func check(_ name: String, _ query: RecordQuery) throws {
+            let (typical, slowest, count) = try time { try test.records.rows(query).count }
+            print("SPEED \(name): \(count) rows, typical \(typical) ms, slowest \(slowest) ms")
+            #expect(typical < Self.limit && count > 10, "\(name)")
+        }
+        try check("people with 8 columns", RecordQuery(kind: .person, needsLastContact: true))
+        for field in fields {
+            try check("people by \(field.type)", RecordQuery(kind: .person, sort: RecordSort(column: .custom(field.id), ascending: false)))
+        }
+        let places = fields.filter(\.type.hasChoices)
+        try check("people filtered by 2 columns", RecordQuery(
+            kind: .person, fieldFilters: places.map { .isAny($0.id, of: Set($0.choices.prefix(2).map(\.id))) }, needsLastContact: true))
+        try check("people with a blank", RecordQuery(kind: .person, fieldFilters: [.isBlank(places[0].id)]))
+        for count in [1, 3, 8] {
+            let ids = fields.prefix(count).map(\.id)
+            let (typical, slowest, _) = try time { try test.fields.values(of: ids).count }
+            print("SPEED fill in \(count) columns: typical \(typical) ms, slowest \(slowest) ms")
+            #expect(typical < Self.limit)
+        }
+        let start = ContinuousClock.now
+        try test.fields.delete(#require(fields.first { $0.type == .text }).id)
+        print("SPEED delete a text column: \(Int((ContinuousClock.now - start) / .milliseconds(1))) ms")
+    }
+
     @Test func findingANameIsQuickerThanTyping() throws {
         let test = try TestDatabase()
         try SampleData.generate(count: 10_000, into: test.database)

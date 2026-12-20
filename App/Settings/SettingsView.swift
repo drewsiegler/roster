@@ -8,6 +8,7 @@ struct SettingsView: View {
             TabView {
                 Tab("Security", systemImage: "lock") { SecuritySettingsView() }
                 Tab("Lists", systemImage: "list.bullet") { ListSettingsView() }
+                Tab("Columns", systemImage: "tablecells") { ColumnSettingsView() }
                 Tab("Ladders", systemImage: "stairs") { LadderSettingsView() }
                 Tab("Link Types", systemImage: "link") { LinkTypeSettingsView() }
                 Tab("Backups", systemImage: "externaldrive") { BackupSettingsView() }

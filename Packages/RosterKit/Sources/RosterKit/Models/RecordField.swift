@@ -54,4 +54,31 @@ public enum RecordField: String, CaseIterable, Codable, Sendable {
         default: rawValue
         }
     }
+
+    /// What its column is called. Drew's own columns can't use these names.
+    public var title: String {
+        switch self {
+        case .name: "Name"
+        case .sortName: "Sort Name"
+        case .pronouns: "Pronouns"
+        case .category: "Category"
+        case .status: "Status"
+        case .engagement: "Engagement"
+        case .tags: "Tags"
+        case .email: "Email"
+        case .phone: "Phone"
+        case .website: "Website"
+        case .address: "Address"
+        case .startsAt: "Starts"
+        case .endsAt: "Ends"
+        case .kind: "Kind"
+        case .createdAt: "Added"
+        case .updatedAt: "Changed"
+        case .archivedAt: "Archived"
+        case .lastContact: "Last Contact"
+        case .followUpOn: "Follow-up"
+        case .followUpNote: "Follow-up Note"
+        case .touchedAt: "Touched"
+        }
+    }
 }

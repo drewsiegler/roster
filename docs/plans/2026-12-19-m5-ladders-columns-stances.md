@@ -143,7 +143,7 @@ Tests: LadderTests, FieldRepositoryTests, FieldValueTests, StanceTests, ColumnQu
 
 - [ ] **Step 1: Failing tests** in `LadderSettingsTests`: each change with the main window open, and the table, chips, menus, filter and Going Cold follow; the question when a level is in use; a name typed and not finished when Roster locks; keyboard only; no level names in the menu bar; both filter groups, and Clear.
 - [ ] **Step 2:** FAIL. **Step 3:** Implement. **Step 4:** PASS. **Step 5:** Draw it and look at it. Update SPEC, run all checks, commit, push.
-- [ ] **Drew tries Part 1:** rename a level; add one in the middle and see people keep theirs; remove one that's in use; move an org from Partner to Adversary in one step, then find it with "Adversary or stronger".
+- [x] **Drew tries Part 1:** rename a level; add one in the middle and see people keep theirs; remove one that's in use; move an org from Partner to Adversary in one step, then find it with "Adversary or stronger".
 
 # Part 2: Your own columns
 
@@ -163,12 +163,12 @@ Tests: LadderTests, FieldRepositoryTests, FieldValueTests, StanceTests, ColumnQu
 - Deleting a column uses `SearchIndex.deleteInBulk`.
 - The list shows before the values arrive. Only columns in sight are read.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
   - `FieldValueTests`: each type read, shown and sorted; "1,234.5" in US and German regions; nonsense refused.
   - `FieldRepositoryTests`: each change and refusal; a column for people doesn't show on orgs; undo after the column, the choice or the record is gone; deleting a column leaves no words in the index's own storage; text columns are searched.
   - `ColumnQueryTests`: sorting and each filter on each type; filters together; old layouts open; a layout with a deleted column.
   - `PerformanceTests`: with 10,000 records and 8 filled columns, the list, a sort and a filter each take under 100 ms, and the columns in sight arrive within 100 ms more.
-- [ ] **Step 2:** FAIL. **Step 3:** Implement, with fake columns in `SampleData`. **Step 4:** PASS. **Step 5:** Commit.
+- [x] **Step 2:** FAIL. **Step 3:** Implement, with fake columns in `SampleData`. **Step 4:** PASS. **Step 5:** Commit.
 
 ### Task 4: Making, showing and editing columns
 
@@ -178,15 +178,15 @@ Tests: LadderTests, FieldRepositoryTests, FieldValueTests, StanceTests, ColumnQu
 - **In the detail column:** all of Drew's columns for the kind, after the built-in fields.
 - Something that isn't a number doesn't get saved. The old value comes back, with a line that says why.
 
-- [ ] **Step 1: Failing tests** in `ColumnTests` (making, showing, hiding, moving, deleting, widths and sort remembered, every kind, keyboard only, names nowhere in the menu bar) and `CustomFieldTests` (each type in the table and the detail column, Tab from cell to cell, undo, locking and switching records while typing, two records with the same column, a column deleted while its cell is open).
-- [ ] **Step 2:** FAIL. **Step 3:** Implement. **Step 4:** PASS. **Step 5:** Draw it and look at it. Commit.
+- [x] **Step 1: Failing tests** in `ColumnTests` (making, showing, hiding, moving, deleting, widths and sort remembered, every kind, keyboard only, names nowhere in the menu bar) and `CustomFieldTests` (each type in the table and the detail column, Tab from cell to cell, undo, locking and switching records while typing, two records with the same column, a column deleted while its cell is open).
+- [x] **Step 2:** FAIL. **Step 3:** Implement. **Step 4:** PASS. **Step 5:** Draw it and look at it. Commit.
 
 ### Task 5: Filtering by columns
 
 - **Filter…** in the filter bar and the View menu opens a sheet: choose a column, then its values, blank, or not blank. Each filter shows as a chip under the search field, with a button that takes it off. Clear takes them all off.
 
-- [ ] **Step 1: Failing tests** in `FilterTests`: one and several filters; taking one off; another kind's list doesn't keep them; Back brings them back; the column or the choice is deleted while it's filtering; keyboard only.
-- [ ] **Step 2:** FAIL. **Step 3:** Implement. **Step 4:** PASS. **Step 5:** Draw it and look at it. Update SPEC, run all checks, commit, push.
+- [x] **Step 1: Failing tests** in `FilterTests`: one and several filters; taking one off; another kind's list doesn't keep them; Back brings them back; the column or the choice is deleted while it's filtering; keyboard only.
+- [x] **Step 2:** FAIL. **Step 3:** Implement. **Step 4:** PASS. **Step 5:** Draw it and look at it. Update SPEC, run all checks, commit, push.
 - [ ] **Drew tries Part 2:** add a "Neighborhood" choice column, fill it in for a few people, sort and filter by it; add a number and a checkbox column; type in one, lock, and see it kept; rename a choice; delete a column.
 
 # Part 3: Stances and the Spectrum

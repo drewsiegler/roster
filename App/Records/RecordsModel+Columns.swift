@@ -37,26 +37,33 @@ extension RecordsModel.Section {
 
     /// Drew's layout, made to fit the columns there are now. Columns that were added later go last, hidden.
     ///
-    /// - Parameter saved: Nil for the layout the list starts with.
-    func layout(saved: TableLayout?) -> TableLayout {
-        func column(_ field: RecordField) -> TableLayout.Column {
-            .init(id: field.rawValue, width: field.columnWidth, isVisible: saved == nil && shownAtFirst.contains(field))
+    /// - Parameters:
+    ///   - saved: Nil for the layout the list starts with.
+    ///   - fields: The columns Drew added. Only the list of their own kind has them.
+    func layout(saved: TableLayout?, fields: [CustomField] = []) -> TableLayout {
+        var all = columns.map { TableLayout.Column(id: .field($0), width: $0.columnWidth, isVisible: saved == nil && shownAtFirst.contains($0)) }
+        if case .kind(let kind) = self {
+            all += fields.filter { $0.kind == kind }.map { .init(id: .custom($0.id), width: $0.type.columnWidth, isVisible: false) }
         }
-        var left = columns
+        var left = all
         var layout = TableLayout(columns: [], sort: saved?.sort ?? sortAtFirst)
         for var column in saved?.columns ?? [] {
-            guard let index = left.firstIndex(where: { $0.rawValue == column.id }) else { continue }
+            guard let index = left.firstIndex(where: { $0.id == column.id }) else { continue }
             column.width = min(max(column.width, 50), 2000)
             // A list without names would be unreadable.
-            if left.remove(at: index) == .name { column.isVisible = true }
+            if left.remove(at: index).id == .field(.name) { column.isVisible = true }
             layout.columns.append(column)
         }
-        layout.columns += left.map(column)
-        if !columns.contains(layout.sort.field) { layout.sort = sortAtFirst }
+        layout.columns += left
+        if !all.contains(where: { $0.id == layout.sort.column }) { layout.sort = sortAtFirst }
         return layout
     }
 }
 
-extension TableLayout.Column {
-    var field: RecordField? { RecordField(rawValue: id) }
+/// Shorter for Roster's own fields.
+extension RecordsModel {
+    func setColumn(_ field: RecordField, isVisible: Bool) { setColumn(.field(field), isVisible: isVisible) }
+    func text(of field: RecordField, in record: Record) -> String { text(of: .field(field), in: record) }
+    func type(_ text: String, in field: RecordField, of id: String) { type(text, in: .field(field), of: id) }
+    func discardDraft(of field: RecordField, in id: String) { discardDraft(of: .field(field), in: id) }
 }

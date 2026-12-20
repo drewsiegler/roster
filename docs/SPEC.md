@@ -294,6 +294,27 @@ Changing a ladder never changes which level a record is on, except the records o
 - No two levels of a kind share a name, orgs' two ladders included, because one menu lists both.
 - The Going Cold setting stays on its level. If that level is removed, it moves to the next one up, or to the top one. A list that was filtered by it isn't filtered anymore.
 
+**Drew's own columns** (custom fields)
+
+| type | in the table | sorts |
+|---|---|---|
+| Text, Web Address | typed in place | by the alphabet |
+| Long Text | typed in a popover | by the alphabet |
+| Number | typed in place, on the right | by size |
+| Date | a calendar (in the detail column it can be typed too) | by date |
+| Checkbox | a double-click ticks it | ticked first |
+| Choice | a menu | in the order Drew put the choices in |
+| Multiple Choices | a list of checkboxes | in that order, by the first one ticked, then the next |
+
+- A column belongs to one kind of record. Two columns of a kind can't share a name, and neither can one of Drew's and one of Roster's.
+- The type can't change once the column is made, except between Text and Long Text.
+- Choices can be added, renamed, reordered and removed. Records keep a choice's ID, so renaming one doesn't touch them. Removing one that's in use asks first.
+- Deleting a column asks first, says how many records have something in it, and can't be undone. Older backups still have it. It leaves none of its words in the search index.
+- An unticked checkbox is the same as a blank one. In every other type, blanks sort last, both ways.
+- Numbers and dates are typed and shown the way the Mac's region writes them, with nothing between thousands, so 1987 stays 1987. Something that isn't a number or a date isn't saved: the old value comes back, with a line that says why.
+- A web address is plain text, like Website. Roster doesn't open web pages.
+- Names of columns and choices are private. They're never in the menu bar, a window title or the name of an undo step.
+
 **Stance scale.** This is fixed and follows the spectrum of allies:
 
 | level | label |
@@ -356,15 +377,16 @@ This column is the spreadsheet.
 - **Columns.**
   - the built-in fields that apply to the kind
   - Last contact, Follow-up, Engagement and Tags
-  - every custom field
+  - every column Drew has made. A new one shows at the end right away. The list shows first, and Drew's columns fill in right after.
   - optional "Stance: ‹issue›" columns, picked from the column menu
+- **Making columns.** **New Column…** and **Edit Columns…** are in the Records menu and in the menu from right-clicking the header. That header menu also shows and hides columns. View → Columns has only Roster's own, because the menu bar can't be hidden from a screen share.
 - **Sorting and layout.** Any column can be sorted. For orgs, Engagement sorts from Lead adversary to Core partner, with orgs that have no level between the two sides. Which columns show, their order and their widths are remembered per kind, in the encrypted database. The Archive and each smart list have a layout of their own, and all tags share one. In Last Contact, never contacted sorts as the longest ago.
 - **Editing in place.**
   - Return or a double-click edits a text cell.
   - Tab moves to the next cell, and Esc cancels.
-  - Choice, date and tag cells open pickers.
+  - Choice, date and tag cells open pickers, and so do several choices and long text.
   - While a cell is being edited, rows stay where they are.
-- **Undo.** ⌘Z undoes edits, engagement, tag and link changes, archiving, log entries and follow-ups. In text, deleting is a step of its own, so ⌘Z after it brings back what was deleted. Locking empties the undo history, and so do deleting forever and adding or removing a ladder level.
+- **Undo.** ⌘Z undoes edits (in Drew's columns too), engagement, tag and link changes, archiving, log entries and follow-ups. Changes to the columns themselves aren't undone. In text, deleting is a step of its own, so ⌘Z after it brings back what was deleted. Locking empties the undo history, and so do deleting forever, adding or removing a ladder level, and deleting a column.
 - **Filter bar** above the table:
   - text search (FTS)
   - tag
@@ -373,6 +395,7 @@ This column is the spreadsheet.
   - stance on an issue
   - has an overdue follow-up (also in the View menu)
   - include archived (also in the View menu)
+  - **Filter…** (also in the View menu), for Drew's columns, engagement and tags: choose a column, then what it has. Choices and checkboxes filter by value, and any column by blank or not blank. Each column has one filter, and they add up. Each one on Drew's columns shows under the search field, with a button that takes it off. Number and date ranges can come later.
 - **Bulk actions** for the selected rows, in the context menu and the Records menu:
   - Add tag
   - Link to… If some are already linked that way, they stay as they are and the rest are linked.
@@ -391,7 +414,7 @@ This column is the spreadsheet.
   - follow-up chip, red when overdue
   - last contact, or "Never contacted" for people and orgs
 - **Follow-up.** Its date, its note and **Done**. Without one, **Set Follow-up…**.
-- **Fields.** Built-in and custom fields, edited in place.
+- **Fields.** Built-in fields, and then all of Drew's columns for the kind, edited in place. Space ticks a checkbox.
 - **Links.**
   - Grouped by label as read from this record, for example "member of: Tenants United (co-chair)".
   - Current links come first, and past ones are collapsed.
@@ -469,7 +492,7 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
 - **Lists:** the going-cold thresholds.
 - **Ladders:** the people ladder and both org ladders, strongest at the top, with how many records are on each level. Names are edited in place, and levels can be added anywhere or removed (§4).
 - **Link Types:** add, rename or hide, and delete the ones Drew added that no link uses.
-- **Custom Fields:** also editable from the table's column menu.
+- **Columns:** every column Drew has made, for each kind: add, rename, reorder, show or hide, and delete. Their order here is their order in the detail column. Records → Edit Columns… opens the same list.
 - **Obsidian:** the vault folder.
 - **Backups:** when the last one was made, how many days to keep, Back Up Now, Show in Finder, Export Encrypted Backup…, Restore from Backup….
 
@@ -639,7 +662,7 @@ Each milestone ends with its acceptance criteria demonstrated, `swift test` pass
   - A follow-up appears in the Follow-ups list and clears when marked Done.
 
 ### M5: Ladders, custom fields and stances
-- [ ] Editable engagement ladders, and the adversarial ladder for orgs
+- [x] Editable engagement ladders, and the adversarial ladder for orgs
 - [ ] Custom fields: the definitions UI, table columns, editing in the detail column, filtering and sorting
 - [ ] Issues and stances with history; stance columns in tables; the Spectrum view with drag
 - **Accept:**
@@ -723,5 +746,8 @@ Each milestone ends with its acceptance criteria demonstrated, `swift test` pass
 **Decided 2026-12-19, with the ladders, columns and stances plan**
 
 25. **Removing a ladder level asks where its records go,** and adding or removing one clears the undo history.
+26. **A column's type can't change once it's made,** except between Text and Long Text.
+27. **Deleting a column can't be undone.** It asks first, and clears the undo history.
+28. **Columns filter by value or by blank,** and ranges of numbers and dates can come later.
 
 Nothing is open right now.

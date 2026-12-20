@@ -22,9 +22,10 @@ struct RecordTable: NSViewRepresentable {
         guard section == records.section else { return }
         controller.update(.init(
             rows: records.rows, section: section, query: records.rowsQuery, columns: records.layout.columns, sort: records.sort,
-            selection: records.selection, levels: records.levels))
+            selection: records.selection, levels: records.levels, fields: records.fields, values: records.values))
         // Not during a SwiftUI update, because it moves the keyboard and changes the model.
         if records.recordToName != nil { Task { controller.nameNewRecord() } }
+        if records.columnToReveal != nil { Task { controller.revealNewColumn() } }
     }
 
     static func dismantleNSView(_ view: NSScrollView, coordinator: RecordTableController) { coordinator.close() }

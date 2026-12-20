@@ -22,6 +22,9 @@ extension RecordsModel {
         case log(Logging)
         case editActivity
         case deleteEntry(Interaction)
+        case newColumn(ColumnDraft)
+        case editColumns(ColumnsModel)
+        case filter(FilterEntry)
 
         var id: String {
             switch self {
@@ -41,6 +44,9 @@ extension RecordsModel {
             case .log: "log"
             case .editActivity: "edit activity"
             case .deleteEntry: "delete entry"
+            case .newColumn: "new column"
+            case .editColumns: "edit columns"
+            case .filter: "filter"
             }
         }
     }
@@ -54,6 +60,9 @@ extension RecordsModel.Sheet {
         case .link(let linking): linking.forget()
         case .setFollowUp(let entry): entry.forget()
         case .log(let logging): logging.forget()
+        case .newColumn(let draft): draft.forget()
+        case .editColumns(let columns): columns.forget()
+        case .filter(let entry): entry.forget()
         default: break
         }
     }
@@ -93,6 +102,9 @@ struct SheetView: View {
             ConfirmationView(title: "Delete “\(entry.title)”?", action: "Delete Entry") { records.delete(entry) } details: {
                 Text("It comes off everyone who was there: \(entry.participants.shortList(limit: 4)).")
             }
+        case .newColumn(let draft): ColumnEditor(records: records, draft: draft)
+        case .editColumns(let columns): EditColumnsView(records: records, columns: columns)
+        case .filter(let entry): FilterView(records: records, entry: entry)
         }
     }
 }

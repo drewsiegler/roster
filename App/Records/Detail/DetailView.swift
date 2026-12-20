@@ -17,12 +17,13 @@ struct DetailView: View {
     }
 }
 
+/// What has the cursor in the detail column.
+enum DetailFocus: Hashable { case field(ColumnID), notes }
+
 private struct RecordDetailView: View {
     let records: RecordsModel
     let record: Record
-    @FocusState private var focus: Focus?
-
-    private enum Focus: Hashable { case field(RecordField), notes }
+    @FocusState private var focus: DetailFocus?
 
     var body: some View {
         Form {
@@ -34,10 +35,16 @@ private struct RecordDetailView: View {
                 FollowUpRow(records: records, record: record, leaveTextField: leaveTextField)
                 if record.row.followUpOn != nil {
                     TextField("About", text: text(.followUpNote), axis: .vertical)
-                        .focused($focus, equals: .field(.followUpNote))
+                        .focused($focus, equals: .field(.field(.followUpNote)))
                         .onSubmit { records.saveDrafts() }
                 }
                 ForEach(RecordField.fields(for: record.kind).filter(isShown), id: \.self) { row($0) }
+            }
+            let fields = records.fields(of: record.kind)
+            if !fields.isEmpty {
+                Section {
+                    ForEach(fields) { CustomFieldRow(records: records, record: record, field: $0, focus: $focus, leaveTextField: leaveTextField) }
+                }
             }
             if record.kind != .event { LinksSection(records: records) }
             ActivitySection(records: records, recordID: record.id)
@@ -76,7 +83,7 @@ private struct RecordDetailView: View {
                     .labelsHidden()
                     .font(.title2.bold())
                     .textFieldStyle(.plain)
-                    .focused($focus, equals: .field(.name))
+                    .focused($focus, equals: .field(.field(.name)))
                     .onSubmit { records.saveDrafts() }
             }
             let level = records.levels[record.kind]?.first { $0.rank == record.engagementRank }
@@ -144,7 +151,7 @@ private struct RecordDetailView: View {
 
     private func textField(_ field: RecordField) -> some View {
         TextField(field.title, text: text(field))
-            .focused($focus, equals: .field(field))
+            .focused($focus, equals: .field(.field(field)))
             .onSubmit { records.saveDrafts() }
     }
 

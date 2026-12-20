@@ -16,15 +16,17 @@ extension RecordTableController: NSTextFieldDelegate {
         edit(.name, row: row, isNewRecord: true)
     }
 
-    func edit(_ field: RecordField, row: Int, isNewRecord: Bool = false) {
-        let column = table.column(withIdentifier: .init(field.rawValue))
-        guard column >= 0, content.rows.indices.contains(row), content.rows[row].hasTextCell(field) else { return }
+    func edit(_ field: RecordField, row: Int, isNewRecord: Bool = false) { edit(.field(field), row: row, isNewRecord: isNewRecord) }
+
+    func edit(_ id: ColumnID, row: Int, isNewRecord: Bool = false) {
+        let column = table.column(withIdentifier: .init(id.rawValue))
+        guard column >= 0, content.rows.indices.contains(row), hasTextCell(id, content.rows[row]) else { return }
         // Only one record is ever edited, however many were selected.
         table.selectRowIndexes([row], byExtendingSelection: false)
         table.scrollRowToVisible(row)
         table.scrollColumnToVisible(column)
-        guard let text = textField(row: row, field: field) else { return }
-        editing = Editing(id: content.rows[row].id, row: row, field: field, isNewRecord: isNewRecord)
+        guard let text = textField(row: row, id) else { return }
+        editing = Editing(id: content.rows[row].id, row: row, column: id, isNewRecord: isNewRecord)
         text.isEditable = true
         text.delegate = self
         table.editColumn(column, row: row, with: nil, select: true)
@@ -32,8 +34,8 @@ extension RecordTableController: NSTextFieldDelegate {
     }
 
     func controlTextDidChange(_ notification: Notification) {
-        guard let editing, let text = textField(row: editing.row, field: editing.field) else { return }
-        records?.type(text.currentEditor()?.string ?? text.stringValue, in: editing.field, of: editing.id)
+        guard let editing, let text = textField(row: editing.row, editing.column) else { return }
+        records?.type(text.currentEditor()?.string ?? text.stringValue, in: editing.column, of: editing.id)
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
@@ -53,6 +55,10 @@ extension RecordTableController: NSTextFieldDelegate {
         if isClicking() { holdRows() }
         records?.saveDrafts()
         stopEditing()
+        if let values = records?.values {
+            content.values = values
+            pending?.values = values
+        }
         if let saved = records?.detail?.row, saved.id == editing.id, saved != content.rows[editing.row] {
             content.rows[editing.row] = saved
             // Whatever came in before the save is out of date, and newer rows are on their way.
@@ -65,18 +71,18 @@ extension RecordTableController: NSTextFieldDelegate {
 
     private func moveEditor(by step: Int) {
         guard let editing else { return }
-        let fields = table.tableColumns.filter { !$0.isHidden }.compactMap(field).filter(content.rows[editing.row].hasTextCell)
-        guard let index = fields.firstIndex(of: editing.field) else { return }
+        let columns = table.tableColumns.filter { !$0.isHidden }.compactMap(id).filter { hasTextCell($0, content.rows[editing.row]) }
+        guard let index = columns.firstIndex(of: editing.column) else { return }
         isMovingEditor = true
         table.window?.makeFirstResponder(table)
-        edit(fields[(index + step + fields.count) % fields.count], row: editing.row)
+        edit(columns[(index + step + columns.count) % columns.count], row: editing.row)
         isMovingEditor = false
         if self.editing == nil { showPending() }
     }
 
     private func cancelEditing() {
         guard let editing else { return }
-        records?.discardDraft(of: editing.field, in: editing.id)
+        records?.discardDraft(of: editing.column, in: editing.id)
         stopEditing()
         redraw(editing.row)
         showPending()
@@ -92,7 +98,7 @@ extension RecordTableController: NSTextFieldDelegate {
     func stopEditing() {
         guard let editing else { return }
         self.editing = nil
-        guard let text = textField(row: editing.row, field: editing.field) else { return }
+        guard let text = textField(row: editing.row, editing.column) else { return }
         if text.currentEditor() != nil {
             text.abortEditing()
             table.window?.makeFirstResponder(table)
@@ -101,8 +107,16 @@ extension RecordTableController: NSTextFieldDelegate {
         text.delegate = nil
     }
 
-    private func textField(row: Int, field: RecordField) -> NSTextField? {
-        let column = table.column(withIdentifier: .init(field.rawValue))
+    private func hasTextCell(_ id: ColumnID, _ record: RecordRow) -> Bool {
+        switch id {
+        case .field(let field): record.hasTextCell(field)
+        case .custom(let id): custom(id).map { $0.kind == record.kind && $0.type.isTypedInPlace } ?? false
+        case .stance: false
+        }
+    }
+
+    private func textField(row: Int, _ id: ColumnID) -> NSTextField? {
+        let column = table.column(withIdentifier: .init(id.rawValue))
         guard column >= 0 else { return nil }
         return (table.view(atColumn: column, row: row, makeIfNecessary: true) as? RecordCellView)?.textField
     }

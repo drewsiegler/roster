@@ -82,6 +82,36 @@ public enum SampleData {
         }
     }
 
+    /// Fills in one column of each type for every person and org. Columns that are there already are used again.
+    public static func addColumns(to database: AppDatabase) throws {
+        var random = Generator()
+        let repository = FieldRepository(database)
+        func some(_ count: Int) -> String { (0..<count).map { _ in words.randomElement(using: &random)! }.joined(separator: " ") }
+        for kind in [RecordKind.person, .org] {
+            for type in FieldType.allCases {
+                let name = "Sample \(type.rawValue)"
+                let choices = type.hasChoices ? ["North", "East", "South", "West", "Downtown"].map { CustomField.Choice(name: $0) } : []
+                let field = try repository.fields().first { $0.kind == kind && $0.name == name }
+                    ?? repository.save(CustomField(kind: kind, name: name, type: type, choices: choices))
+                try database.pool.write { db in
+                    let insert = try db.makeStatement(sql: "INSERT OR REPLACE INTO fieldValue (recordId, fieldId, value) VALUES (?, ?, ?)")
+                    for id in try String.fetchAll(db, sql: "SELECT id FROM record WHERE kind = ?", arguments: [kind]) {
+                        let value: String? = switch type {
+                        case .text: some(2)
+                        case .longText: some(20)
+                        case .number: String(Int.random(in: 0...500, using: &random))
+                        case .date: Timestamp.day(from: .now.addingTimeInterval(-Double.random(in: 0...(900 * 86_400), using: &random)))
+                        case .checkbox: "1"
+                        case .choice, .multiChoice: field.value(choosing: field.choices.filter { _ in Bool.random(using: &random) }.map(\.id))
+                        case .url: "https://example.org/\(some(1))"
+                        }
+                        if let value { try insert.execute(arguments: [id, field.id, value]) }
+                    }
+                }
+            }
+        }
+    }
+
     /// Most people are in an org, and the first org has 300 members.
     private static func addLinks(between made: [RecordKind: [String]], createdAt: String, _ random: inout Generator, _ db: Database) throws {
         let insert = try db.makeStatement(

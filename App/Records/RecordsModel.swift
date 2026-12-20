@@ -49,8 +49,16 @@ final class RecordsModel {
     private(set) var overdueCount = 0
     private(set) var tags: [TagUse] = []
     private(set) var levels: [RecordKind: [EngagementLevel]] = [:]
+    /// The columns Drew added, for every kind.
+    private(set) var fields: [CustomField] = []
+    /// What's in the ones that show, by column ID and then by record ID.
+    private(set) var values: [String: [String: String]] = [:]
+    /// What the open record has in all of them, by column ID.
+    private(set) var detailValues: [String: String] = [:]
     /// The current list's columns and sort order.
     private(set) var layout = TableLayout(columns: [])
+    /// Goes up when another list's layout changes.
+    private var otherLayoutChanges = 0
     /// The selected record, if exactly one is selected.
     private(set) var detail: Record?
     /// The open record's links.
@@ -66,6 +74,8 @@ final class RecordsModel {
     var history = History()
     /// A record that was just added, until the table starts editing its name.
     var recordToName: String?
+    /// A column that was just added, until the table has scrolled to it.
+    var columnToReveal: ColumnID?
     /// What the window is asking.
     var sheet: Sheet? {
         didSet { if let oldValue, sheet != oldValue { sheetClosed(oldValue) } }
@@ -76,7 +86,7 @@ final class RecordsModel {
     private struct DraftKey: Hashable {
         var recordID: String
         /// Nil for the notes.
-        var field: RecordField?
+        var column: ColumnID?
     }
 
     /// What's been typed but not saved.
@@ -99,7 +109,9 @@ final class RecordsModel {
     @ObservationIgnored let linkRepository: LinkRepository
     @ObservationIgnored let interactions: InteractionRepository
     @ObservationIgnored let logDrafts: DraftRepository
+    @ObservationIgnored let fieldRepository: FieldRepository
     /// For Settings.
+    @ObservationIgnored let columnSettings = ColumnsModel()
     @ObservationIgnored let linkTypes: LinkTypesModel
     @ObservationIgnored let ladders: LaddersModel
     /// Saves a Going Cold level that moved along with its ladder.
@@ -119,6 +131,9 @@ final class RecordsModel {
     @ObservationIgnored private var detailTask: Task<Void, Never>?
     @ObservationIgnored private var linksTask: Task<Void, Never>?
     @ObservationIgnored private var notesTask: Task<Void, Never>?
+    @ObservationIgnored private var valuesTask: Task<Void, Never>?
+    /// The IDs of Drew's columns that `values` has.
+    @ObservationIgnored private var shownFields: Set<String> = []
     @ObservationIgnored private var overdueTask: Task<Void, Never>?
     /// For the sidebar's tags and counts, and for a new day.
     @ObservationIgnored private var otherTasks: [Task<Void, Never>] = []
@@ -140,10 +155,12 @@ final class RecordsModel {
         linkRepository = LinkRepository(database)
         interactions = InteractionRepository(database)
         logDrafts = DraftRepository(database)
+        fieldRepository = FieldRepository(database)
         linkTypes = LinkTypesModel(linkRepository)
         ladders = LaddersModel(LadderRepository(database))
         tagRepository = TagRepository(database)
         layouts = LayoutRepository(database)
+        loadFields()
         loadLayout()
         loadLevels()
         ladders.onChange = { [weak self] in self?.laddersChanged($0) }
@@ -170,7 +187,7 @@ final class RecordsModel {
         keepLogDraft()
         ladders.close()
         isClosed = true
-        for task in [searchTask, rowsTask, detailTask, linksTask, notesTask, layoutTask, overdueTask].compactMap(\.self) + otherTasks { task.cancel() }
+        for task in [searchTask, rowsTask, detailTask, linksTask, notesTask, valuesTask, layoutTask, overdueTask].compactMap(\.self) + otherTasks { task.cancel() }
         undoManager = nil
         drafts = [:]
         newRecord = nil
@@ -191,6 +208,10 @@ final class RecordsModel {
         overdueCount = 0
         tags = []
         levels = [:]
+        fields = []
+        values = [:]
+        detailValues = [:]
+        columnSettings.forget()
         problem = nil
         sheet = nil
     }
@@ -239,7 +260,7 @@ final class RecordsModel {
         var query = query
         query.smartList = smartList
         if query.overdueOn != nil { query.overdueOn = today }
-        query.needsLastContact = layout.columns.contains { $0.field == .lastContact && $0.isVisible }
+        query.needsLastContact = layout.columns.contains { $0.id == .field(.lastContact) && $0.isVisible }
         return query
     }
 
@@ -276,9 +297,12 @@ final class RecordsModel {
         let coldRank = coldLevel?.rank
         loadLevels()
         guard let change else { return }
-        // Their steps hold the old numbers, and so does the list in that sheet.
+        // Their steps hold the old numbers, and so do the lists in these sheets.
         undoManager?.removeAllActions()
-        if case .setEngagement = sheet { sheet = nil }
+        switch sheet {
+        case .setEngagement, .filter: sheet = nil
+        default: break
+        }
         // The list catches up by itself in a moment, but until then it would show the wrong levels.
         rows = rows.map { row in
             var row = row
@@ -322,11 +346,13 @@ final class RecordsModel {
     /// How many filters are on, not counting the search.
     var filterCount: Int {
         [query.tagID != plainQuery.tagID, query.engagement != nil, isOnlyOverdue, query.scope != plainQuery.scope].count(where: \.self)
+            + query.fieldFilters.count
     }
 
     /// True if a filter may be why nothing is showing.
     var hidesMatches: Bool {
         !query.searchText.isEmpty || query.tagID != plainQuery.tagID || query.engagement != nil || isOnlyOverdue
+            || !query.fieldFilters.isEmpty
     }
 
     func clearFilters() {
@@ -398,15 +424,21 @@ final class RecordsModel {
             if links != self.links { self.links = links }
             let activity = try record.map { try interactions.interactions(of: $0.id) } ?? []
             if activity != self.activity { self.activity = activity }
+            let values = try record.map { try fieldRepository.values(ofRecord: $0.id) } ?? [:]
+            if values != detailValues { detailValues = values }
+            // The table's own values come a moment later, and until then a cell would show what it had before.
+            guard let record else { return }
+            for id in shownFields where self.values[id] != nil && self.values[id]?[record.id] != values[id] { self.values[id]?[record.id] = values[id] }
         }
     }
 
     // MARK: Columns
 
-    func setColumn(_ field: RecordField, isVisible: Bool) {
-        guard field != .name, let index = layout.columns.firstIndex(where: { $0.field == field }) else { return }
+    func setColumn(_ column: ColumnID, isVisible: Bool) {
+        guard column != .field(.name), let index = layout.columns.firstIndex(where: { $0.id == column }) else { return }
         layout.columns[index].isVisible = isVisible
         layoutChanged()
+        observeValues()
         query = upToDate(query)
     }
 
@@ -422,7 +454,66 @@ final class RecordsModel {
     private func loadLayout() {
         var saved: TableLayout?
         attempt(Problem.reading) { saved = try layouts.layout(for: section.list) }
-        layout = section.layout(saved: saved)
+        layout = section.layout(saved: saved, fields: fields)
+        observeValues()
+    }
+
+    /// Whether one of Drew's columns shows in the list of its kind, which may not be the one that's open.
+    func isShown(_ field: CustomField) -> Bool {
+        let list = Section.kind(field.kind)
+        // Read so that a view notices the next one.
+        _ = otherLayoutChanges
+        let layout = section == list ? layout : try? layouts.layout(for: list.list)
+        return layout?.columns.contains { $0.id == .custom(field.id) && $0.isVisible } ?? false
+    }
+
+    func setShown(_ isShown: Bool, _ field: CustomField) {
+        let list = Section.kind(field.kind)
+        guard section != list else { return setColumn(.custom(field.id), isVisible: isShown) }
+        guard !isClosed else { return }
+        attempt(Problem.saving) {
+            var layout = list.layout(saved: try layouts.layout(for: list.list), fields: fields)
+            for index in layout.columns.indices where layout.columns[index].id == .custom(field.id) { layout.columns[index].isVisible = isShown }
+            try layouts.save(layout, for: list.list)
+            otherLayoutChanges += 1
+        }
+    }
+
+    private func loadFields() {
+        attempt(Problem.reading) { fields = try fieldRepository.fields() }
+    }
+
+    /// Catches up with columns that were added, changed or deleted. Whatever points to a column or a choice that's gone
+    /// lets go of it.
+    func fieldsChanged() {
+        guard !isClosed else { return }
+        loadFields()
+        drafts = drafts.filter { key, _ in key.column?.customID.map { field($0) != nil } ?? true }
+        layout = section.layout(saved: layout, fields: fields)
+        observeValues()
+        // It may offer what's gone.
+        if case .filter = sheet { sheet = nil }
+        history.updateQueries(fitted)
+        var query = fitted(query)
+        query.sort = layout.sort
+        self.query = upToDate(query)
+        reloadDetail()
+    }
+
+    private func fitted(_ query: RecordQuery) -> RecordQuery {
+        var query = query
+        query.fieldFilters = query.fieldFilters.compactMap { $0.fitted(to: fields) }
+        return query
+    }
+
+    /// Follows what's in the columns that show.
+    private func observeValues() {
+        let shown = layout.columns.filter(\.isVisible).compactMap(\.id.customID)
+        guard !isClosed, Set(shown) != shownFields else { return }
+        shownFields = Set(shown)
+        valuesTask?.cancel()
+        values = values.filter { shownFields.contains($0.key) }
+        valuesTask = shown.isEmpty ? nil : follow(fieldRepository.observeValues(of: shown)) { $0.values = $1 }
     }
 
     /// Waits a moment before saving, because dragging a column's edge changes its width many times.
@@ -588,8 +679,8 @@ final class RecordsModel {
     // has must never end up in the record that's open now.
 
     /// What a field shows, saved or not.
-    func text(of field: RecordField, in record: Record) -> String {
-        drafts[DraftKey(recordID: record.id, field: field)] ?? saved(field, of: newest(record))
+    func text(of column: ColumnID, in record: Record) -> String {
+        drafts[DraftKey(recordID: record.id, column: column)] ?? saved(column, of: newest(record))
     }
 
     /// A view may still have the record from before the last change.
@@ -597,14 +688,19 @@ final class RecordsModel {
         if let detail, detail.id == record.id { detail } else { record }
     }
 
-    private func saved(_ field: RecordField, of record: Record) -> String {
-        field == .tags ? record.tags.map(\.name).joined(separator: ", ") : record.row[field] ?? ""
+    private func saved(_ column: ColumnID, of record: Record) -> String {
+        switch column {
+        case .field(.tags): record.tags.map(\.name).joined(separator: ", ")
+        case .field(let field): record.row[field] ?? ""
+        case .custom(let id): record.id == detail?.id ? field(id)?.typed(detailValues[id]) ?? "" : ""
+        case .stance: ""
+        }
     }
 
     /// Keeps what's typed in a field until `saveDrafts()`. Tags are separated by commas.
-    func type(_ text: String, in field: RecordField, of id: String) {
+    func type(_ text: String, in column: ColumnID, of id: String) {
         guard !isClosed, let detail, detail.id == id else { return }
-        drafts[DraftKey(recordID: detail.id, field: field)] = text == saved(field, of: detail) ? nil : text
+        drafts[DraftKey(recordID: detail.id, column: column)] = text == saved(column, of: detail) ? nil : text
     }
 
     func notes(of record: Record) -> String {
@@ -618,13 +714,13 @@ final class RecordsModel {
         notesTask?.cancel()
         notesTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(500))
-            if !Task.isCancelled { self?.save { $0.field == nil } }
+            if !Task.isCancelled { self?.save { $0.column == nil } }
         }
     }
 
     /// Forgets what's typed in a field.
-    func discardDraft(of field: RecordField, in id: String) {
-        drafts[DraftKey(recordID: id, field: field)] = nil
+    func discardDraft(of column: ColumnID, in id: String) {
+        drafts[DraftKey(recordID: id, column: column)] = nil
     }
 
     func saveDrafts() {
@@ -639,15 +735,21 @@ final class RecordsModel {
             // If it can't be saved, it stays on screen and the next save tries again.
             attempt(Problem.saving) {
                 do {
-                    if key.field == .tags {
-                        registerUndo("Tags Change", for: try tagRepository.setTags(Tag.names(in: text), of: key.recordID))
-                    } else if let field = key.field {
-                        registerUndo(field.changeName, for: try records.setText(text, of: field, for: [key.recordID]))
-                    } else {
-                        try records.setNotes(text, for: key.recordID)
+                    switch key.column {
+                    case .field(.tags): registerUndo("Tags Change", for: try tagRepository.setTags(Tag.names(in: text), of: key.recordID))
+                    case .field(let field): registerUndo(field.changeName, for: try records.setText(text, of: field, for: [key.recordID]))
+                    case .custom(let id):
+                        guard let field = field(id) else { break }
+                        registerUndo(Self.columnChange, for: try fieldRepository.set(field.stored(text), of: id, for: [key.recordID]))
+                    case .stance: break
+                    case nil: try records.setNotes(text, for: key.recordID)
                     }
                 } catch RecordError.emptyName {
                     // A record has to have a name, so it keeps the one it had.
+                } catch let error as FieldError {
+                    // The old value comes back. This never repeats what was typed, because an alert can show up in a
+                    // screen share for a moment.
+                    problem = error.text
                 }
                 drafts[key] = nil
             }
@@ -688,6 +790,18 @@ final class RecordsModel {
         let database = database
         do {
             try await Task.detached { try SampleData.generate(count: count, into: database) }.value
+        } catch {
+            problem = Problem.saving
+        }
+    }
+
+    /// Adds a column of each type to people and orgs, filled in.
+    func addSampleColumns() async {
+        let database = database
+        do {
+            try await Task.detached { try SampleData.addColumns(to: database) }.value
+            fieldsChanged()
+            for field in fields(of: .person) { setShown(true, field) }
         } catch {
             problem = Problem.saving
         }

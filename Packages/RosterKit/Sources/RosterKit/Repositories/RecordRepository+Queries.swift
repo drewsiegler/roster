@@ -1,3 +1,4 @@
+import Foundation
 import GRDB
 
 extension RecordRepository {
@@ -10,6 +11,7 @@ extension RecordRepository {
         var tables = ["record", "recordTag", "tag"]
         if !query.searchText.isEmpty { tables += ["searchEntry", "fieldValue", "interaction", "interactionParticipant"] }
         if query.readsLog { tables += ["interaction", "interactionParticipant"] }
+        if query.readsFields { tables += ["fieldValue", "fieldDefinition"] }
         return database.observe(tables) { try Self.fetchRows($0, query) }
     }
 
@@ -35,7 +37,8 @@ extension RecordRepository {
 
     private static func fetchRows(_ db: Database, _ query: RecordQuery) throws -> [RecordRow] {
         let lastContact = query.readsLog ? try LastContact.all(db) : [:]
-        let (sql, arguments) = statement(for: query, lastContact)
+        let fields = query.readsFields ? try FieldRepository.fetchFields(db) : []
+        let (sql, arguments) = statement(for: query, lastContact, fields)
         var rows: [RecordRow] = []
         let cursor = try Row.fetchCursor(db, sql: sql, arguments: arguments)
         while let row = try cursor.next() {
@@ -44,7 +47,7 @@ extension RecordRepository {
             rows.append(record)
         }
         try RecordRow.addTags(to: &rows, db)
-        switch query.sort.field {
+        switch query.sort.column.field {
         // Someone who was never contacted counts as the longest ago.
         case .lastContact: return sorted(rows, by: { $0.lastContactAt ?? "" }, ascending: query.sort.ascending)
         case .touchedAt: return sorted(rows, by: \.touchedAt, ascending: query.sort.ascending)
@@ -62,15 +65,16 @@ extension RecordRepository {
     }
 
     /// - Parameter lastContact: By record ID. Only needed for lists that depend on it.
-    private static func statement(for query: RecordQuery, _ lastContact: [String: String]) -> (sql: String, arguments: StatementArguments) {
+    private static func statement(for query: RecordQuery, _ lastContact: [String: String], _ fields: [CustomField])
+    -> (sql: String, arguments: StatementArguments) {
         var conditions: [String] = []
         var arguments: StatementArguments = [:]
-        var search = ""
+        var tables: [String] = []
 
         // Nil when the text has no letters or digits, and then everything matches.
         if let pattern = FTS5Pattern(matchingAllPrefixesIn: query.searchText.replacing("\0", with: " ")) {
             // Matches are compared by number, not by ID. With 10,000 records that's a third faster.
-            search = "WITH hit AS MATERIALIZED (SELECT rowid AS id FROM searchIndex WHERE searchIndex MATCH :pattern) "
+            tables.append("hit AS MATERIALIZED (SELECT rowid AS id FROM searchIndex WHERE searchIndex MATCH :pattern)")
             conditions.append("""
                 ((SELECT id FROM searchEntry WHERE source = 'record' AND sourceId = record.id) IN (SELECT id FROM hit)
                 OR record.id IN (
@@ -108,6 +112,22 @@ extension RecordRepository {
             conditions.append("record.followUpOn < :overdue")
             arguments += ["overdue": day]
         }
+        for (index, filter) in query.fieldFilters.enumerated() {
+            let field = "SELECT recordId FROM fieldValue WHERE fieldId = :field\(index)"
+            arguments += ["field\(index)": filter.fieldID]
+            switch filter {
+            case .isBlank: conditions.append("record.id NOT IN (\(field))")
+            case .isNotBlank: conditions.append("record.id IN (\(field))")
+            case .isAny(let id, let choices):
+                let isMany = fields.first { $0.id == id }?.type == .multiChoice
+                let tests = choices.enumerated().map { number, choice in
+                    arguments += ["choice\(index)_\(number)": isMany ? json([choice]).dropFirst().dropLast().description : choice]
+                    // Looking for the ID is five times faster than reading the JSON.
+                    return isMany ? "instr(value, :choice\(index)_\(number))" : "value = :choice\(index)_\(number)"
+                }
+                conditions.append("record.id IN (\(field) AND (\(tests.isEmpty ? "false" : tests.joined(separator: " OR "))))")
+            }
+        }
         func contacted(since date: String) -> String { json(lastContact.filter { $0.value >= date }.map(\.key)) }
         switch query.smartList {
         case .followUps(let today):
@@ -123,18 +143,32 @@ extension RecordRepository {
         }
         if query.smartList != nil { conditions.append("record.archivedAt IS NULL") }
         let filter = conditions.isEmpty ? "" : "WHERE " + conditions.joined(separator: " AND ")
-        return ("\(search)SELECT \(RecordRow.columns) FROM record \(filter) ORDER BY \(order(query.sort))", arguments)
+        var join = ""
+        // A column that's gone can't sort anything, so then it's by name.
+        var order = Self.order(query.sort.column.field ?? .name, ascending: query.sort.ascending || query.sort.column.field == nil)
+        if let id = query.sort.column.customID, let field = fields.first(where: { $0.id == id }) {
+            join = "LEFT JOIN fieldValue AS sorted ON sorted.recordId = record.id AND sorted.fieldId = :sortField"
+            arguments += ["sortField": id]
+            for (index, choice) in field.choices.enumerated() {
+                arguments += ["choice\(index)": field.type == .multiChoice ? json([choice.id]).dropFirst().dropLast().description : choice.id]
+            }
+            order = Self.order(field, ascending: query.sort.ascending)
+        }
+        let with = tables.isEmpty ? "" : "WITH " + tables.joined(separator: ", ")
+        return ("\(with) SELECT \(RecordRow.columns) FROM record \(join) \(filter) ORDER BY \(order)", arguments)
     }
 
+    private static let collation = "COLLATE \(DatabaseCollation.localizedStandardCompare.name)"
+    private static let byName = "ifnull(record.sortName, record.name) \(collation)"
+
     /// Blank values come last in both directions. Ties are in name order.
-    private static func order(_ sort: RecordSort) -> String {
-        let collation = "COLLATE \(DatabaseCollation.localizedStandardCompare.name)"
-        let direction = sort.ascending ? "ASC" : "DESC"
-        let name = "ifnull(record.sortName, record.name) \(collation)"
-        switch sort.field {
+    private static func order(_ field: RecordField, ascending: Bool) -> String {
+        let direction = ascending ? "ASC" : "DESC"
+        let name = byName
+        switch field {
         case .name, .lastContact, .touchedAt:
             // The last two are sorted afterward.
-            let direction = sort.field == .name ? direction : "ASC"
+            let direction = field == .name ? direction : "ASC"
             return "\(name) \(direction), record.id"
         case .engagement:
             // No level counts as 0, which puts those orgs between the two ladders.
@@ -143,11 +177,31 @@ extension RecordRepository {
             let first = "(SELECT min(tag.name COLLATE NOCASE) FROM recordTag JOIN tag ON tag.id = recordTag.tagId WHERE recordTag.recordId = record.id)"
             return "\(first) IS NULL, \(first) \(collation) \(direction), \(name), record.id"
         case .startsAt, .endsAt, .createdAt, .updatedAt, .archivedAt, .followUpOn, .kind:
-            let column = "record.\(sort.field.column!)"
+            let column = "record.\(field.column!)"
             return "\(column) IS NULL, \(column) \(direction), \(name), record.id"
         case .sortName, .pronouns, .category, .status, .email, .phone, .website, .address, .followUpNote:
-            let column = "record.\(sort.field.column!)"
+            let column = "record.\(field.column!)"
             return "\(column) IS NULL, \(column) \(collation) \(direction), \(name), record.id"
         }
+    }
+
+    /// The same for one of Drew's columns, which is joined as `sorted`. Blank ones come last both ways here too, but a
+    /// checkbox only has ticked and blank, so its ticked ones come first or last.
+    private static func order(_ field: CustomField, ascending: Bool) -> String {
+        let direction = ascending ? "ASC" : "DESC"
+        let key = switch field.type {
+        case .text, .longText: "sorted.value \(collation)"
+        // Comparing them word by word is slow, because most start the same way.
+        case .url: "sorted.value COLLATE NOCASE"
+        case .number: "CAST(sorted.value AS REAL)"
+        case .date: "sorted.value"
+        case .checkbox: "sorted.value IS NULL"
+        case .choice:
+            "CASE sorted.value \(field.choices.indices.map { "WHEN :choice\($0) THEN \($0)" }.joined(separator: " ")) END"
+        case .multiChoice:
+            // Their places in Drew's order, like 00010004, so it's by the first one and then by the next.
+            field.choices.indices.map { "iif(instr(sorted.value, :choice\($0)), '\(String(format: "%04d", $0))', '')" }.joined(separator: " || ")
+        }
+        return "sorted.value IS NULL AND \(field.type != .checkbox), \(key) \(direction), \(byName), record.id"
     }
 }

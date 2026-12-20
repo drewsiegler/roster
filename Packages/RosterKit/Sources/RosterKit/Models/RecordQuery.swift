@@ -1,11 +1,18 @@
 public struct RecordSort: Codable, Hashable, Sendable {
-    public var field: RecordField
+    public var column: ColumnID
     public var ascending: Bool
 
-    public init(field: RecordField = .name, ascending: Bool = true) {
-        self.field = field
+    public init(column: ColumnID, ascending: Bool = true) {
+        self.column = column
         self.ascending = ascending
     }
+
+    public init(field: RecordField = .name, ascending: Bool = true) {
+        self.init(column: .field(field), ascending: ascending)
+    }
+
+    /// `field` is from before Drew could add columns.
+    private enum CodingKeys: String, CodingKey { case column = "field", ascending }
 }
 
 /// Which records a table shows, and in what order.
@@ -22,6 +29,8 @@ public struct RecordQuery: Hashable, Sendable {
     public var tagID: String?
     /// Leaves out records with no level.
     public var engagement: EngagementFilter?
+    /// Every one has to fit.
+    public var fieldFilters: [FieldFilter]
     /// One of the lists that Roster keeps by itself.
     public var smartList: SmartList?
     /// Leaves out records without a follow-up from before this day.
@@ -32,7 +41,8 @@ public struct RecordQuery: Hashable, Sendable {
 
     public init(
         kind: RecordKind? = nil, scope: Scope = .active, searchText: String = "", tagID: String? = nil,
-        engagement: EngagementFilter? = nil, smartList: SmartList? = nil, overdueOn: String? = nil, needsLastContact: Bool = false,
+        engagement: EngagementFilter? = nil, fieldFilters: [FieldFilter] = [], smartList: SmartList? = nil, overdueOn: String? = nil,
+        needsLastContact: Bool = false,
         sort: RecordSort = RecordSort()
     ) {
         self.kind = kind
@@ -40,17 +50,22 @@ public struct RecordQuery: Hashable, Sendable {
         self.searchText = searchText
         self.tagID = tagID
         self.engagement = engagement
+        self.fieldFilters = fieldFilters
         self.smartList = smartList
         self.overdueOn = overdueOn
         self.needsLastContact = needsLastContact
         self.sort = sort
     }
+
     /// True if the log has to be read.
     var readsLog: Bool {
-        if needsLastContact || [.lastContact, .touchedAt].contains(sort.field) { return true }
+        if needsLastContact || [.field(.lastContact), .field(.touchedAt)].contains(sort.column) { return true }
         return switch smartList {
         case .goingCold, .recent: true
         case .followUps, nil: false
         }
     }
+
+    /// True if Drew's columns decide which records show or in what order.
+    var readsFields: Bool { !fieldFilters.isEmpty || sort.column.customID != nil }
 }
