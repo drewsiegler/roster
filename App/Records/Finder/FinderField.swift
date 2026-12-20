@@ -9,18 +9,23 @@ struct FinderField: NSViewRepresentable {
         var onReturn: () -> Void
         var onOptionReturn: () -> Void = {}
         var onCancel: () -> Void
+        /// Delete, with nothing typed.
+        var onDelete: () -> Void = {}
     }
 
     @Binding var text: String
     let name: String
     let prompt: String
     var fontSize = NSFont.systemFontSize
+    /// True to take the cursor as soon as the field shows.
+    var startsFocused = true
     let keys: Keys
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeNSView(context: Context) -> NSTextField {
         let field = StartingTextField()
+        field.startsFocused = startsFocused
         let cell = QuietTextFieldCell(textCell: "")
         cell.isEditable = true
         cell.isSelectable = true
@@ -60,6 +65,7 @@ struct FinderField: NSViewRepresentable {
             case #selector(NSResponder.insertNewline): parent.keys.onReturn()
             case #selector(NSResponder.insertNewlineIgnoringFieldEditor): parent.keys.onOptionReturn()
             case #selector(NSResponder.cancelOperation): parent.keys.onCancel()
+            case #selector(NSResponder.deleteBackward) where textView.string.isEmpty: parent.keys.onDelete()
             default: return false
             }
             return true
@@ -69,8 +75,11 @@ struct FinderField: NSViewRepresentable {
 
 /// Takes the cursor as soon as it's in a window, with what's already typed selected.
 private final class StartingTextField: NSTextField {
+    var startsFocused = true
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        guard startsFocused else { return }
         // Not yet, because the window is still being put together.
         Task { [weak self] in
             if let self, let window { window.makeFirstResponder(self) }

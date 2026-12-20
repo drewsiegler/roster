@@ -15,6 +15,9 @@ extension RecordTableController: NSPopoverDelegate {
         // The Archive and tags mix kinds, so a column may not apply to every row.
         guard RecordField.fields(for: record.kind).contains(field) else { return }
         let style = field.style(for: record.kind)
+        // A popover doesn't open over a cell that's out of sight.
+        table.scrollRowToVisible(row)
+        table.scrollColumnToVisible(column)
         switch style {
         case .text:
             edit(field, row: row)

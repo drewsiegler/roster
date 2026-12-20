@@ -28,13 +28,14 @@ final class TestWindow {
     // MARK: Keys
 
     enum Key {
-        case up, down, enter, optionReturn, escape, tab, delete, space, commandN, commandZ, commandBracket
+        case up, down, enter, optionReturn, escape, tab, delete, space, commandN, commandZ, commandBracket, commandReturn, commandD
 
         var code: UInt16 {
             switch self {
             case .up: 126
             case .down: 125
-            case .enter, .optionReturn: 36
+            case .enter, .optionReturn, .commandReturn: 36
+            case .commandD: 2
             case .escape: 53
             case .tab: 48
             case .delete: 51
@@ -49,7 +50,8 @@ final class TestWindow {
             switch self {
             case .up: "\u{F700}"
             case .down: "\u{F701}"
-            case .enter, .optionReturn: "\r"
+            case .enter, .optionReturn, .commandReturn: "\r"
+            case .commandD: "d"
             case .escape: "\u{1B}"
             case .tab: "\t"
             case .delete: "\u{7F}"
@@ -64,10 +66,18 @@ final class TestWindow {
             switch self {
             case .up, .down: [.function, .numericPad]
             case .optionReturn: .option
-            case .commandN, .commandZ, .commandBracket: .command
+            case .commandN, .commandZ, .commandBracket, .commandReturn, .commandD: .command
             default: []
             }
         }
+    }
+
+    /// Presses a letter where there's nothing to type in.
+    func press(letter: String) throws {
+        let event = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: front.windowNumber,
+            context: nil, characters: letter, charactersIgnoringModifiers: letter, isARepeat: false, keyCode: 0))
+        front.sendEvent(event)
     }
 
     /// - Parameter isForText: Skips the window's buttons, so the key goes straight to what has the cursor.

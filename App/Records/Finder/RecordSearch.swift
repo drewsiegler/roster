@@ -27,10 +27,10 @@ final class RecordSearch {
 
     private var index: NameIndex
     private let canCreate: Bool
-    private let excluded: String?
+    /// Records that aren't offered.
+    @ObservationIgnored var excluded: Set<String>
 
-    /// - Parameter excluded: A record that's never offered.
-    init(_ index: NameIndex, canCreate: Bool, excluding excluded: String? = nil) {
+    init(_ index: NameIndex, canCreate: Bool, excluding excluded: Set<String> = []) {
         self.index = index
         self.canCreate = canCreate
         self.excluded = excluded
@@ -52,8 +52,7 @@ final class RecordSearch {
     }
 
     private func find() {
-        matches = index.matches(text, limit: 51).filter { $0.id != excluded }
-        if matches.count > 50 { matches.removeLast() }
+        matches = Array(index.matches(text, limit: 50 + excluded.count).filter { !excluded.contains($0.id) }.prefix(50))
         choice = matches.first.map(Choice.record)
     }
 }

@@ -18,6 +18,7 @@ extension RecordsModel {
         case link(Linking)
         case editLinks
         case editLink(RecordLink)
+        case log(Logging)
 
         var id: String {
             switch self {
@@ -33,6 +34,7 @@ extension RecordsModel {
             case .link: "link"
             case .editLinks: "edit links"
             case .editLink: "edit link"
+            case .log: "log"
             }
         }
     }
@@ -44,6 +46,7 @@ extension RecordsModel.Sheet {
         switch self {
         case .jump(let search): search.forget()
         case .link(let linking): linking.forget()
+        case .log(let logging): logging.forget()
         default: break
         }
     }
@@ -74,6 +77,7 @@ struct SheetView: View {
         case .link(let linking): LinkView(records: records, linking: linking)
         case .editLinks: EditLinksView(records: records)
         case .editLink(let link): EditLinkView(records: records, link: link)
+        case .log(let logging): LogView(records: records, logging: logging)
         }
     }
 }

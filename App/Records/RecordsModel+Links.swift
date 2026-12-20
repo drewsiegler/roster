@@ -76,7 +76,7 @@ extension RecordsModel {
         guard !targets.isEmpty else { return }
         attempt(Problem.reading) {
             let search = RecordSearch(
-                try records.nameIndex(includingArchived: false), canCreate: true, excluding: targets.count == 1 ? targets[0].id : nil)
+                try records.nameIndex(includingArchived: false), canCreate: true, excluding: targets.count == 1 ? [targets[0].id] : [])
             let linking = try Linking(targets, linkRepository, search: search)
             if let other { linking.choose(.record(other)) }
             sheet = .link(linking)

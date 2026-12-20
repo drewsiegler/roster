@@ -82,6 +82,14 @@ struct RosterCommands: Commands {
             Divider()
         }
         CommandMenu("Records") {
+            Button("Log Interaction…") {
+                // Settings may be in front.
+                openWindow(id: "main")
+                model.records?.askToLog()
+            }
+                .keyboardShortcut("l")
+                .disabled(!canAct)
+            Divider()
             Button("Add Tags…") { model.records?.askForTags() }
                 .disabled(!canAct || model.records?.targets.isEmpty != false)
             Button("Link to…") { model.records?.askToLink() }

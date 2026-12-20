@@ -17,6 +17,8 @@ extension RecordTableController: NSMenuDelegate {
         if !table.selectedRowIndexes.contains(row) { table.selectRowIndexes([row], byExtendingSelection: false) }
 
         func add(_ title: String, _ action: @escaping () -> Void) { menu.addItem(ClosureMenuItem(title: title, action: action)) }
+        add(table.selectedRowIndexes.count > 1 ? "Log Interaction with Selected…" : "Log Interaction…") { records.askToLog() }
+        menu.addItem(.separator())
         add("Add Tags…") { records.askForTags() }
         add("Link to…") { records.askToLink() }
         if let kind = records.ladder {

@@ -15,32 +15,41 @@ struct RecordFinder: View {
                 onReturn: { if let choice = search.choice { onChoose(choice) } },
                 onOptionReturn: { if let choice = search.choice { onOptionReturn(choice) } },
                 onCancel: onCancel))
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(search.matches) { row(.record($0)) }
-                        if let name = search.newName {
-                            Text("Create “\(name)” as a new")
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 8)
-                                .padding(.top, search.matches.isEmpty ? 4 : 12)
-                                .padding(.bottom, 4)
-                            ForEach(RecordKind.allCases, id: \.self) { row(.new($0)) }
-                        }
-                    }
-                    .padding(6)
-                }
-                .onChange(of: search.choice) { if let choice = search.choice { proxy.scrollTo(choice) } }
-            }
-            .overlay {
-                if search.choices.isEmpty {
-                    Text(search.text.isEmpty ? "Type part of a name." : "No matches").foregroundStyle(.secondary)
-                }
-            }
-            .frame(height: 290)
-            .listBox()
+            FinderResults(search: search, onChoose: onChoose).frame(height: 290)
         }
+    }
+}
+
+/// What a search has found, with the highlighted one in view.
+struct FinderResults: View {
+    let search: RecordSearch
+    let onChoose: (RecordSearch.Choice) -> Void
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(search.matches) { row(.record($0)) }
+                    if let name = search.newName {
+                        Text("Create “\(name)” as a new")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 8)
+                            .padding(.top, search.matches.isEmpty ? 4 : 12)
+                            .padding(.bottom, 4)
+                        ForEach(RecordKind.allCases, id: \.self) { row(.new($0)) }
+                    }
+                }
+                .padding(6)
+            }
+            .onChange(of: search.choice) { if let choice = search.choice { proxy.scrollTo(choice) } }
+        }
+        .overlay {
+            if search.choices.isEmpty {
+                Text(search.text.isEmpty ? "Type part of a name." : "No matches").foregroundStyle(.secondary)
+            }
+        }
+        .listBox()
     }
 
     private func row(_ choice: RecordSearch.Choice) -> some View {

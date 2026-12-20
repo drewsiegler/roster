@@ -21,6 +21,9 @@ final class TestVault {
     var tags: TagRepository { TagRepository(database) }
     var links: LinkRepository { LinkRepository(database) }
 
+    var interactions: InteractionRepository { InteractionRepository(database) }
+    var drafts: DraftRepository { DraftRepository(database) }
+
     /// Links records to another one, reading from the records to it.
     func link(_ ids: [String], _ type: BuiltInLinkType, _ other: String, _ details: LinkDetails = LinkDetails()) throws {
         let label = try links.types().first { $0.id == type.id }!.label(isForward: true)

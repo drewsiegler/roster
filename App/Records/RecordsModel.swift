@@ -85,6 +85,8 @@ final class RecordsModel {
     @ObservationIgnored let id = UUID()
     @ObservationIgnored let records: RecordRepository
     @ObservationIgnored let linkRepository: LinkRepository
+    @ObservationIgnored let interactions: InteractionRepository
+    @ObservationIgnored let logDrafts: DraftRepository
     /// For Settings.
     @ObservationIgnored let linkTypes: LinkTypesModel
     @ObservationIgnored private let tagRepository: TagRepository
@@ -108,6 +110,8 @@ final class RecordsModel {
         self.database = database
         records = RecordRepository(database)
         linkRepository = LinkRepository(database)
+        interactions = InteractionRepository(database)
+        logDrafts = DraftRepository(database)
         linkTypes = LinkTypesModel(linkRepository)
         tagRepository = TagRepository(database)
         layouts = LayoutRepository(database)
@@ -121,6 +125,7 @@ final class RecordsModel {
             follow(records.observeCounts()) { $0.counts = $1 },
             follow(tagRepository.observeTags()) { $0.tagsChanged($1) },
         ]
+        resumeLog()
     }
 
     /// Saves what's being typed, then lets go of everything. Call this before the database closes.
@@ -128,6 +133,7 @@ final class RecordsModel {
         guard !isClosed else { return }
         saveDrafts()
         saveLayout()
+        keepLogDraft()
         isClosed = true
         for task in [searchTask, rowsTask, detailTask, linksTask, notesTask, layoutTask].compactMap(\.self) + sidebarTasks { task.cancel() }
         undoManager = nil
@@ -155,6 +161,8 @@ final class RecordsModel {
     /// Roster is locking.
     private func sheetClosed(_ sheet: Sheet) {
         guard !isClosed else { return sheet.forget() }
+        // Saved or thrown away, so it doesn't come back.
+        if case .log(let logging) = sheet, logging.wasInterrupted { attempt(Problem.saving) { try logDrafts.clear() } }
         Task {
             try? await Task.sleep(for: .milliseconds(500))
             sheet.forget()
@@ -413,8 +421,8 @@ final class RecordsModel {
             registerUndo(name, for: opposite)
             reloadDetail()
             notesToUndo = detail.map { ($0.id, $0.notes) }
-            // A link changes the records at both ends, and Drew may be looking at one of them.
-            if opposite is LinkChange, !selection.isDisjoint(with: opposite.recordIDs) { return }
+            // These change several records at once, and Drew may be looking at one of them.
+            if opposite is LinkChange || opposite is LogChange, !selection.isDisjoint(with: opposite.recordIDs) { return }
             let showing = opposite.recordIDs.intersection(rows.map(\.id))
             if !showing.isEmpty, section == rowsSection {
                 selection = showing
