@@ -38,7 +38,7 @@ struct MenuTests {
         #expect(edit.contains { $0.title == "Clear Filters" })
         let records = try await items("Records")
         #expect(records.filter { !$0.isSeparatorItem }.map(\.title)
-            == ["Log Interaction…", "Add Tags…", "Link to…", "Edit Links…", "Set Engagement…", "Set Status…", "Set Dates…", "Archive", "Restore", "Delete Forever…", "Rename Tag…", "Delete Tag…"])
+            == ["Log Interaction…", "Add Tags…", "Link to…", "Edit Links…", "Edit Activity…", "Set Engagement…", "Set Status…", "Set Dates…", "Archive", "Restore", "Delete Forever…", "Rename Tag…", "Delete Tag…"])
         #expect(shortcut("Log Interaction…", in: records) == "⌘L")
         #expect(shortcut("Archive", in: records) == "⌘\u{8}")
     }

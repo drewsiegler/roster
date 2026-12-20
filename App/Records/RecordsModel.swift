@@ -51,6 +51,10 @@ final class RecordsModel {
     private(set) var detail: Record?
     /// The open record's links.
     private(set) var links: [RecordLink] = []
+    /// What's logged about the open record, newest first.
+    private(set) var activity: [Interaction] = []
+    /// The day it is here, like `2026-12-19`.
+    private(set) var today = Timestamp.day(from: .now)
     var history = History()
     /// A record that was just added, until the table starts editing its name.
     var recordToName: String?
@@ -103,6 +107,7 @@ final class RecordsModel {
     @ObservationIgnored private var rowsTask: Task<Void, Never>?
     @ObservationIgnored private var detailTask: Task<Void, Never>?
     @ObservationIgnored private var linksTask: Task<Void, Never>?
+    @ObservationIgnored private var activityTask: Task<Void, Never>?
     @ObservationIgnored private var notesTask: Task<Void, Never>?
     @ObservationIgnored private var sidebarTasks: [Task<Void, Never>] = []
 
@@ -135,7 +140,7 @@ final class RecordsModel {
         saveLayout()
         keepLogDraft()
         isClosed = true
-        for task in [searchTask, rowsTask, detailTask, linksTask, notesTask, layoutTask].compactMap(\.self) + sidebarTasks { task.cancel() }
+        for task in [searchTask, rowsTask, detailTask, linksTask, activityTask, notesTask, layoutTask].compactMap(\.self) + sidebarTasks { task.cancel() }
         undoManager = nil
         drafts = [:]
         newRecord = nil
@@ -144,6 +149,7 @@ final class RecordsModel {
         selection = []
         detail = nil
         links = []
+        activity = []
         history = History()
         linkTypes.close()
         searchText = ""
@@ -257,12 +263,14 @@ final class RecordsModel {
         if let newRecord, !selection.contains(newRecord.id) { self.newRecord = nil }
         detailTask?.cancel()
         linksTask?.cancel()
+        activityTask?.cancel()
         reloadDetail()
         notesToUndo = detail.map { ($0.id, $0.notes) }
         guard let detail else { return }
         // The stream only says that something changed. Reading again means an older value can't overwrite a newer one.
         detailTask = follow(records.observeRecord(id: detail.id)) { model, _ in model.reloadDetail() }
         linksTask = follow(linkRepository.observeLinks(of: detail.id)) { model, _ in model.reloadDetail() }
+        activityTask = follow(interactions.observeInteractions(of: detail.id)) { model, _ in model.reloadDetail() }
     }
 
     private func reloadDetail() {
@@ -272,6 +280,8 @@ final class RecordsModel {
             if record != detail { detail = record }
             let links = try record.map { try linkRepository.links(of: $0.id) } ?? []
             if links != self.links { self.links = links }
+            let activity = try record.map { try interactions.interactions(of: $0.id) } ?? []
+            if activity != self.activity { self.activity = activity }
         }
     }
 

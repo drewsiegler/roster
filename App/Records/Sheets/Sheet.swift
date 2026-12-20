@@ -19,6 +19,8 @@ extension RecordsModel {
         case editLinks
         case editLink(RecordLink)
         case log(Logging)
+        case editActivity
+        case deleteEntry(Interaction)
 
         var id: String {
             switch self {
@@ -35,6 +37,8 @@ extension RecordsModel {
             case .editLinks: "edit links"
             case .editLink: "edit link"
             case .log: "log"
+            case .editActivity: "edit activity"
+            case .deleteEntry: "delete entry"
             }
         }
     }
@@ -78,6 +82,11 @@ struct SheetView: View {
         case .editLinks: EditLinksView(records: records)
         case .editLink(let link): EditLinkView(records: records, link: link)
         case .log(let logging): LogView(records: records, logging: logging)
+        case .editActivity: EditActivityView(records: records)
+        case .deleteEntry(let entry):
+            ConfirmationView(title: "Delete “\(entry.title)”?", action: "Delete Entry") { records.delete(entry) } details: {
+                Text("It comes off everyone who was there: \(entry.participants.shortList(limit: 4)).")
+            }
         }
     }
 }

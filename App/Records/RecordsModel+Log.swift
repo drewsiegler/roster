@@ -54,6 +54,14 @@ extension RecordsModel {
         return isSaved
     }
 
+    var canEditActivity: Bool { detail != nil && !activity.isEmpty }
+
+    func askToEditActivity() {
+        if canEditActivity { sheet = .editActivity }
+    }
+
+    func askToDelete(_ entry: Interaction) { sheet = .deleteEntry(entry) }
+
     func delete(_ entry: Interaction) {
         change("Delete Entry") { try interactions.delete(entry.id) }
     }

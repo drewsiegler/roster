@@ -33,6 +33,7 @@ private struct RecordDetailView: View {
                 ForEach(RecordField.fields(for: record.kind).filter(isShown), id: \.self) { row($0) }
             }
             if record.kind != .event { LinksSection(records: records) }
+            ActivitySection(records: records, recordID: record.id)
             Section("Notes") {
                 TextEditor(text: Binding { records.notes(of: record) } set: { records.draftNotes($0, of: record.id) })
                     .font(.body)
@@ -71,10 +72,20 @@ private struct RecordDetailView: View {
                     .focused($focus, equals: .field(.name))
                     .onSubmit { records.saveDrafts() }
             }
-            if let level = records.levels[record.kind]?.first(where: { $0.rank == record.engagementRank }) {
-                EngagementChip(level: level)
+            let level = records.levels[record.kind]?.first { $0.rank == record.engagementRank }
+            if level != nil || record.row.followUpOn != nil {
+                FlowLayout {
+                    if let level { EngagementChip(level: level) }
+                    if let day = record.row.followUpOn { FollowUpChip(day: day, today: records.today) }
+                }
             }
+            if let contact { Text(contact).font(.callout).foregroundStyle(.secondary) }
         }
+    }
+
+    private var contact: String? {
+        if let date = record.row.lastContactAt.flatMap(Timestamp.date) { return "Last contact: \(ShortDay.text(date))" }
+        return [.person, .org].contains(record.kind) ? "Never contacted" : nil
     }
 
     @ViewBuilder private func row(_ field: RecordField) -> some View {

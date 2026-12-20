@@ -96,6 +96,8 @@ struct RosterCommands: Commands {
                 .disabled(!canAct || model.records?.targets.isEmpty != false)
             Button("Edit Links…") { model.records?.askToEditLinks() }
                 .disabled(!canAct || model.records?.canEditLinks != true)
+            Button("Edit Activity…") { model.records?.askToEditActivity() }
+                .disabled(!canAct || model.records?.canEditActivity != true)
             // The levels are in a sheet and not in a submenu, because Drew can rename them (M5).
             Button("Set Engagement…") { model.records?.askForEngagement() }
                 .disabled(!canAct || model.records?.ladder == nil)
