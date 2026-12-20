@@ -38,4 +38,6 @@ extension ColumnID: RawRepresentable, Codable {
     public var field: RecordField? { if case .field(let field) = self { field } else { nil } }
     /// Nil unless it's one of Drew's.
     public var customID: String? { if case .custom(let id) = self { id } else { nil } }
+    /// Nil unless it's a stance.
+    public var issueID: String? { if case .stance(let id) = self { id } else { nil } }
 }

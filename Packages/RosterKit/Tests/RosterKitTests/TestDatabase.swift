@@ -28,6 +28,7 @@ final class TestDatabase {
     /// The clock starts at midnight in California, as January 15, 2027 begins.
     var interactions: InteractionRepository { InteractionRepository(database, now: clock.now, zone: Self.california) }
     var fields: FieldRepository { FieldRepository(database, now: clock.now) }
+    var stances: StanceRepository { StanceRepository(database, now: clock.now, zone: Self.california) }
     var drafts: DraftRepository { DraftRepository(database) }
     static let california = TimeZone(identifier: "America/Los_Angeles")!
 

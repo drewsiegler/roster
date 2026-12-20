@@ -31,6 +31,8 @@ public struct RecordQuery: Hashable, Sendable {
     public var engagement: EngagementFilter?
     /// Every one has to fit.
     public var fieldFilters: [FieldFilter]
+    /// Every one has to fit.
+    public var stanceFilters: [StanceFilter]
     /// One of the lists that Roster keeps by itself.
     public var smartList: SmartList?
     /// Leaves out records without a follow-up from before this day.
@@ -41,7 +43,8 @@ public struct RecordQuery: Hashable, Sendable {
 
     public init(
         kind: RecordKind? = nil, scope: Scope = .active, searchText: String = "", tagID: String? = nil,
-        engagement: EngagementFilter? = nil, fieldFilters: [FieldFilter] = [], smartList: SmartList? = nil, overdueOn: String? = nil,
+        engagement: EngagementFilter? = nil, fieldFilters: [FieldFilter] = [],
+        stanceFilters: [StanceFilter] = [], smartList: SmartList? = nil, overdueOn: String? = nil,
         needsLastContact: Bool = false,
         sort: RecordSort = RecordSort()
     ) {
@@ -51,6 +54,7 @@ public struct RecordQuery: Hashable, Sendable {
         self.tagID = tagID
         self.engagement = engagement
         self.fieldFilters = fieldFilters
+        self.stanceFilters = stanceFilters
         self.smartList = smartList
         self.overdueOn = overdueOn
         self.needsLastContact = needsLastContact
@@ -68,4 +72,7 @@ public struct RecordQuery: Hashable, Sendable {
 
     /// True if Drew's columns decide which records show or in what order.
     var readsFields: Bool { !fieldFilters.isEmpty || sort.column.customID != nil }
+
+    /// True if stances do.
+    var readsStances: Bool { !stanceFilters.isEmpty || sort.column.issueID != nil }
 }

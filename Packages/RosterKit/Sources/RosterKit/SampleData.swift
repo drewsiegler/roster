@@ -112,6 +112,30 @@ public enum SampleData {
         }
     }
 
+    /// Twelve stances for every person and org, on ten issues over the last three years. Issues are made if there are fewer.
+    public static func addStances(to database: AppDatabase) throws {
+        var random = Generator()
+        let repository = StanceRepository(database)
+        for number in try repository.issues().count..<max(10, repository.issues().count) {
+            _ = try RecordRepository(database).create(.issue, name: "Sample Issue \(number + 1)")
+        }
+        let issues = try repository.issues().prefix(10).map(\.id)
+        let createdAt = Timestamp.string(from: .now)
+        try database.pool.write { db in
+            let insert = try db.makeStatement(
+                sql: "INSERT INTO stance (id, recordId, issueId, level, note, recordedOn, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)")
+            for id in try String.fetchAll(db, sql: "SELECT id FROM record WHERE kind IN ('person', 'org')") {
+                for _ in 0..<12 {
+                    let note = Int.random(in: 0..<4, using: &random) == 0 ? "Sample: " + words.randomElement(using: &random)! : nil
+                    try insert.execute(arguments: [
+                        UUID().uuidString, id, issues.randomElement(using: &random)!, Int.random(in: -2...2, using: &random), note,
+                        Timestamp.day(from: .now.addingTimeInterval(-Double.random(in: 0...(1_000 * 86_400), using: &random))), createdAt,
+                    ])
+                }
+            }
+        }
+    }
+
     /// Most people are in an org, and the first org has 300 members.
     private static func addLinks(between made: [RecordKind: [String]], createdAt: String, _ random: inout Generator, _ db: Database) throws {
         let insert = try db.makeStatement(

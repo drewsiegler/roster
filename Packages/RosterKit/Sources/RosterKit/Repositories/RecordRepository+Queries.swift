@@ -12,6 +12,7 @@ extension RecordRepository {
         if !query.searchText.isEmpty { tables += ["searchEntry", "fieldValue", "interaction", "interactionParticipant"] }
         if query.readsLog { tables += ["interaction", "interactionParticipant"] }
         if query.readsFields { tables += ["fieldValue", "fieldDefinition"] }
+        if query.readsStances { tables += ["stance"] }
         return database.observe(tables) { try Self.fetchRows($0, query) }
     }
 
@@ -38,7 +39,10 @@ extension RecordRepository {
     private static func fetchRows(_ db: Database, _ query: RecordQuery) throws -> [RecordRow] {
         let lastContact = query.readsLog ? try LastContact.all(db) : [:]
         let fields = query.readsFields ? try FieldRepository.fetchFields(db) : []
-        let (sql, arguments) = statement(for: query, lastContact, fields)
+        // By issue ID, and then by record ID.
+        var stances: [String: [String: StanceLevel]] = [:]
+        for id in Set(query.stanceFilters.map(\.issueID) + [query.sort.column.issueID].compactMap(\.self)) { stances[id] = try CurrentStance.all(db, on: id) }
+        let (sql, arguments) = statement(for: query, lastContact, fields, stances)
         var rows: [RecordRow] = []
         let cursor = try Row.fetchCursor(db, sql: sql, arguments: arguments)
         while let row = try cursor.next() {
@@ -47,6 +51,7 @@ extension RecordRepository {
             rows.append(record)
         }
         try RecordRow.addTags(to: &rows, db)
+        if let id = query.sort.column.issueID, let levels = stances[id] { return sorted(rows, by: levels, ascending: query.sort.ascending) }
         switch query.sort.column.field {
         // Someone who was never contacted counts as the longest ago.
         case .lastContact: return sorted(rows, by: { $0.lastContactAt ?? "" }, ascending: query.sort.ascending)
@@ -64,9 +69,19 @@ extension RecordRepository {
         }.map { rows[$0] }
     }
 
-    /// - Parameter lastContact: By record ID. Only needed for lists that depend on it.
-    private static func statement(for query: RecordQuery, _ lastContact: [String: String], _ fields: [CustomField])
-    -> (sql: String, arguments: StatementArguments) {
+    /// From opponents to allies, or the other way. The ones without a stance come last both ways, and ties stay as they were.
+    private static func sorted(_ rows: [RecordRow], by levels: [String: StanceLevel], ascending: Bool) -> [RecordRow] {
+        let byLevel = Dictionary(grouping: rows) { levels[$0.id] }
+        let order = ascending ? StanceLevel.allCases : StanceLevel.allCases.reversed()
+        return (order.map(Optional.some) + [nil]).flatMap { byLevel[$0] ?? [] }
+    }
+
+    /// - Parameters:
+    ///   - lastContact: By record ID. Only needed for lists that depend on it, like the other two.
+    ///   - stances: By issue ID, and then by record ID.
+    private static func statement(
+        for query: RecordQuery, _ lastContact: [String: String], _ fields: [CustomField], _ stances: [String: [String: StanceLevel]]
+    ) -> (sql: String, arguments: StatementArguments) {
         var conditions: [String] = []
         var arguments: StatementArguments = [:]
         var tables: [String] = []
@@ -127,6 +142,13 @@ extension RecordRepository {
                 }
                 conditions.append("record.id IN (\(field) AND (\(tests.isEmpty ? "false" : tests.joined(separator: " OR "))))")
             }
+        }
+        for (index, filter) in query.stanceFilters.enumerated() {
+            let levels = stances[filter.issueID] ?? [:]
+            // Whoever is Unknown isn't in there, so then it's easier to say who doesn't fit.
+            let ids = levels.filter { filter.levels.contains($0.value) != filter.includesUnknown }.map(\.key)
+            conditions.append("record.id \(filter.includesUnknown ? "NOT IN" : "IN") (SELECT value FROM json_each(:stance\(index)))")
+            arguments += ["stance\(index)": json(ids)]
         }
         func contacted(since date: String) -> String { json(lastContact.filter { $0.value >= date }.map(\.key)) }
         switch query.smartList {
@@ -190,7 +212,9 @@ extension RecordRepository {
     private static func order(_ field: CustomField, ascending: Bool) -> String {
         let direction = ascending ? "ASC" : "DESC"
         let key = switch field.type {
-        case .text, .longText: "sorted.value \(collation)"
+        case .text: "sorted.value \(collation)"
+        // The rest of it only matters when the first words are the same. With whole paragraphs it takes twice as long.
+        case .longText: "substr(sorted.value, 1, 40) \(collation) \(direction), sorted.value \(collation)"
         // Comparing them word by word is slow, because most start the same way.
         case .url: "sorted.value COLLATE NOCASE"
         case .number: "CAST(sorted.value AS REAL)"

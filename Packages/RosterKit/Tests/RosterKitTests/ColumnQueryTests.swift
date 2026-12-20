@@ -50,6 +50,14 @@ struct ColumnQueryTests {
         #expect(try dates.sorted(by: joined) == ["CDAB", "ADCB"])
     }
 
+    /// The first words are compared first, because comparing whole paragraphs is slow.
+    @Test func longTextsThatStartTheSameSortByTheRest() throws {
+        let story = try add("Story", .longText)
+        let start = String(repeating: "Came to the same meeting. ", count: 8)
+        try fill(story, [start + "Left at 10", start + "Left at 9", start, "A shorter one"])
+        #expect(try sorted(by: story) == ["DCBA", "ABCD"])
+    }
+
     @Test func tickedOnesComeFirst() throws {
         let van = try add("Van", .checkbox)
         try fill(van, [nil, "1", nil, "1"])

@@ -145,6 +145,27 @@ struct PerformanceTests {
         }
     }
 
+    /// With 100,000 stances of 8,000 people and orgs.
+    @Test func stancesTakeUnderATenthOfASecond() throws {
+        let test = try TestDatabase()
+        try SampleData.generate(count: 10_000, into: test.database)
+        try SampleData.addStances(to: test.database)
+        #expect(try test.count("stance") > 95_000)
+        let issues = try test.stances.issues().prefix(3).map(\.id)
+        func check(_ name: String, _ work: () throws -> Int) throws {
+            let (typical, slowest, count) = try time(work)
+            print("SPEED \(name): \(count) rows, typical \(typical) ms, slowest \(slowest) ms")
+            #expect(typical < Self.limit && count > 10, "\(name)")
+        }
+        try check("stances on one issue") { try test.stances.current(on: issues[0]).count }
+        try check("people by stance") { try test.records.rows(RecordQuery(kind: .person, sort: RecordSort(column: .stance(issues[0]), ascending: false))).count }
+        try check("people filtered by stance") {
+            try test.records.rows(RecordQuery(kind: .person, stanceFilters: [StanceFilter(issueID: issues[0], levels: [.ally, .activeAlly])])).count
+        }
+        let today = Timestamp.day(from: .now)
+        try check("a spectrum") { try test.stances.spectrum(of: issues[0], today: today).members.values.reduce(0) { $0 + $1.count } }
+    }
+
     private func time(_ work: () throws -> Int) throws -> (typical: Int, slowest: Int, result: Int) {
         var times: [Duration] = []
         var result = 0

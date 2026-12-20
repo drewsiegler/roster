@@ -663,7 +663,7 @@ Each milestone ends with its acceptance criteria demonstrated, `swift test` pass
 
 ### M5: Ladders, custom fields and stances
 - [x] Editable engagement ladders, and the adversarial ladder for orgs
-- [ ] Custom fields: the definitions UI, table columns, editing in the detail column, filtering and sorting
+- [x] Custom fields: the definitions UI, table columns, editing in the detail column, filtering and sorting
 - [ ] Issues and stances with history; stance columns in tables; the Spectrum view with drag
 - **Accept:**
   - A "Neighborhood" choice column can be added and sorted.

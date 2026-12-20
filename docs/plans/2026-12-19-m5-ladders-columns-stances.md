@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** waiting for Drew's OK.
+**Status:** approved by Drew on 2026-12-19. Parts 1 and 2 are done.
 
 **Goal:** Drew can shape the ladders to fit the work, add any column to any list, and see where everyone stands on an issue.
 
@@ -187,7 +187,7 @@ Tests: LadderTests, FieldRepositoryTests, FieldValueTests, StanceTests, ColumnQu
 
 - [x] **Step 1: Failing tests** in `FilterTests`: one and several filters; taking one off; another kind's list doesn't keep them; Back brings them back; the column or the choice is deleted while it's filtering; keyboard only.
 - [x] **Step 2:** FAIL. **Step 3:** Implement. **Step 4:** PASS. **Step 5:** Draw it and look at it. Update SPEC, run all checks, commit, push.
-- [ ] **Drew tries Part 2:** add a "Neighborhood" choice column, fill it in for a few people, sort and filter by it; add a number and a checkbox column; type in one, lock, and see it kept; rename a choice; delete a column.
+- [x] **Drew tries Part 2:** add a "Neighborhood" choice column, fill it in for a few people, sort and filter by it; add a number and a checkbox column; type in one, lock, and see it kept; rename a choice; delete a column.
 
 # Part 3: Stances and the Spectrum
 
@@ -210,8 +210,8 @@ Tests: LadderTests, FieldRepositoryTests, FieldValueTests, StanceTests, ColumnQu
 - Only people and orgs have stances, and only on issues. Archived people and orgs aren't in the Spectrum.
 - Undo takes back the rows it added, and nothing else. A new stance moves the record's `updatedAt`.
 
-- [ ] **Step 1: Failing tests** in `StanceTests`: each rule; two on one day; an older one added later; deleting the current one; undo and redo, also after another stance was added; someone at that level already, with and without a note; the Unknown tray through a direct link, a campaign and an event, a past link, and both at once; an issue deleted forever. `PerformanceTests`: a stance column, filter and Spectrum with 10,000 records and 100,000 stances, under 100 ms each on top of the list.
-- [ ] **Step 2:** FAIL. **Step 3:** Implement, with fake stances in `SampleData`. **Step 4:** PASS. **Step 5:** Commit.
+- [x] **Step 1: Failing tests** in `StanceTests`: each rule; two on one day; an older one added later; deleting the current one; undo and redo, also after another stance was added; someone at that level already, with and without a note; the Unknown tray through a direct link, a campaign and an event, a past link, and both at once; an issue deleted forever. `PerformanceTests`: a stance column, filter and Spectrum with 10,000 records and 100,000 stances, under 100 ms each on top of the list.
+- [x] **Step 2:** FAIL. **Step 3:** Implement, with fake stances in `SampleData`. **Step 4:** PASS. **Step 5:** Commit.
 
 ### Task 7: Stances on people and orgs
 
