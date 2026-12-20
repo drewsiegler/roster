@@ -67,6 +67,15 @@ struct DuplicateFinderTests {
         #expect(try test.merges.duplicates(of: .person).map(\.names) == [["Ann Ames", "Bo Lee", "Jordan Zee"]])
     }
 
+    /// An office's main line or a family's email isn't a sign that people are the same, and the group would be too big to merge.
+    @Test func aPhoneOrEmailSharedByMoreThanTenDoesntCount() throws {
+        let staff = try (0..<11).map { try add("Sample Staff \($0)", email: "info@example.org", phone: "555-010-0100") }
+        let (a, b) = (try add("Ann Roe", phone: "555-010-0199"), try add("A. Roe Example", phone: "5550100199"))
+        #expect(try groups() == [[a, b]])
+        try test.records.archive([staff[0]])
+        #expect(try groups() == [Set(staff.dropFirst()), [a, b]])
+    }
+
     /// After two have been merged, a third source still matches what's in the notes.
     @Test func whatsInTheNotesCountsToo() throws {
         let a = try add("Ada", email: "ada@example.org", notes: "Met at the library.\n\nOther contact info\nEmail: a.l@example.org\nPhone: 555-010-0199")

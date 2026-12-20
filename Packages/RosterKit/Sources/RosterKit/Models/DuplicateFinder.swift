@@ -65,7 +65,8 @@ struct DuplicateFinder {
         for (reason, keys) in keys {
             var buckets: [String: [Int]] = [:]
             for index in candidates.indices { for key in Set(keys(index)) { buckets[key, default: []].append(index) } }
-            for bucket in buckets.values where bucket.count > 1 {
+            // An office's main line or a family's email says nothing about who's who, and the group couldn't be merged.
+            for bucket in buckets.values where bucket.count > 1 && (reason == .name || bucket.count <= Merge.limit) {
                 for (offset, a) in bucket.enumerated() { for b in bucket[(offset + 1)...] { join(a, b, reason) } }
             }
         }
