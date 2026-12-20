@@ -132,8 +132,8 @@ Tests: LadderTests, FieldRepositoryTests, FieldValueTests, StanceTests, ColumnQu
 - "Above" means further from zero, so above Adversary is Opposing coalition.
 - `updatedAt` doesn't move, or Recently Touched would fill up.
 
-- [ ] **Step 1: Failing tests** in `LadderTests`: each change at the bottom, middle and top of all three ladders; records follow their level, archived ones too; the 8th level, a blank or repeated name, and the last level are refused; a failure halfway changes nothing; the other ladders don't move; the opposition filter finds −3 and stronger, and nobody with a positive level or none.
-- [ ] **Step 2:** FAIL. **Step 3:** Implement. **Step 4:** PASS. **Step 5:** Commit.
+- [x] **Step 1: Failing tests** in `LadderTests`: each change at the bottom, middle and top of all three ladders; records follow their level, archived ones too; the 8th level, a blank or repeated name, and the last level are refused; a failure halfway changes nothing; the other ladders don't move; the opposition filter finds −3 and stronger, and nobody with a positive level or none.
+- [x] **Step 2:** FAIL. **Step 3:** Implement. **Step 4:** PASS. **Step 5:** Commit.
 
 ### Task 2: Settings → Ladders, and the opposition filter
 
@@ -141,8 +141,8 @@ Tests: LadderTests, FieldRepositoryTests, FieldValueTests, StanceTests, ColumnQu
 - For orgs, the Engagement filter gets a second group: "Wary or stronger" through "Lead adversary or stronger".
 - Adding or removing a level empties the undo history.
 
-- [ ] **Step 1: Failing tests** in `LadderSettingsTests`: each change with the main window open, and the table, chips, menus, filter and Going Cold follow; the question when a level is in use; a name typed and not finished when Roster locks; keyboard only; no level names in the menu bar; both filter groups, and Clear.
-- [ ] **Step 2:** FAIL. **Step 3:** Implement. **Step 4:** PASS. **Step 5:** Draw it and look at it. Update SPEC, run all checks, commit, push.
+- [x] **Step 1: Failing tests** in `LadderSettingsTests`: each change with the main window open, and the table, chips, menus, filter and Going Cold follow; the question when a level is in use; a name typed and not finished when Roster locks; keyboard only; no level names in the menu bar; both filter groups, and Clear.
+- [x] **Step 2:** FAIL. **Step 3:** Implement. **Step 4:** PASS. **Step 5:** Draw it and look at it. Update SPEC, run all checks, commit, push.
 - [x] **Drew tries Part 1:** rename a level; add one in the middle and see people keep theirs; remove one that's in use; move an org from Partner to Adversary in one step, then find it with "Adversary or stronger".
 
 # Part 2: Your own columns
@@ -240,8 +240,8 @@ Tests: LadderTests, FieldRepositoryTests, FieldValueTests, StanceTests, ColumnQu
 - [x] A fresh reviewer reads all three parts, with the Review focus list. One fix pass, each fix starting from a failing test.
 - [x] `docs/SPEC.md`: the three changes, the settled details and §11. `CLAUDE.md`: new files, and anything building this teaches us.
 - [x] `scripts/test.sh`, `scripts/build.sh`, `scripts/build.sh Release`, and `scripts/check-entitlements.sh` on both. Expected: all pass. Push.
-- [ ] **Drew tries Part 3:** set a few people's stances on an issue; change one and see the history; add a stance column and sort by it; open the Spectrum, drag someone, see it dated today, and undo; drag several; delete a mistake from the history.
-- [ ] Check the log for errors, then tick the boxes.
+- [x] **Drew tries Part 3:** set a few people's stances on an issue; change one and see the history; add a stance column and sort by it; open the Spectrum, drag someone, see it dated today, and undo; drag several; delete a mistake from the history.
+- [x] Check the log for errors, then tick the boxes.
 
 **Done when:**
 - A "Neighborhood" choice column can be added and sorted.
