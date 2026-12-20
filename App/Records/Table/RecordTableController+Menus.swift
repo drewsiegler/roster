@@ -32,6 +32,7 @@ extension RecordTableController: NSMenuDelegate {
         if records.canSetStance { add("Set Stance…") { records.askForStance() } }
         if records.canOpenSpectrum { add("Open Spectrum") { records.openSpectrum() } }
         menu.addItem(.separator())
+        if records.canMerge { add("Merge…") { records.askToMerge() } }
         if records.canArchive { add("Archive") { records.archiveTargets() } }
         if records.canRestore { add("Restore") { records.restoreTargets() } }
         if records.canDeleteForever { add("Delete Forever…") { records.askToDeleteForever() } }

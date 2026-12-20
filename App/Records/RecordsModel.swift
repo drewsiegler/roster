@@ -122,6 +122,7 @@ final class RecordsModel {
     @ObservationIgnored let logDrafts: DraftRepository
     @ObservationIgnored let fieldRepository: FieldRepository
     @ObservationIgnored let stanceRepository: StanceRepository
+    @ObservationIgnored let merges: MergeRepository
     /// For Settings.
     @ObservationIgnored let columnSettings = ColumnsModel()
     @ObservationIgnored let linkTypes: LinkTypesModel
@@ -176,6 +177,7 @@ final class RecordsModel {
         logDrafts = DraftRepository(database)
         fieldRepository = FieldRepository(database)
         stanceRepository = StanceRepository(database)
+        merges = MergeRepository(database)
         linkTypes = LinkTypesModel(linkRepository)
         ladders = LaddersModel(LadderRepository(database))
         tagRepository = TagRepository(database)
@@ -568,6 +570,50 @@ final class RecordsModel {
         if isOneGone { columnsChanged() }
     }
 
+    /// After issues are merged, the columns, sorts and filters that used one of the others use the kept one. Layouts
+    /// can't be undone, so undoing the merge leaves them this way.
+    func issuesMerged(_ others: Set<String>, into kept: String) {
+        guard !isClosed else { return }
+        func replaced(_ column: ColumnID) -> ColumnID { column.issueID.map(others.contains) == true ? .stance(kept) : column }
+        func fitted(_ layout: TableLayout) -> TableLayout {
+            var layout = layout, seen: Set<ColumnID> = []
+            layout.columns = layout.columns.compactMap { column in
+                var column = column
+                column.id = replaced(column.id)
+                return seen.insert(column.id).inserted ? column : nil
+            }
+            layout.sort.column = replaced(layout.sort.column)
+            return layout
+        }
+        for kind in RecordKind.allCases where kind.hasStances {
+            let list = Section.kind(kind)
+            if section == list {
+                layout = fitted(layout)
+                layoutChanged()
+            } else {
+                attempt(Problem.saving) {
+                    guard let saved = try layouts.layout(for: list.list) else { return }
+                    try layouts.save(fitted(saved), for: list.list)
+                    otherLayoutChanges += 1
+                }
+            }
+        }
+        func updated(_ query: RecordQuery) -> RecordQuery {
+            var query = query, seen: Set<String> = []
+            query.stanceFilters = query.stanceFilters.compactMap { filter in
+                var filter = filter
+                if others.contains(filter.issueID) { filter.issueID = kept }
+                return seen.insert(filter.issueID).inserted ? filter : nil
+            }
+            query.sort.column = replaced(query.sort.column)
+            return query
+        }
+        history.updateQueries(updated)
+        query = upToDate(updated(query))
+        if let id = lastIssueID, others.contains(id) { lastIssueID = kept }
+        observeValues()
+    }
+
     private func columnsChanged() {
         drafts = drafts.filter { key, _ in key.column?.customID.map { field($0) != nil } ?? true }
         layout = section.layout(saved: layout, fields: fields, issues: issues)
@@ -755,12 +801,9 @@ final class RecordsModel {
             // These change several records at once, and Drew may be looking at one of them.
             if opposite is LinkChange || opposite is LogChange || opposite is StanceChange, !selection.isDisjoint(with: opposite.recordIDs) { return }
             let showing = opposite.recordIDs.intersection(rows.map(\.id))
-            if !showing.isEmpty, section == rowsSection {
-                selection = showing
-            } else {
-                // Set last, because changing the selection clears it.
-                undone = opposite.recordIDs
-            }
+            if !showing.isEmpty, section == rowsSection { selection = showing }
+            // The rest are selected as soon as the list has them. Set last, because changing the selection clears it.
+            if showing != opposite.recordIDs || section != rowsSection { undone = opposite.recordIDs }
         }
     }
 

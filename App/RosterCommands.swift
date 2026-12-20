@@ -127,6 +127,8 @@ struct RosterCommands: Commands {
             Button("Set Dates…") { model.records?.askForDates() }
                 .disabled(!canAct || model.records?.canSetDates != true)
             Divider()
+            Button("Merge…") { model.records?.askToMerge() }
+                .disabled(!canAct || model.records?.canMerge != true)
             Button("Archive") {
                 if let records = model.records { Self.archive(records, event: NSApp.currentEvent, responder: NSApp.keyWindow?.firstResponder) }
             }

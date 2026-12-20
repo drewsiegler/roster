@@ -113,6 +113,19 @@ struct MergeTests {
         #expect(try record(a).notes == "")
     }
 
+    /// Each value is offered once, and the kept record's comes first.
+    @Test func theChoicesForAConflict() throws {
+        try set(.email, "Jordan@Example.org", of: a)
+        try set(.email, "jordan@example.org", of: b)
+        try set(.email, "jlee@example.org", of: c)
+        let preview = try test.merges.preview(Merge(ids: [a, b, c], kept: b))
+        let conflict = try #require(preview.conflicts.first)
+        #expect(preview.options(for: conflict, kept: b) == [
+            Merge.Option(ids: [b, a], value: "jordan@example.org"), Merge.Option(ids: [c], value: "jlee@example.org"),
+        ])
+        #expect(preview.options(for: conflict, kept: c).map(\.ids) == [[c], [a, b]])
+    }
+
     /// Drew picks how it's written, but the other spelling isn't another name.
     @Test func aNameInCapitalsIsAConflictButNotAnotherName() throws {
         try set(.name, "JORDAN LEE", of: b)

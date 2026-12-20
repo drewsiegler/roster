@@ -45,6 +45,9 @@ public struct RowsChange: UndoableChange {
     /// By column name.
     typealias Values = [String: DatabaseValue]
 
+    /// Changes nothing.
+    public static let none = RowsChange()
+
     /// Whole rows.
     var adding: [Key: Values] = [:]
     var removing: Set<Key> = []

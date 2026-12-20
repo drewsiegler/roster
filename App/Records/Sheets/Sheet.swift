@@ -28,6 +28,7 @@ extension RecordsModel {
         case newColumn(ColumnDraft)
         case editColumns(ColumnsModel)
         case filter(FilterEntry)
+        case merge(MergeEntry)
 
         var id: String {
             switch self {
@@ -53,6 +54,7 @@ extension RecordsModel {
             case .newColumn: "new column"
             case .editColumns: "edit columns"
             case .filter: "filter"
+            case .merge: "merge"
             }
         }
     }
@@ -70,6 +72,7 @@ extension RecordsModel.Sheet {
         case .newColumn(let draft): draft.forget()
         case .editColumns(let columns): columns.forget()
         case .filter(let entry): entry.forget()
+        case .merge(let entry): entry.forget()
         default: break
         }
     }
@@ -119,6 +122,7 @@ struct SheetView: View {
         case .newColumn(let draft): ColumnEditor(records: records, draft: draft)
         case .editColumns(let columns): EditColumnsView(records: records, columns: columns)
         case .filter(let entry): FilterView(records: records, entry: entry)
+        case .merge(let entry): MergeView(records: records, entry: entry)
         }
     }
 }

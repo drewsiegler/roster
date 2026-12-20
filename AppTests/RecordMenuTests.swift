@@ -65,6 +65,16 @@ struct RecordMenuTests {
         window.close()
     }
 
+    @Test func rightClickingSeveralOffersToMergeThem() async throws {
+        controller.table.selectRowIndexes([0, 1], byExtendingSelection: false)
+        let menu = menu(clicking: 1)
+        #expect(titles(menu).suffix(2) == ["Merge…", "Archive"])
+        choose("Merge…", in: menu)
+        guard case .merge(let entry) = records.sheet else { Issue.record("No Merge sheet"); return }
+        #expect(Set(entry.merge.ids) == Set(records.rows.prefix(2).map(\.id)))
+        window.close()
+    }
+
     /// The way every Mac table does it.
     @Test func rightClickingASelectedRowKeepsTheSelection() async throws {
         controller.table.selectRowIndexes([0, 1], byExtendingSelection: false)
