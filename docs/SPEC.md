@@ -722,8 +722,8 @@ Each milestone ends with its acceptance criteria demonstrated, `swift test` pass
 
 ### M6: Merging, import/export and Obsidian
 Plan: `docs/plans/2026-12-20-m6-merge-import-obsidian.md`.
-- [ ] Merging 2 to 10 records, with one undo step (§5)
-- [ ] Find Duplicates…, with Not the Same remembered
+- [x] Merging 2 to 10 records, with one undo step (§5)
+- [x] Find Duplicates…, with Not the Same remembered
 - [ ] CSV import with column mapping, duplicate handling and linked-record columns
 - [ ] vCard import (moved up from M8)
 - [ ] CSV and JSON export
