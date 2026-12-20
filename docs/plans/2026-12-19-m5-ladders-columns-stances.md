@@ -237,9 +237,9 @@ Tests: LadderTests, FieldRepositoryTests, FieldValueTests, StanceTests, ColumnQu
 
 ### Task 9: Review, docs and the last part
 
-- [ ] A fresh reviewer reads all three parts, with the Review focus list. One fix pass, each fix starting from a failing test.
-- [ ] `docs/SPEC.md`: the three changes, the settled details and §11. `CLAUDE.md`: new files, and anything building this teaches us.
-- [ ] `scripts/test.sh`, `scripts/build.sh`, `scripts/build.sh Release`, and `scripts/check-entitlements.sh` on both. Expected: all pass. Push.
+- [x] A fresh reviewer reads all three parts, with the Review focus list. One fix pass, each fix starting from a failing test.
+- [x] `docs/SPEC.md`: the three changes, the settled details and §11. `CLAUDE.md`: new files, and anything building this teaches us.
+- [x] `scripts/test.sh`, `scripts/build.sh`, `scripts/build.sh Release`, and `scripts/check-entitlements.sh` on both. Expected: all pass. Push.
 - [ ] **Drew tries Part 3:** set a few people's stances on an issue; change one and see the history; add a stance column and sort by it; open the Spectrum, drag someone, see it dated today, and undo; drag several; delete a mistake from the history.
 - [ ] Check the log for errors, then tick the boxes.
 
