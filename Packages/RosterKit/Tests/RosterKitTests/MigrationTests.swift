@@ -12,7 +12,7 @@ struct MigrationTests {
         #expect(Set(tables) == [
             "record", "engagementLevel", "linkType", "link", "interaction", "interactionParticipant", "stance",
             "tag", "recordTag", "fieldDefinition", "fieldValue", "wikiLink",
-            "searchIndex", "searchEntry", "tableLayout", "draft",
+            "searchIndex", "searchEntry", "tableLayout", "draft", "notDuplicate",
         ])
     }
 

@@ -166,6 +166,27 @@ struct PerformanceTests {
         try check("a spectrum") { try test.records.rows(RecordQuery(smartList: .spectrum(issueID: issues[0], today: today))).count }
     }
 
+    /// 10,000 people from a few hundred names, so many share a last name, and 1 in 20 is someone else again.
+    @Test func findingDuplicatesAmongTenThousandPeopleTakesUnderATenthOfASecond() throws {
+        let test = try TestDatabase()
+        let firsts = (0..<120).map { "Sample\($0)" } + ["Jo", "Jordan", "J.", "Ann", "Anna"], lasts = (0..<80).map { "Example\($0)" }
+        var random = SystemRandomNumberGenerator()
+        try test.database.pool.write { db in
+            let insert = try db.cachedStatement(sql: """
+                INSERT INTO record (id, kind, name, email, phone, notes, createdAt, updatedAt) VALUES (?, 'person', ?, ?, ?, ?, '', '')
+                """)
+            for index in 0..<10_000 {
+                let again = index % 20 == 0 ? index / 2 : index
+                let name = index % 7 == 0 ? "\(lasts[index % 80]), \(firsts[index % 125])" : "\(firsts.randomElement(using: &random)!) \(lasts[again % 80])"
+                let notes = index % 50 == 0 ? "Other contact info\nEmail: person\(again + 1)@example.org" : ""
+                try insert.execute(arguments: [UUID().uuidString, name, "person\(again)@example.org", String(format: "555-%07d", again), notes])
+            }
+        }
+        let (typical, slowest, count) = try time { try test.merges.duplicates(of: .person).count }
+        print("SPEED find duplicates: \(count) groups, typical \(typical) ms, slowest \(slowest) ms")
+        #expect(typical < Self.limit && count > 500)
+    }
+
     private func time(_ work: () throws -> Int) throws -> (typical: Int, slowest: Int, result: Int) {
         var times: [Duration] = []
         var result = 0
