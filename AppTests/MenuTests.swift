@@ -32,6 +32,7 @@ struct MenuTests {
         for list in ["Follow-ups", "Going Cold", "Recently Touched", "Archive"] { #expect(view.contains { $0.title == list }, "\(list)") }
         #expect(shortcut("Back", in: view) == "⌘[" && shortcut("Forward", in: view) == "⌘]")
         #expect(shortcut("Jump to Record…", in: view) == "⌘K")
+        for filter in ["Overdue Follow-up", "Include Archived"] { #expect(view.contains { $0.title == filter }, "\(filter)") }
         #expect(view.contains { $0.title == "Columns" && $0.submenu != nil })
         let edit = try await items("Edit")
         #expect(shortcut("Find Records", in: edit) == "⌘F")

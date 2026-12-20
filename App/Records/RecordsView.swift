@@ -30,13 +30,7 @@ struct RecordsView: View {
             SheetView(sheet: $0, records: records)
                 .background(ScreenShareProtected(protection: model.protection))
         }
-        .alert("Something went wrong", isPresented: hasProblem, presenting: records.problem) { _ in
-            Button("OK") {}
-        } message: { Text($0) }
-    }
-
-    private var hasProblem: Binding<Bool> {
-        Binding { records.problem != nil } set: { if !$0 { records.problem = nil } }
+        .showsProblems(of: records, if: records.sheet == nil)
     }
 
     @ViewBuilder private var warnings: some View {

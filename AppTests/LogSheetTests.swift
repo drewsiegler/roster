@@ -21,6 +21,7 @@ struct LogSheetTests {
         var body: some View {
             RecordTable(records: records).frame(width: 600, height: 300)
                 .sheet(item: $records.sheet) { SheetView(sheet: $0, records: records) }
+                .showsProblems(of: records, if: records.sheet == nil)
         }
     }
 
@@ -78,7 +79,7 @@ struct LogSheetTests {
         let entry = try #require(try entries(of: person).first)
         #expect(entry.details.summary == "Coffee" && entry.details.type == .oneOnOne)
         #expect(abs(Timestamp.date(from: entry.details.occurredAt)!.timeIntervalSinceNow) < 120)
-        #expect(records.undoManager?.undoActionName ?? "Log" == "Log")
+        #expect(records.undoManager?.undoActionName == "Log")
         window.close()
     }
 
@@ -290,7 +291,9 @@ struct LogSheetTests {
         empty.followUpDay = "soon"
         #expect(!records.save(empty) && empty.complaint?.hasPrefix("Type a day for the follow-up, like ") == true)
         empty.followUpDay = FollowUpDay.tomorrow.text()
-        empty.setFollowUp(false, for: empty.chips[0])
+        // With only one there'd be nothing to choose.
+        empty.add(.init(id: .new(.person, name: "Second Person"), kind: .person, name: "Second Person"))
+        for chip in empty.chips { empty.setFollowUp(false, for: chip) }
         #expect(!records.save(empty) && empty.complaint == "Choose who the follow-up is for.")
         #expect(try entries(of: person).isEmpty)
         #expect(records.problem == nil)
@@ -514,6 +517,65 @@ struct LogSheetTests {
         window.close()
     }
 
+    /// Done has already taken the follow-up off, so its note is only in the sheet.
+    @Test func lockingAfterDoneKeepsTheFollowUpsNote() async throws {
+        let person = try add(.person, "Sample Person")[0]
+        _ = try vault.records.setFollowUp(FollowUp(on: "2026-12-01", note: "Ask about flyers"), for: [person])
+        try await select([person])
+        records.finishFollowUps()
+        records.close()
+        let later = RecordsModel(database: try vault.reopenedDatabase())
+        guard case .log(let logging) = later.sheet else { return #expect(Bool(false)) }
+        #expect(logging.summary == "Ask about flyers" && logging.isAboutFollowUp && logging.chips.map(\.name) == ["Sample Person"])
+    }
+
+    /// Cancel doesn't ask about these, because they're quick to choose again. But Drew didn't choose to lock.
+    @Test(arguments: ["when", "type", "name"]) func lockingKeepsEvenTheSmallThings(what: String) async throws {
+        let (later, _) = try await resumed {
+            switch what {
+            case "when": $0.when = "12/1/2026, 9:00 AM"
+            case "type": $0.type = .canvass
+            default: $0.search.text = "Half a na"
+            }
+        }
+        guard case .log(let logging) = later.sheet else { return #expect(Bool(false)) }
+        switch what {
+        case "when": #expect(logging.when == "12/1/2026, 9:00 AM")
+        case "type": #expect(logging.type == .canvass)
+        default: #expect(logging.search.text == "Half a na")
+        }
+    }
+
+    @Test func attendeesStartTickedAfterLockingToo() async throws {
+        let event = try add(.event, "Sample Event")[0]
+        let (later, _) = try await resumed()
+        guard case .log(let logging) = later.sheet else { return #expect(Bool(false)) }
+        #expect(!logging.canAddAttendees)
+        logging.add(.init(id: .record(event), kind: .event, name: "Sample Event"))
+        #expect(logging.canAddAttendees && logging.addsAttendees)
+        #expect(try logging.entry().addsAttendees)
+        logging.remove(.record(event))
+        #expect(try !logging.entry().addsAttendees)
+    }
+
+    /// The backup that locking makes has the draft in it.
+    @Test func aRestoredBackupBringsBackItsDraft() async throws {
+        let app = try TestApp()
+        try app.add("Sample Person")
+        app.model.records?.askToLog()
+        guard case .log(let logging) = app.model.records?.sheet else { return #expect(Bool(false)) }
+        logging.summary = "Coffee"
+        app.model.lock(.menu)
+        let backup = try #require(app.model.vault.backups.list().first)
+        app.model.panels.chooseFile = { _ in backup.url }
+        try await app.model.unlock()
+        app.model.records?.sheet = nil
+        await app.model.restore.start()
+        app.model.restore.confirm()
+        guard case .log(let back) = app.model.records?.sheet else { return #expect(Bool(false)) }
+        #expect(back.summary == "Coffee" && back.wasInterrupted)
+    }
+
     /// There's nothing to bring back if nothing was typed.
     @Test func anUntouchedSheetIsNotKept() async throws {
         let (later, database) = try await resumed { _ in }
@@ -550,6 +612,95 @@ struct LogSheetTests {
         logging.search.text = "sample"
         #expect(logging.search.matches.isEmpty)
         window.close()
+    }
+
+    // MARK: When something goes wrong
+
+    /// The message has to be in front of the sheet, while what Drew wrote is still in it.
+    @Test func aSaveThatFailsSaysSoAndKeepsWhatWasWritten() async throws {
+        let person = try add(.person, "Sample Person")[0]
+        try await select([person])
+        let window = try await sheet()
+        try window.type("A page of notes")
+        try await pause()
+        try vault.database.close()
+        try window.press(.commandReturn)
+        #expect(try await eventually { window.window.attachedSheet?.attachedSheet != nil })
+        let alert = try #require(window.window.attachedSheet?.attachedSheet)
+        #expect(records.problem != nil)
+        let ok = try #require(alert.defaultButtonCell)
+        ok.performClick(nil)
+        #expect(try await eventually { window.window.attachedSheet?.attachedSheet == nil && records.problem == nil })
+        #expect(try current().summary == "A page of notes")
+        window.close()
+    }
+
+    /// A confirmation closes before its work is done, and the message can't go down with it.
+    @Test func aConfirmationThatFailsSaysSoToo() async throws {
+        let person = try add(.person, "Sample Person")[0]
+        let details = InteractionDetails(type: .call, occurredAt: "2026-11-02T17:30:45.000Z", summary: "Call")
+        _ = try vault.interactions.save(LogDraft(details: details, participants: [.record(person)]))
+        try await select([person])
+        let window = TestWindow(Host(records: records))
+        records.askToDelete(try #require(try entries(of: person).first))
+        #expect(try await eventually { window.shows("Delete “Call”?") })
+        try vault.database.close()
+        try window.click("Delete Entry")
+        #expect(try await eventually { records.sheet == nil && window.window.attachedSheet?.defaultButtonCell?.title == "OK" })
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(records.problem != nil)
+        #expect(window.window.attachedSheet?.defaultButtonCell?.title == "OK")
+        window.close()
+    }
+
+    /// Two quick ⌘Returns can both arrive before the sheet closes.
+    @Test func savingTwiceLogsItOnce() async throws {
+        let person = try add(.person, "Sample Person")[0]
+        try await select([person])
+        let logging = try open()
+        logging.summary = "Coffee"
+        #expect(records.save(logging) && records.save(logging))
+        #expect(try entries(of: person).count == 1)
+    }
+
+    /// The With field gets Esc before the sheet's buttons do.
+    @Test func escLeavesTheQuestionFromTheWithField() async throws {
+        let window = try await sheet()
+        try window.type("Coffee")
+        try await pause()
+        for _ in 0..<3 {
+            try window.press(.enter)
+            try await pause()
+        }
+        #expect(window.focus == "With")
+        try window.press(.escape, isForText: true)
+        #expect(try await eventually { window.shows("Throw away what you wrote?") })
+        try window.press(.escape, isForText: true)
+        #expect(try await eventually { !window.shows("Throw away what you wrote?") })
+        #expect(window.window.attachedSheet != nil)
+        // Writing on is an answer too.
+        try window.press(.escape, isForText: true)
+        #expect(try await eventually { window.shows("Throw away what you wrote?") })
+        try window.type("Sam")
+        #expect(try await eventually { !window.shows("Throw away what you wrote?") })
+        window.close()
+    }
+
+    /// With one person left there's nothing to tick, so the follow-up is for them.
+    @Test func theLastOneLeftGetsTheFollowUp() async throws {
+        let people = try add(.person, "One", "Two")
+        try await select(people)
+        let logging = try open()
+        logging.hasFollowUp = true
+        let one = logging.chips[0]
+        logging.setFollowUp(false, for: one)
+        logging.remove(logging.chips[1].id)
+        #expect(try logging.entry().followUpFor == [one.id])
+        // Adding someone back starts over.
+        logging.setFollowUp(false, for: one)
+        logging.remove(one.id)
+        logging.add(one)
+        #expect(logging.getsFollowUp(one))
     }
 
     // MARK: Where it's opened from

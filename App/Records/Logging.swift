@@ -38,10 +38,10 @@ final class Logging {
     var addsAttendees = true
     /// What's wrong with it, until Drew changes something.
     var complaint: String? {
-        get { refused.flatMap { $0.draft == draft && $0.search == search.text ? $0.complaint : nil } }
-        set { refused = newValue.map { (draft, search.text, $0) } }
+        get { refused.flatMap { $0.draft == draft ? $0.complaint : nil } }
+        set { refused = newValue.map { (draft, $0) } }
     }
-    private var refused: (draft: LogDraft, search: String, complaint: String)?
+    private var refused: (draft: LogDraft, complaint: String)?
     /// True while it's asking whether to throw away what's typed.
     var isAskingToDiscard = false
 
@@ -84,7 +84,7 @@ final class Logging {
     init(resuming draft: LogDraft, _ chips: [Chip], search: RecordSearch) {
         editing = draft.editing
         wasInterrupted = true
-        isAboutFollowUp = false
+        isAboutFollowUp = draft.isAboutFollowUp
         self.search = search
         summary = draft.details.summary
         type = draft.details.type
@@ -99,6 +99,7 @@ final class Logging {
         followUpNote = draft.followUp?.note ?? ""
         if hasFollowUp { for chip in self.chips { ticks[chip.id] = draft.followUpFor.contains(chip.id) } }
         addsAttendees = draft.addsAttendees
+        search.text = draft.unfinishedName
         started()
     }
 
@@ -130,6 +131,7 @@ final class Logging {
 
     func remove(_ id: Participant) {
         chips.removeAll { $0.id == id }
+        ticks[id] = nil
         search.excluded = recordIDs
     }
 
@@ -147,7 +149,10 @@ final class Logging {
     /// Everyone who's a person, or everyone if nobody is.
     private func startsTicked(_ chip: Chip) -> Bool { chip.kind == .person || !chips.contains { $0.kind == .person } }
 
-    func getsFollowUp(_ chip: Chip) -> Bool { ticks[chip.id] ?? startsTicked(chip) }
+    /// With one person and nothing to replace, the follow-up is for them.
+    var asksWhoGetsFollowUp: Bool { chips.count > 1 || chips.contains { $0.followUpOn != nil } }
+
+    func getsFollowUp(_ chip: Chip) -> Bool { !asksWhoGetsFollowUp || ticks[chip.id] ?? startsTicked(chip) }
 
     func setFollowUp(_ isOn: Bool, for chip: Chip) { ticks[chip.id] = isOn }
 
@@ -163,7 +168,8 @@ final class Logging {
         LogDraft(
             editing: editing, details: InteractionDetails(type: type, occurredAt: when, summary: summary, body: body),
             participants: chips.map(\.id), followUp: hasFollowUp ? FollowUp(on: followUpDay, note: followUpNote) : nil,
-            followUpFor: hasFollowUp ? Set(chips.filter(getsFollowUp).map(\.id)) : [], addsAttendees: canAddAttendees && addsAttendees)
+            followUpFor: hasFollowUp ? Set(chips.filter(getsFollowUp).map(\.id)) : [], addsAttendees: addsAttendees,
+            unfinishedName: search.text, isAboutFollowUp: isAboutFollowUp)
     }
 
     /// True if closing the sheet would lose something Drew wrote. The type and the time are quick to choose again.
@@ -171,9 +177,16 @@ final class Logging {
         guard var start, !wasInterrupted else { return true }
         start.details.type = type
         start.details.occurredAt = when
-        start.addsAttendees = draft.addsAttendees
+        start.addsAttendees = addsAttendees
         return draft != start
     }
+
+    /// True if locking would lose something. Drew didn't choose to lock, so this counts everything. After Done, the
+    /// follow-up's note isn't anywhere else.
+    var isWorthKeeping: Bool { wasInterrupted || isAboutFollowUp || draft != start }
+
+    /// True once it's saved. A second ⌘Return can arrive before the sheet closes.
+    @ObservationIgnored var isSaved = false
 
     struct Complaint: Error { let text: String }
 
@@ -183,6 +196,7 @@ final class Logging {
         // Otherwise a name that was typed but not chosen would be left out without a word.
         guard left.isEmpty else { throw Complaint(text: "Choose who “\(left)” is, or clear it.") }
         var draft = draft
+        draft.addsAttendees = canAddAttendees && addsAttendees
         if let savedWhen, savedWhen.text == when {
             draft.details.occurredAt = savedWhen.at
         } else if let date = TypedDate.date(when.trimmingCharacters(in: .whitespaces), isDay: false) {

@@ -179,6 +179,23 @@ struct ActivitySectionTests {
         window.close()
     }
 
+    @Test func aBigEventOpensQuickly() async throws {
+        let people = try (1...300).map { try add(.person, "Sample Person \($0)")[0] }, event = try add(.event, "Sample Event")
+        try log("Assembly", .event, with: people + event)
+        let window = try await window(showing: event[0], of: .event)
+        records.selection = []
+        window.window.layoutIfNeeded()
+        let start = ContinuousClock.now
+        records.selection = Set(event)
+        try await Task.sleep(for: .milliseconds(1))
+        window.window.layoutIfNeeded()
+        window.window.displayIfNeeded()
+        let took = ContinuousClock.now - start
+        #expect(window.shows("and 297 more"))
+        #expect(took < .milliseconds(500), "\(took)")
+        window.close()
+    }
+
     @Test func theLogButtonStartsWithThisRecord() async throws {
         let person = try add(.person, "Sample Person")
         let window = try await window(showing: person[0])

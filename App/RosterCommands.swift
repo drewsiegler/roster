@@ -74,6 +74,9 @@ struct RosterCommands: Commands {
                 .keyboardShortcut("]")
                 .disabled(!canAct || model.records?.history.forward.isEmpty != false)
             Divider()
+            Toggle("Overdue Follow-up", isOn: filter(\.isOnlyOverdue)).disabled(!canAct || model.records?.canShowOnlyOverdue != true)
+            Toggle("Include Archived", isOn: filter(\.includesArchived)).disabled(!canAct || model.records?.canIncludeArchived != true)
+            Divider()
             // These are only Roster's own columns. The ones Drew adds (M5) can't be here, because their names can be private.
             Menu("Columns") {
                 ForEach(model.records?.layout.columns.compactMap(\.field) ?? [], id: \.self) { field in
@@ -170,6 +173,10 @@ struct RosterCommands: Commands {
     static func isSettings(_ window: NSWindow?) -> Bool {
         guard let window = window?.sheetParent ?? window else { return false }
         return window.identifier?.rawValue.localizedCaseInsensitiveContains("settings") == true
+    }
+
+    private func filter(_ isOn: ReferenceWritableKeyPath<RecordsModel, Bool>) -> Binding<Bool> {
+        Binding { model.records?[keyPath: isOn] ?? false } set: { model.records?[keyPath: isOn] = $0 }
     }
 
     private func isShown(_ field: RecordField) -> Binding<Bool> {

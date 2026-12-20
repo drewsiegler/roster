@@ -14,7 +14,7 @@ struct LogView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(logging.title).font(.headline)
                 if logging.wasInterrupted {
-                    Text("Roster locked before this was saved.").font(.callout).foregroundStyle(.secondary)
+                    Text(logging.isAboutFollowUp ? "The follow-up is done, but Roster locked before you logged it." : "Roster locked before this was saved.").font(.callout).foregroundStyle(.secondary)
                 } else if logging.isAboutFollowUp {
                     Text("The follow-up is done. You can log how it went.").font(.callout).foregroundStyle(.secondary)
                 }
@@ -32,6 +32,8 @@ struct LogView: View {
         .writingToolsBehavior(.disabled)
         .background(mover.reader)
         .onAppear { isSummaryFocused = true }
+        // Writing on means keeping it.
+        .onChange(of: logging.draft) { logging.isAskingToDiscard = false }
     }
 
     // MARK: What happened
@@ -96,7 +98,7 @@ struct LogView: View {
             if logging.hasFollowUp {
                 VStack(alignment: .leading, spacing: 8) {
                     FollowUpFields(day: $logging.followUpDay, note: $logging.followUpNote, onReturn: mover.next)
-                    if logging.chips.count > 1 || logging.chips.contains(where: { $0.followUpOn != nil }) { followUpChoices }
+                    if logging.asksWhoGetsFollowUp { followUpChoices }
                 }
                 .padding(.leading, 20)
             }
@@ -150,6 +152,13 @@ struct LogView: View {
     }
 
     private func cancel() {
-        if logging.hasWriting { logging.isAskingToDiscard = true } else { dismiss() }
+        // The With field sends Esc here even while the question shows, and there it means no.
+        if logging.isAskingToDiscard {
+            logging.isAskingToDiscard = false
+        } else if logging.hasWriting {
+            logging.isAskingToDiscard = true
+        } else {
+            dismiss()
+        }
     }
 }

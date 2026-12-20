@@ -57,16 +57,8 @@ struct FilterBar: View {
             }
             .labelsHidden()
         }
-        if records.section != .archive {
-            Toggle("Overdue Follow-up", isOn: $records.isOnlyOverdue)
-        }
-        // The lists Roster keeps by itself never have any.
-        if records.section != .archive, records.query.smartList == nil {
-            Toggle("Include Archived", isOn: Binding {
-                records.query.scope == .includingArchived
-            } set: {
-                records.query.scope = $0 ? .includingArchived : .active
-            })
-        }
+        // Tab skips these, so they're in the View menu too.
+        if records.canShowOnlyOverdue { Toggle("Overdue Follow-up", isOn: $records.isOnlyOverdue) }
+        if records.canIncludeArchived { Toggle("Include Archived", isOn: $records.includesArchived) }
     }
 }

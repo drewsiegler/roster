@@ -13,7 +13,7 @@ struct DraftTests {
         draft = LogDraft(
             details: InteractionDetails(type: .call, occurredAt: "2027-01-14T20:00:00.000Z", summary: "Half a tho", body: "Line\nLine"),
             participants: [.record(person), .new(.org, name: "Sample Org")], followUp: FollowUp(on: "2027-02-01", note: "Call"),
-            followUpFor: [.record(person)], addsAttendees: true)
+            followUpFor: [.record(person)], addsAttendees: true, unfinishedName: "Half a na", isAboutFollowUp: true)
     }
 
     @Test func itComesBackJustAsItWas() throws {

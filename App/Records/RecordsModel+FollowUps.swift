@@ -11,6 +11,16 @@ extension RecordsModel {
         set { query.overdueOn = newValue ? today : nil }
     }
 
+    var canShowOnlyOverdue: Bool { section != .archive }
+
+    /// The lists Roster keeps by itself never have anything from the Archive.
+    var canIncludeArchived: Bool { section != .archive && query.smartList == nil }
+
+    var includesArchived: Bool {
+        get { query.scope == .includingArchived }
+        set { query.scope = newValue ? .includingArchived : .active }
+    }
+
     func askForFollowUp() {
         // A note may have just been typed.
         saveDrafts()

@@ -63,7 +63,9 @@ struct SheetView: View {
     let sheet: RecordsModel.Sheet
     let records: RecordsModel
 
-    var body: some View {
+    var body: some View { content.showsProblems(of: records) }
+
+    @ViewBuilder private var content: some View {
         switch sheet {
         case .newRecord: KindPickerView(records: records)
         case .renameTag(let tag): RenameTagView(records: records, tag: tag)

@@ -1,12 +1,10 @@
 import RosterKit
 import SwiftUI
 
-/// When to follow up with the open record, and what about.
+/// When to follow up with the open record. What it's about is the row below.
 struct FollowUpRow: View {
     let records: RecordsModel
     let record: Record
-    /// The note's text, saved or not.
-    @Binding var note: String
     /// Saves what's typed and takes the cursor out of it, so ⌘Z can undo what happens next.
     let leaveTextField: () -> Void
 
@@ -28,9 +26,6 @@ struct FollowUpRow: View {
             } else {
                 Button("Set Follow-up…") { records.askForFollowUp() }
             }
-        }
-        if record.row.followUpOn != nil {
-            TextField("About", text: $note, axis: .vertical).onSubmit { records.saveDrafts() }
         }
     }
 }

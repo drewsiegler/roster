@@ -292,6 +292,39 @@ struct FollowUpTests {
         window.close()
     }
 
+    /// Each part that's typed or changed saves the date, and the cursor has to stay for the next one.
+    @Test func theDateKeepsTheCursorWhileItChanges() async throws {
+        let person = try add(.person, "Sample Person")
+        try set("2027-01-15", for: person)
+        try await select(person)
+        let window = TestWindow(DetailView(records: records).frame(width: 340, height: 720))
+        #expect(try await eventually { window.views(NSDatePicker.self).count == 1 })
+        let picker = try #require(window.views(NSDatePicker.self).first)
+        #expect(window.window.makeFirstResponder(picker))
+        try await pause()
+        for expected in ["2027-02-15", "2027-03-15"] {
+            try window.press(.up)
+            _ = try await eventually { try followUp(of: person[0])[0] == expected }
+            #expect(try followUp(of: person[0])[0] == expected)
+            try await pause()
+            #expect(window.window.firstResponder === picker)
+        }
+        window.close()
+    }
+
+    /// From the filter bar or the View menu.
+    @Test func theFiltersAreOffWhereTheyDoNothing() {
+        #expect(records.canShowOnlyOverdue && records.canIncludeArchived)
+        records.includesArchived = true
+        #expect(records.query.scope == .includingArchived && records.includesArchived)
+        records.includesArchived = false
+        #expect(records.query.scope == .active)
+        records.section = .followUps
+        #expect(records.canShowOnlyOverdue && !records.canIncludeArchived)
+        records.section = .archive
+        #expect(!records.canShowOnlyOverdue && !records.canIncludeArchived)
+    }
+
     // MARK: The list
 
     @Test func theListHasWhatIsDueSoonestFirst() async throws {

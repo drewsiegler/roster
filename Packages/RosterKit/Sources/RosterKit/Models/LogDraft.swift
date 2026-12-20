@@ -17,10 +17,14 @@ public struct LogDraft: Codable, Hashable, Sendable {
     public var followUpFor: Set<Participant>
     /// Links the people in it to the events in it.
     public var addsAttendees: Bool
+    /// A name that was typed, with nobody chosen for it yet.
+    public var unfinishedName: String
+    /// True if it's about a follow-up that was just marked done.
+    public var isAboutFollowUp: Bool
 
     public init(
         editing: String? = nil, details: InteractionDetails, participants: [Participant] = [], followUp: FollowUp? = nil,
-        followUpFor: Set<Participant> = [], addsAttendees: Bool = false
+        followUpFor: Set<Participant> = [], addsAttendees: Bool = false, unfinishedName: String = "", isAboutFollowUp: Bool = false
     ) {
         self.editing = editing
         self.details = details
@@ -28,5 +32,7 @@ public struct LogDraft: Codable, Hashable, Sendable {
         self.followUp = followUp
         self.followUpFor = followUpFor
         self.addsAttendees = addsAttendees
+        self.unfinishedName = unfinishedName
+        self.isAboutFollowUp = isAboutFollowUp
     }
 }

@@ -36,12 +36,12 @@ extension RecordsModel {
 
     /// - Returns: False if something has to be put right first. The sheet says what.
     func save(_ logging: Logging) -> Bool {
+        guard !logging.isSaved else { return true }
         var complaint: String?
-        var isSaved = false
         change(logging.editing == nil ? "Log" : "Entry Change") {
             do {
                 let change = try interactions.save(try logging.entry())
-                isSaved = true
+                logging.isSaved = true
                 return change
             } catch let error as Logging.Complaint {
                 complaint = error.text
@@ -51,7 +51,7 @@ extension RecordsModel {
             return LogChange.none
         }
         logging.complaint = complaint
-        return isSaved
+        return logging.isSaved
     }
 
     var canEditActivity: Bool { detail != nil && !activity.isEmpty }
@@ -70,7 +70,7 @@ extension RecordsModel {
 
     /// Keeps what's in Quick Log, because Roster is about to lock.
     func keepLogDraft() {
-        guard case .log(let logging) = sheet, logging.hasWriting else { return }
+        guard case .log(let logging) = sheet, logging.isWorthKeeping else { return }
         attempt(Problem.saving) { try logDrafts.save(logging.draft) }
     }
 
