@@ -36,7 +36,7 @@ private struct StanceRow: View {
     @State private var isOpen = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: isOpen ? 2 : 4) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Button { isOpen.toggle() } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -53,7 +53,8 @@ private struct StanceRow: View {
                 picker
             }
             Group {
-                if isOpen { ForEach(history) { line($0) } } else { caption }
+                // No space between the lines, or a right-click there would do nothing.
+                if isOpen { VStack(spacing: 0) { ForEach(history) { line($0) } } } else { caption }
             }
             .padding(.leading, 18)
         }
@@ -96,6 +97,7 @@ private struct StanceRow: View {
             if let note = stance.note { Text(note).font(.caption).foregroundStyle(.secondary) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 2)
         .contentShape(.rect)
         .contextMenu { Button("Delete from History…") { records.askToDelete(stance) } }
     }

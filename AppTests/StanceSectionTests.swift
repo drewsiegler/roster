@@ -224,6 +224,25 @@ struct StanceSectionTests {
         window.close()
     }
 
+    /// Every part of the history takes a right-click, with nothing between the lines that ignores it.
+    @Test func aMistakeIsDeletedWithTheMouse() async throws {
+        try vault.stances.set(.neutral, on: rent, for: [ada], note: "At the hearing", day: day(-20))
+        try vault.stances.set(.ally, on: rent, for: [ada], day: day(-9))
+        try vault.stances.set(.activeOpponent, on: rent, for: [ada], day: day(-2))
+        let window = try await window(showing: ada)
+        try window.click("Rent")
+        #expect(try await eventually { window.shows("At the hearing") })
+        try await pause()
+        // The current stance is also the name of the pop-up's choice, so its date finds the first line.
+        let first = try #require(window.frame(of: short(day(-2)))), last = try #require(window.frame(of: "At the hearing"))
+        for y in stride(from: last.minY + 1, through: first.maxY - 1, by: 1) {
+            #expect(try window.menu(at: CGPoint(x: last.minX + 5, y: y)) == ["Delete from History…"], "\(first.maxY - y) points down")
+        }
+        let name = try #require(window.frame(of: "Rent"))
+        #expect(try window.menu(at: CGPoint(x: name.midX, y: name.midY)) == ["Set Stance…", "Open Issue"])
+        window.close()
+    }
+
     @Test func theQuestionSaysWhatChanges() async throws {
         try vault.stances.set(.neutral, on: rent, for: [ada], day: day(-20))
         try vault.stances.set(.ally, on: rent, for: [ada], day: day(-2))
