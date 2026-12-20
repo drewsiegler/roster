@@ -162,6 +162,8 @@ struct RosterCommands: Commands {
             .disabled(model.records == nil)
             Button("Add Sample Columns") { Task { await model.records?.addSampleColumns() } }
                 .disabled(model.records == nil)
+            Button("Add Sample Stances") { Task { await model.records?.addSampleStances() } }
+                .disabled(model.records == nil)
             Button("Rebuild Search Index") { model.records?.rebuildSearchIndex() }
                 .disabled(model.records == nil)
             Divider()

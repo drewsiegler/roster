@@ -916,6 +916,16 @@ final class RecordsModel {
         }
     }
 
+    /// Gives every person and org a few stances on ten issues.
+    func addSampleStances() async {
+        let database = database
+        do {
+            try await Task.detached { try SampleData.addStances(to: database) }.value
+        } catch {
+            problem = Problem.saving
+        }
+    }
+
     func rebuildSearchIndex() {
         attempt(Problem.saving) { try database.rebuildSearchIndex() }
     }
