@@ -19,12 +19,19 @@ struct FilterView: View {
                     KeyboardPicker(title: "Column", selection: $entry.column, choices: records.filterColumns.map { ($0.column, $0.name) })
                         .focused($isFocused)
                 }
+                if entry.column == .stance {
+                    GridRow {
+                        Text("Issue")
+                        KeyboardPicker(title: "Issue", selection: $entry.issueID, choices: records.filterIssues.map { ($0.id, $0.name) })
+                    }
+                }
                 GridRow {
                     Text("Show")
                     KeyboardPicker(title: "Show", selection: $entry.rule, choices: records.rules(for: entry.column))
                 }
             }
             if entry.rule == .isAny, let field { choices(field) }
+            if entry.rule == .isAny, entry.column == .stance { stances }
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
@@ -40,16 +47,18 @@ struct FilterView: View {
         .onAppear { isFocused = true }
     }
 
+    private var stances: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            ForEach(StanceLevel.menuOrder, id: \.self) { KeyboardToggle($0.title, isOn: $entry.levels.contains($0)) }
+            KeyboardToggle("Unknown", isOn: $entry.includesUnknown)
+        }
+        .padding(2)
+    }
+
     private func choices(_ field: CustomField) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 5) {
-                ForEach(field.choices) { choice in
-                    KeyboardToggle(choice.name, isOn: Binding {
-                        entry.chosen.contains(choice.id)
-                    } set: {
-                        if $0 { entry.chosen.insert(choice.id) } else { entry.chosen.remove(choice.id) }
-                    })
-                }
+                ForEach(field.choices) { KeyboardToggle($0.name, isOn: $entry.chosen.contains($0.id)) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(2)
@@ -58,7 +67,14 @@ struct FilterView: View {
     }
 }
 
-/// A filter on one of Drew's columns, with a button that takes it off.
+private extension Binding {
+    /// Whether something is in a set.
+    func contains<Element: Hashable & Sendable>(_ element: Element) -> Binding<Bool> where Value == Set<Element> {
+        Binding<Bool> { wrappedValue.contains(element) } set: { if $0 { wrappedValue.insert(element) } else { wrappedValue.remove(element) } }
+    }
+}
+
+/// A filter on one of Drew's columns or on an issue, with a button that takes it off.
 struct FilterChip: View {
     let text: String
     let onRemove: () -> Void

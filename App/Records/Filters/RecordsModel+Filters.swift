@@ -8,11 +8,19 @@ extension RecordsModel {
         var columns: [(column: FilterEntry.Column, name: String)] = []
         if !engagementFilters(adversarial: false).isEmpty { columns.append((.engagement, "Engagement")) }
         if canFilterByTag { columns.append((.tag, "Tag")) }
+        if canFilterByStance { columns.append((.stance, "Stance")) }
         if case .kind(let kind) = section { columns += fields(of: kind).map { (.custom($0.id), $0.name) } }
         return columns
     }
 
     var canFilterByTag: Bool { if case .tag = section { false } else { !tags.isEmpty } }
+
+    /// The issues a stance filter can be about. One in the Archive is there only while it's in use.
+    var filterIssues: [RecordMatch] {
+        issues.filter { issue in !issue.isArchived || query.stanceFilters.contains { $0.issueID == issue.id } }
+    }
+
+    var canFilterByStance: Bool { if case .kind(let kind) = section { kind.hasStances && !filterIssues.isEmpty } else { false } }
 
     var canFilter: Bool { !filterColumns.isEmpty }
 
@@ -20,8 +28,9 @@ extension RecordsModel {
         saveDrafts()
         let columns = filterColumns.map(\.column)
         // Drew's own first. The others have their own menus in the filter bar.
-        guard let first = columns.first(where: { if case .custom = $0 { true } else { false } }) ?? columns.first else { return }
-        sheet = .filter(FilterEntry(column: first, query: query, fields: fields))
+        guard let first = columns.first(where: { if case .custom = $0 { true } else { false } }) ?? columns.first(where: { $0 == .stance })
+            ?? columns.first else { return }
+        sheet = .filter(FilterEntry(column: first, query: query, fields: fields, issues: filterIssues))
     }
 
     func rules(for column: FilterEntry.Column) -> [(value: FilterEntry.Rule, name: String)] {
@@ -31,6 +40,8 @@ extension RecordsModel {
             return [(.everything, "Any Engagement")] + levels.map { (.engagement($0.filter), $0.name) }
         case .tag:
             return [(.everything, "Any Tag")] + tags.map { (.tag($0.id), $0.tag.name) }
+        case .stance:
+            return [(.isAny, "Any of these"), (.everything, "Everything")]
         case .custom(let id):
             switch field(id)?.type {
             case .choice, .multiChoice: return [(.isAny, "Any of these"), (.isBlank, "Blank"), (.isNotBlank, "Not blank"), (.everything, "Everything")]
@@ -47,21 +58,37 @@ extension RecordsModel {
         switch entry.column {
         case .engagement: query.engagement = if case .engagement(let filter) = entry.rule { filter } else { nil }
         case .tag: query.tagID = if case .tag(let id) = entry.rule { id } else { nil }
+        case .stance:
+            guard let id = entry.issueID, issue(id) != nil else { return }
+            Self.replace({ $0.issueID == id }, in: &query.stanceFilters, with: entry.stanceFilter)
         case .custom(let id):
             let filter = entry.fieldFilter?.fitted(to: fields)
-            if let index = query.fieldFilters.firstIndex(where: { $0.fieldID == id }) {
-                query.fieldFilters.replaceSubrange(index...index, with: filter.map { [$0] } ?? [])
-            } else if let filter {
-                query.fieldFilters.append(filter)
-            }
+            Self.replace({ $0.fieldID == id }, in: &query.fieldFilters, with: filter)
         }
     }
 
-    func removeFilter(_ fieldID: String) { query.fieldFilters.removeAll { $0.fieldID == fieldID } }
+    /// Keeps the place it had, so the chips don't move.
+    private static func replace<Filter>(_ isOld: (Filter) -> Bool, in filters: inout [Filter], with new: Filter?) {
+        if let index = filters.firstIndex(where: isOld) {
+            filters.replaceSubrange(index...index, with: new.map { [$0] } ?? [])
+        } else if let new {
+            filters.append(new)
+        }
+    }
 
-    /// The filters on Drew's columns, in words.
-    var chips: [(id: String, text: String)] {
-        query.fieldFilters.compactMap { filter in
+    func removeFilter(_ column: ColumnID) {
+        query.fieldFilters.removeAll { $0.fieldID == column.customID }
+        query.stanceFilters.removeAll { $0.issueID == column.issueID }
+    }
+
+    /// The filters on Drew's columns and on stances, in words.
+    var chips: [(id: ColumnID, text: String)] {
+        let stances: [(id: ColumnID, text: String)] = query.stanceFilters.compactMap { filter in
+            guard let issue = issue(filter.issueID) else { return nil }
+            let names = StanceLevel.menuOrder.filter(filter.levels.contains).map(\.title) + (filter.includesUnknown ? ["Unknown"] : [])
+            return (.stance(issue.id), "\(issue.stanceTitle): \(Self.anyOf(names))")
+        }
+        return stances + query.fieldFilters.compactMap { filter in
             guard let field = field(filter.fieldID) else { return nil }
             let isCheckbox = field.type == .checkbox
             let rule = switch filter {
@@ -69,7 +96,7 @@ extension RecordsModel {
             case .isNotBlank: isCheckbox ? "checked" : "not blank"
             case .isAny(_, let choices): Self.anyOf(field.choices.filter { choices.contains($0.id) }.map(\.name))
             }
-            return (field.id, "\(field.name): \(rule)")
+            return (.custom(field.id), "\(field.name): \(rule)")
         }
     }
 

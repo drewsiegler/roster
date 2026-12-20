@@ -25,6 +25,8 @@ struct ColumnDetailTests {
         window = TestWindow(DetailView(records: records).frame(width: 340, height: 1500))
         records.selection = [id]
         #expect(try await eventually { window.shows("My url") })
+        // The names come first, and what's typed in comes a moment later.
+        #expect(try await eventually { typed.count == Self.types.count })
     }
 
     private let undoManager = {
@@ -35,11 +37,15 @@ struct ColumnDetailTests {
 
     private func saved(_ type: FieldType) throws -> String? { try vault.fields.values(ofRecord: id)[fields[type]!.id] }
 
+    private static let types = FieldType.allCases.filter { $0.isTypedInPlace || $0 == .longText || $0 == .date }
+
     /// The form doesn't name them. Drew's are the last ones, in their order.
+    private var typed: [NSTextField] {
+        window.views(NSTextField.self).filter { $0.isEditable && !($0 is NSTokenField) }.suffix(Self.types.count)
+    }
+
     private func field(_ type: FieldType) throws -> NSTextField {
-        let types = FieldType.allCases.filter { $0.isTypedInPlace || $0 == .longText || $0 == .date }
-        let mine = window.views(NSTextField.self).filter { $0.isEditable && !($0 is NSTokenField) }.suffix(types.count)
-        return try #require(zip(types, mine).first { $0.0 == type }?.1)
+        try #require(zip(Self.types, typed).first { $0.0 == type }?.1)
     }
 
     @Test func everyColumnOfTheKindIsThere() {

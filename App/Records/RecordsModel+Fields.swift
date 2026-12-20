@@ -12,7 +12,7 @@ extension RecordsModel {
         switch column {
         case .field(let field): field.title
         case .custom(let id): field(id)?.name ?? ""
-        case .stance: ""
+        case .stance(let id): issue(id)?.stanceTitle ?? ""
         }
     }
 
@@ -27,6 +27,9 @@ extension RecordsModel {
     static let columnChange = "Column Change"
 
     // MARK: Columns
+
+    func isShown(_ field: CustomField) -> Bool { isShown(.custom(field.id), in: field.kind) }
+    func setShown(_ isShown: Bool, _ field: CustomField) { setShown(isShown, .custom(field.id), in: field.kind) }
 
     /// The kind that a new column would be for.
     private var columnKind: RecordKind {

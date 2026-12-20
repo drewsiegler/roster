@@ -55,6 +55,14 @@ final class RecordsModel {
     private(set) var values: [String: [String: String]] = [:]
     /// What the open record has in all of them, by column ID.
     private(set) var detailValues: [String: String] = [:]
+    /// Every issue in name order, with the ones in the Archive.
+    private(set) var issues: [RecordMatch] = []
+    /// What's in the stance columns that show, by issue ID and then by record ID.
+    private(set) var stanceLevels: [String: [String: StanceLevel]] = [:]
+    /// The open record's, newest first.
+    private(set) var stances: [Stance] = []
+    /// The issue a stance was last set on.
+    @ObservationIgnored var lastIssueID: String?
     /// The current list's columns and sort order.
     private(set) var layout = TableLayout(columns: [])
     /// Goes up when another list's layout changes.
@@ -110,6 +118,7 @@ final class RecordsModel {
     @ObservationIgnored let interactions: InteractionRepository
     @ObservationIgnored let logDrafts: DraftRepository
     @ObservationIgnored let fieldRepository: FieldRepository
+    @ObservationIgnored let stanceRepository: StanceRepository
     /// For Settings.
     @ObservationIgnored let columnSettings = ColumnsModel()
     @ObservationIgnored let linkTypes: LinkTypesModel
@@ -130,10 +139,15 @@ final class RecordsModel {
     @ObservationIgnored private var rowsTask: Task<Void, Never>?
     @ObservationIgnored private var detailTask: Task<Void, Never>?
     @ObservationIgnored private var linksTask: Task<Void, Never>?
+    /// For the open record's stances.
+    @ObservationIgnored private var historyTask: Task<Void, Never>?
     @ObservationIgnored private var notesTask: Task<Void, Never>?
     @ObservationIgnored private var valuesTask: Task<Void, Never>?
     /// The IDs of Drew's columns that `values` has.
     @ObservationIgnored private var shownFields: Set<String> = []
+    @ObservationIgnored private var stancesTask: Task<Void, Never>?
+    /// The issues that `stanceLevels` has.
+    @ObservationIgnored private var shownIssues: Set<String> = []
     @ObservationIgnored private var overdueTask: Task<Void, Never>?
     /// For the sidebar's tags and counts, and for a new day.
     @ObservationIgnored private var otherTasks: [Task<Void, Never>] = []
@@ -156,11 +170,13 @@ final class RecordsModel {
         interactions = InteractionRepository(database)
         logDrafts = DraftRepository(database)
         fieldRepository = FieldRepository(database)
+        stanceRepository = StanceRepository(database)
         linkTypes = LinkTypesModel(linkRepository)
         ladders = LaddersModel(LadderRepository(database))
         tagRepository = TagRepository(database)
         layouts = LayoutRepository(database)
         loadFields()
+        attempt(Problem.reading) { issues = try stanceRepository.issues() }
         loadLayout()
         loadLevels()
         ladders.onChange = { [weak self] in self?.laddersChanged($0) }
@@ -170,6 +186,7 @@ final class RecordsModel {
         otherTasks = [
             follow(records.observeCounts()) { $0.counts = $1 },
             follow(tagRepository.observeTags()) { $0.tagsChanged($1) },
+            follow(stanceRepository.observeIssues()) { $0.issuesChanged($1) },
         ]
         // If the Mac was asleep at midnight, the first comes when it wakes.
         for name in [Notification.Name.NSCalendarDayChanged, .NSSystemTimeZoneDidChange, .NSSystemClockDidChange] {
@@ -187,7 +204,7 @@ final class RecordsModel {
         keepLogDraft()
         ladders.close()
         isClosed = true
-        for task in [searchTask, rowsTask, detailTask, linksTask, notesTask, valuesTask, layoutTask, overdueTask].compactMap(\.self) + otherTasks { task.cancel() }
+        for task in [searchTask, rowsTask, detailTask, linksTask, historyTask, notesTask, valuesTask, stancesTask, layoutTask, overdueTask].compactMap(\.self) + otherTasks { task.cancel() }
         undoManager = nil
         drafts = [:]
         newRecord = nil
@@ -211,6 +228,10 @@ final class RecordsModel {
         fields = []
         values = [:]
         detailValues = [:]
+        issues = []
+        stances = []
+        stanceLevels = [:]
+        lastIssueID = nil
         columnSettings.forget()
         problem = nil
         sheet = nil
@@ -346,13 +367,13 @@ final class RecordsModel {
     /// How many filters are on, not counting the search.
     var filterCount: Int {
         [query.tagID != plainQuery.tagID, query.engagement != nil, isOnlyOverdue, query.scope != plainQuery.scope].count(where: \.self)
-            + query.fieldFilters.count
+            + query.fieldFilters.count + query.stanceFilters.count
     }
 
     /// True if a filter may be why nothing is showing.
     var hidesMatches: Bool {
         !query.searchText.isEmpty || query.tagID != plainQuery.tagID || query.engagement != nil || isOnlyOverdue
-            || !query.fieldFilters.isEmpty
+            || !query.fieldFilters.isEmpty || !query.stanceFilters.isEmpty
     }
 
     func clearFilters() {
@@ -406,6 +427,7 @@ final class RecordsModel {
         if let newRecord, !selection.contains(newRecord.id) { self.newRecord = nil }
         detailTask?.cancel()
         linksTask?.cancel()
+        historyTask?.cancel()
         reloadDetail()
         notesToUndo = detail.map { ($0.id, $0.notes) }
         guard let detail else { return }
@@ -413,6 +435,7 @@ final class RecordsModel {
         // This one also hears about the log.
         detailTask = follow(records.observeRecord(id: detail.id)) { model, _ in model.reloadDetail() }
         linksTask = follow(linkRepository.observeLinks(of: detail.id)) { model, _ in model.reloadDetail() }
+        historyTask = follow(stanceRepository.observeHistory(of: detail.id)) { model, _ in model.reloadDetail() }
     }
 
     private func reloadDetail() {
@@ -426,8 +449,14 @@ final class RecordsModel {
             if activity != self.activity { self.activity = activity }
             let values = try record.map { try fieldRepository.values(ofRecord: $0.id) } ?? [:]
             if values != detailValues { detailValues = values }
+            let stances = try record.map { try stanceRepository.history(of: $0.id) } ?? []
+            if stances != self.stances { self.stances = stances }
             // The table's own values come a moment later, and until then a cell would show what it had before.
             guard let record else { return }
+            for id in shownIssues where stanceLevels[id] != nil {
+                let level = stances.first { $0.issue.id == id }?.level
+                if stanceLevels[id]?[record.id] != level { stanceLevels[id]?[record.id] = level }
+            }
             for id in shownFields where self.values[id] != nil && self.values[id]?[record.id] != values[id] { self.values[id]?[record.id] = values[id] }
         }
     }
@@ -435,11 +464,29 @@ final class RecordsModel {
     // MARK: Columns
 
     func setColumn(_ column: ColumnID, isVisible: Bool) {
-        guard column != .field(.name), let index = layout.columns.firstIndex(where: { $0.id == column }) else { return }
-        layout.columns[index].isVisible = isVisible
+        guard column != .field(.name) else { return }
+        setShown(isVisible, column, in: &layout, of: section)
         layoutChanged()
         observeValues()
-        query = upToDate(query)
+        var query = query
+        query.sort = layout.sort
+        self.query = upToDate(query)
+    }
+
+    /// Stance columns are in the layout only while they show. There would be one for every issue.
+    private func setShown(_ isShown: Bool, _ column: ColumnID, in layout: inout TableLayout, of list: Section) {
+        let index = layout.columns.firstIndex { $0.id == column }
+        if let id = column.issueID {
+            if !isShown, let index { layout.columns.remove(at: index) }
+            guard isShown, index == nil, case .kind(let kind) = list, kind.hasStances, issue(id) != nil else {
+                // There's no header left to sort it by another column.
+                if !isShown, layout.sort.column == column { layout.sort = RecordSort() }
+                return
+            }
+            layout.columns.append(.init(id: column, width: Section.stanceWidth, isVisible: true))
+        } else if let index {
+            layout.columns[index].isVisible = isShown
+        }
     }
 
     /// - Parameter columns: The current list's columns, moved or resized. Which ones show doesn't change here.
@@ -454,26 +501,31 @@ final class RecordsModel {
     private func loadLayout() {
         var saved: TableLayout?
         attempt(Problem.reading) { saved = try layouts.layout(for: section.list) }
-        layout = section.layout(saved: saved, fields: fields)
+        layout = section.layout(saved: saved, fields: fields, issues: issues)
         observeValues()
     }
 
-    /// Whether one of Drew's columns shows in the list of its kind, which may not be the one that's open.
-    func isShown(_ field: CustomField) -> Bool {
-        let list = Section.kind(field.kind)
+    /// Whether a column shows in the list of a kind, which may not be the one that's open.
+    func isShown(_ column: ColumnID, in kind: RecordKind) -> Bool {
+        let list = Section.kind(kind)
         // Read so that a view notices the next one.
         _ = otherLayoutChanges
         let layout = section == list ? layout : try? layouts.layout(for: list.list)
-        return layout?.columns.contains { $0.id == .custom(field.id) && $0.isVisible } ?? false
+        return layout?.columns.contains { $0.id == column && $0.isVisible } ?? false
     }
 
-    func setShown(_ isShown: Bool, _ field: CustomField) {
-        let list = Section.kind(field.kind)
-        guard section != list else { return setColumn(.custom(field.id), isVisible: isShown) }
+    func setShown(_ isShown: Bool, _ column: ColumnID, in kind: RecordKind) {
+        let list = Section.kind(kind)
+        guard section != list else {
+            setColumn(column, isVisible: isShown)
+            // It goes last, which may be out of sight.
+            if isShown, column.issueID != nil { columnToReveal = column }
+            return
+        }
         guard !isClosed else { return }
         attempt(Problem.saving) {
-            var layout = list.layout(saved: try layouts.layout(for: list.list), fields: fields)
-            for index in layout.columns.indices where layout.columns[index].id == .custom(field.id) { layout.columns[index].isVisible = isShown }
+            var layout = list.layout(saved: try layouts.layout(for: list.list), fields: fields, issues: issues)
+            setShown(isShown, column, in: &layout, of: list)
             try layouts.save(layout, for: list.list)
             otherLayoutChanges += 1
         }
@@ -488,8 +540,20 @@ final class RecordsModel {
     func fieldsChanged() {
         guard !isClosed else { return }
         loadFields()
+        columnsChanged()
+        reloadDetail()
+    }
+
+    /// The same for issues, which have columns and filters too.
+    private func issuesChanged(_ issues: [RecordMatch]) {
+        let ids = Set(issues.map(\.id)), isOneGone = self.issues.contains { !ids.contains($0.id) }
+        self.issues = issues
+        if isOneGone { columnsChanged() }
+    }
+
+    private func columnsChanged() {
         drafts = drafts.filter { key, _ in key.column?.customID.map { field($0) != nil } ?? true }
-        layout = section.layout(saved: layout, fields: fields)
+        layout = section.layout(saved: layout, fields: fields, issues: issues)
         observeValues()
         // It may offer what's gone.
         if case .filter = sheet { sheet = nil }
@@ -497,23 +561,33 @@ final class RecordsModel {
         var query = fitted(query)
         query.sort = layout.sort
         self.query = upToDate(query)
-        reloadDetail()
     }
 
     private func fitted(_ query: RecordQuery) -> RecordQuery {
         var query = query
         query.fieldFilters = query.fieldFilters.compactMap { $0.fitted(to: fields) }
+        query.stanceFilters.removeAll { issue($0.issueID) == nil }
         return query
     }
 
     /// Follows what's in the columns that show.
     private func observeValues() {
+        observeStances()
         let shown = layout.columns.filter(\.isVisible).compactMap(\.id.customID)
         guard !isClosed, Set(shown) != shownFields else { return }
         shownFields = Set(shown)
         valuesTask?.cancel()
         values = values.filter { shownFields.contains($0.key) }
         valuesTask = shown.isEmpty ? nil : follow(fieldRepository.observeValues(of: shown)) { $0.values = $1 }
+    }
+
+    private func observeStances() {
+        let shown = layout.columns.compactMap(\.id.issueID)
+        guard !isClosed, Set(shown) != shownIssues else { return }
+        shownIssues = Set(shown)
+        stancesTask?.cancel()
+        stanceLevels = stanceLevels.filter { shownIssues.contains($0.key) }
+        stancesTask = shown.isEmpty ? nil : follow(stanceRepository.observeCurrent(on: shown)) { $0.stanceLevels = $1 }
     }
 
     /// Waits a moment before saving, because dragging a column's edge changes its width many times.
@@ -644,7 +718,7 @@ final class RecordsModel {
             reloadDetail()
             notesToUndo = detail.map { ($0.id, $0.notes) }
             // These change several records at once, and Drew may be looking at one of them.
-            if opposite is LinkChange || opposite is LogChange, !selection.isDisjoint(with: opposite.recordIDs) { return }
+            if opposite is LinkChange || opposite is LogChange || opposite is StanceChange, !selection.isDisjoint(with: opposite.recordIDs) { return }
             let showing = opposite.recordIDs.intersection(rows.map(\.id))
             if !showing.isEmpty, section == rowsSection {
                 selection = showing
@@ -801,7 +875,7 @@ final class RecordsModel {
         do {
             try await Task.detached { try SampleData.addColumns(to: database) }.value
             fieldsChanged()
-            for field in fields(of: .person) { setShown(true, field) }
+            for field in fields(of: .person) { setShown(true, .custom(field.id), in: .person) }
         } catch {
             problem = Problem.saving
         }

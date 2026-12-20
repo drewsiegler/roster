@@ -21,6 +21,7 @@ final class TestVault {
     var tags: TagRepository { TagRepository(database) }
     var links: LinkRepository { LinkRepository(database) }
     var fields: FieldRepository { FieldRepository(database) }
+    var stances: StanceRepository { StanceRepository(database) }
 
     var interactions: InteractionRepository { InteractionRepository(database) }
     var drafts: DraftRepository { DraftRepository(database) }

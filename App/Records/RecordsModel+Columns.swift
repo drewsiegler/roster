@@ -25,6 +25,8 @@ extension RecordsModel.Section {
         }
     }
 
+    static let stanceWidth = 130.0
+
     private var sortAtFirst: RecordSort {
         switch self {
         case .followUps: RecordSort(field: .followUpOn)
@@ -40,10 +42,15 @@ extension RecordsModel.Section {
     /// - Parameters:
     ///   - saved: Nil for the layout the list starts with.
     ///   - fields: The columns Drew added. Only the list of their own kind has them.
-    func layout(saved: TableLayout?, fields: [CustomField] = []) -> TableLayout {
+    ///   - issues: Every issue. People and orgs can have a column for each, but only the ones that show are in the layout.
+    func layout(saved: TableLayout?, fields: [CustomField] = [], issues: [RecordMatch] = []) -> TableLayout {
         var all = columns.map { TableLayout.Column(id: .field($0), width: $0.columnWidth, isVisible: saved == nil && shownAtFirst.contains($0)) }
         if case .kind(let kind) = self {
             all += fields.filter { $0.kind == kind }.map { .init(id: .custom($0.id), width: $0.type.columnWidth, isVisible: false) }
+            if kind.hasStances {
+                let shown = Set(saved?.columns.filter(\.isVisible).map(\.id) ?? [])
+                all += issues.map { .init(id: .stance($0.id), width: Self.stanceWidth, isVisible: false) }.filter { shown.contains($0.id) }
+            }
         }
         var left = all
         var layout = TableLayout(columns: [], sort: saved?.sort ?? sortAtFirst)

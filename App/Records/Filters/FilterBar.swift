@@ -1,7 +1,7 @@
 import RosterKit
 import SwiftUI
 
-/// Above the table: search, then whichever filters fit the list. Filters on Drew's columns are under it.
+/// Above the table: search, then whichever filters fit the list. Filters on Drew's columns and on stances are under it.
 struct FilterBar: View {
     @Bindable var records: RecordsModel
     @FocusState private var isSearching: Bool
@@ -71,7 +71,7 @@ struct FilterBar: View {
             }
             .labelsHidden()
         }
-        if case .kind(let kind) = records.section, !records.fields(of: kind).isEmpty {
+        if case .kind(let kind) = records.section, !records.fields(of: kind).isEmpty || records.canFilterByStance {
             Button("Filter…", action: records.askToFilter)
         }
         // Tab skips these, so they're in the View menu too.

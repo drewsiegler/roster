@@ -22,6 +22,9 @@ extension RecordsModel {
         case log(Logging)
         case editActivity
         case deleteEntry(Interaction)
+        case setStance(StanceEntry)
+        case editStances
+        case deleteStance(Stance)
         case newColumn(ColumnDraft)
         case editColumns(ColumnsModel)
         case filter(FilterEntry)
@@ -44,6 +47,9 @@ extension RecordsModel {
             case .log: "log"
             case .editActivity: "edit activity"
             case .deleteEntry: "delete entry"
+            case .setStance: "set stance"
+            case .editStances: "edit stances"
+            case .deleteStance: "delete stance"
             case .newColumn: "new column"
             case .editColumns: "edit columns"
             case .filter: "filter"
@@ -60,6 +66,7 @@ extension RecordsModel.Sheet {
         case .link(let linking): linking.forget()
         case .setFollowUp(let entry): entry.forget()
         case .log(let logging): logging.forget()
+        case .setStance(let entry): entry.forget()
         case .newColumn(let draft): draft.forget()
         case .editColumns(let columns): columns.forget()
         case .filter(let entry): entry.forget()
@@ -101,6 +108,12 @@ struct SheetView: View {
         case .deleteEntry(let entry):
             ConfirmationView(title: "Delete “\(entry.title)”?", action: "Delete Entry") { records.delete(entry) } details: {
                 Text("It comes off everyone who was there: \(entry.participants.shortList(limit: 4)).")
+            }
+        case .setStance(let entry): SetStanceView(records: records, entry: entry)
+        case .editStances: EditStancesView(records: records)
+        case .deleteStance(let stance):
+            ConfirmationView(title: "Delete “\(stance.level.title)” from the history?", action: "Delete Stance") { records.delete(stance) } details: {
+                Text(records.effectOfDeleting(stance))
             }
         case .newColumn(let draft): ColumnEditor(records: records, draft: draft)
         case .editColumns(let columns): EditColumnsView(records: records, columns: columns)

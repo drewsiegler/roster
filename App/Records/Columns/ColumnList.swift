@@ -1,14 +1,28 @@
 import RosterKit
 import SwiftUI
 
-/// The columns Drew added to a kind, for changing them. Settings has it as a tab, and the main window as a sheet.
+/// The columns Drew added to a kind, for changing them, and then one for each issue, for showing it. Settings has it as a
+/// tab, and the main window as a sheet.
 struct ColumnList: View {
     let records: RecordsModel
     @Bindable var columns: ColumnsModel
     @Environment(AppModel.self) private var model: AppModel?
     @FocusState private var isFocused: Bool
 
+    private struct Line: Identifiable {
+        /// The field's, or the issue's.
+        var id: String
+        var column: ColumnID
+        var name: String
+        var type: String
+    }
+
     private var fields: [CustomField] { records.fields(of: columns.kind) }
+    private var lines: [Line] {
+        fields.map { Line(id: $0.id, column: .custom($0.id), name: $0.name, type: $0.type.title) }
+            + records.offeredIssues(for: columns.kind).map { Line(id: $0.id, column: .stance($0.id), name: $0.stanceTitle, type: "Stance") }
+    }
+    /// Nil if it's an issue's, which can only be shown and hidden.
     private var selected: CustomField? { fields.first { $0.id == columns.selection } }
 
     var body: some View {
@@ -17,22 +31,27 @@ struct ColumnList: View {
                 Text("Columns for")
                 KeyboardPicker(title: "Kind", selection: $columns.kind, choices: RecordKind.allCases.map { ($0, $0.plural) }).fixedSize()
             }
-            Table(fields, selection: $columns.selection) {
+            let lines = lines
+            Table(lines, selection: $columns.selection) {
                 TableColumn("Name", value: \.name).width(min: 120, ideal: 220)
-                TableColumn("Type") { Text($0.type.title).foregroundStyle(.secondary) }.width(min: 90, ideal: 130)
-                TableColumn("Show") { field in
-                    Toggle("Show \(field.name)", isOn: Binding { records.isShown(field) } set: { records.setShown($0, field) }).labelsHidden()
+                TableColumn("Type") { Text($0.type).foregroundStyle(.secondary) }.width(min: 90, ideal: 130)
+                TableColumn("Show") { line in
+                    Toggle("Show \(line.name)", isOn: Binding {
+                        records.isShown(line.column, in: columns.kind)
+                    } set: {
+                        records.setShown($0, line.column, in: columns.kind)
+                    }).labelsHidden()
                 }
                 .width(40)
             }
             .tableStyle(.bordered)
             .frame(height: 240)
-            .overlay { if fields.isEmpty { Text("No columns of your own yet").foregroundStyle(.secondary) } }
+            .overlay { if lines.isEmpty { Text("No columns of your own yet").foregroundStyle(.secondary) } }
             .focused($isFocused)
             .onDeleteCommand(perform: delete)
             .onKeyPress(.space) {
-                guard let selected else { return .ignored }
-                records.setShown(!records.isShown(selected), selected)
+                guard let line = lines.first(where: { $0.id == columns.selection }) else { return .ignored }
+                records.setShown(!records.isShown(line.column, in: columns.kind), line.column, in: columns.kind)
                 return .handled
             }
             HStack {
@@ -54,10 +73,10 @@ struct ColumnList: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .onAppear {
-            if columns.selection == nil { columns.selection = fields.first?.id }
+            if columns.selection == nil { columns.selection = lines.first?.id }
             isFocused = true
         }
-        .onChange(of: columns.kind) { columns.selection = fields.first?.id }
+        .onChange(of: columns.kind) { columns.selection = lines.first?.id }
         .sheet(item: $columns.question) { question in
             Group {
                 switch question {
@@ -91,7 +110,7 @@ struct ColumnList: View {
     private func delete(_ field: CustomField) {
         let index = fields.firstIndex(of: field) ?? 0
         records.deleteColumn(field.id)
-        columns.selection = fields.isEmpty ? nil : fields[min(index, fields.count - 1)].id
+        columns.selection = fields.isEmpty ? lines.first?.id : fields[min(index, fields.count - 1)].id
     }
 }
 

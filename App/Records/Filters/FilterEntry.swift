@@ -7,7 +7,7 @@ import RosterKit
 @Observable
 final class FilterEntry {
     enum Column: Hashable {
-        case engagement, tag
+        case engagement, tag, stance
         /// - Parameter: A `CustomField`'s ID.
         case custom(String)
     }
@@ -26,20 +26,34 @@ final class FilterEntry {
     var rule = Rule.everything
     /// The IDs of the choices for `isAny`.
     var chosen: Set<String> = []
+    /// What a stance is about. Each issue has its own filter.
+    var issueID: String? {
+        didSet { if issueID != oldValue, column == .stance { load() } }
+    }
+    /// The stances for `isAny`, and whether nobody knowing counts too.
+    var levels: Set<StanceLevel> = []
+    var includesUnknown = false
     /// The filters there were when the sheet opened.
     @ObservationIgnored private let query: RecordQuery
     @ObservationIgnored private var fields: [CustomField]
 
-    init(column: Column, query: RecordQuery, fields: [CustomField]) {
+    /// - Parameter issues: The ones to choose from.
+    init(column: Column, query: RecordQuery, fields: [CustomField], issues: [RecordMatch] = []) {
         self.column = column
         self.query = query
         self.fields = fields
+        issueID = query.stanceFilters.first?.issueID ?? issues.first?.id
         load()
     }
 
     private func load() {
         chosen = []
+        levels = []
+        includesUnknown = false
         switch column {
+        case .stance:
+            rule = .isAny
+            if let filter = query.stanceFilters.first(where: { $0.issueID == issueID }) { (levels, includesUnknown) = (filter.levels, filter.includesUnknown) }
         case .engagement: rule = query.engagement.map(Rule.engagement) ?? .everything
         case .tag: rule = query.tagID.map(Rule.tag) ?? .everything
         case .custom(let id):
@@ -64,6 +78,12 @@ final class FilterEntry {
         case .isNotBlank: .isNotBlank(id)
         case .everything, .engagement, .tag: nil
         }
+    }
+
+    /// The filter for an issue. Nil for none.
+    var stanceFilter: StanceFilter? {
+        guard column == .stance, rule == .isAny, let issueID, includesUnknown || !levels.isEmpty else { return nil }
+        return StanceFilter(issueID: issueID, levels: levels, includesUnknown: includesUnknown)
     }
 
     /// Lets go of the names. The window can outlast its sheet.

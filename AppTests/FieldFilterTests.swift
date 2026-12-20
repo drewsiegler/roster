@@ -93,7 +93,7 @@ struct FieldFilterTests {
         records.apply(entry)
         #expect(try await shows("Ada"))
         #expect(records.chips.map(\.text) == ["Place: Downtown or North", "Van: not checked"])
-        records.removeFilter(place.id)
+        records.removeFilter(.custom(place.id))
         #expect(try await shows("Ada", "Cleo"))
         records.clearFilters()
         #expect(try await shows("Ada", "Ben", "Cleo"))

@@ -148,6 +148,11 @@ final class TestWindow {
     /// Every piece of text a screen reader would find, in order.
     var texts: [String] { elements(front.contentView).map(name).filter { !$0.isEmpty } }
 
+    /// What something is set to, like a pop-up menu.
+    func value(_ name: String) -> String? {
+        elements(front.contentView).first { self.name($0) == name }.flatMap { ask($0, "accessibilityValue") as? String }
+    }
+
     func shows(_ text: String) -> Bool { texts.contains { $0.contains(text) } }
 
     /// Anything that can be pressed.

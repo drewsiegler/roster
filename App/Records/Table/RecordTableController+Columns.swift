@@ -44,6 +44,21 @@ extension RecordTableController {
             menu.addItem(item)
         }
         menu.addItem(.separator())
+        if case .kind(let kind) = content.section, kind.hasStances, let records, !records.offeredIssues(for: kind).isEmpty {
+            let item = NSMenuItem(title: "Stance on an Issue", action: nil, keyEquivalent: "")
+            let issues = NSMenu()
+            for issue in records.offeredIssues(for: kind) {
+                let isShown = records.isShown(.stance(issue.id), in: kind)
+                let item = ClosureMenuItem(title: issue.name) { [weak self] in
+                    self?.finishEditing()
+                    self?.records?.setShown(!isShown, .stance(issue.id), in: kind)
+                }
+                item.state = isShown ? .on : .off
+                issues.addItem(item)
+            }
+            item.submenu = issues
+            menu.addItem(item)
+        }
         menu.addItem(ClosureMenuItem(title: "New Column…") { [weak self] in
             self?.finishEditing()
             self?.records?.askForNewColumn()

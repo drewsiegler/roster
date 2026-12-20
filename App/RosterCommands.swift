@@ -116,6 +116,10 @@ struct RosterCommands: Commands {
             // The levels are in a sheet and not in a submenu, because Drew can rename them (M5).
             Button("Set Engagement…") { model.records?.askForEngagement() }
                 .disabled(!canAct || model.records?.ladder == nil)
+            Button("Set Stance…") { model.records?.askForStance() }
+                .disabled(!canAct || model.records?.canSetStance != true)
+            Button("Edit Stances…") { model.records?.askToEditStances() }
+                .disabled(!canAct || model.records?.canEditStances != true)
             Button("Set Status…") { model.records?.askForStatus() }
                 .disabled(!canAct || model.records?.canSetStatus != true)
             Button("Set Dates…") { model.records?.askForDates() }

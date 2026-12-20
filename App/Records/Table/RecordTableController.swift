@@ -19,6 +19,9 @@ final class RecordTableController: NSObject {
         var fields: [CustomField] = []
         /// What's in the ones that show, by column ID and then by record ID.
         var values: [String: [String: String]] = [:]
+        var issues: [RecordMatch] = []
+        /// What's in the stance columns, by issue ID and then by record ID.
+        var stances: [String: [String: StanceLevel]] = [:]
     }
 
     /// The text cell that's being edited.
@@ -139,7 +142,7 @@ final class RecordTableController: NSObject {
         content = new
         pending = nil
         if isNewList || new.selection != popoverRecord.map({ [$0] }) || new.fields != old.fields { popover?.close() }
-        if new.columns != old.columns || new.fields != old.fields { arrangeColumns(new.columns) }
+        if new.columns != old.columns || new.fields != old.fields || new.issues != old.issues { arrangeColumns(new.columns) }
         let sort = [NSSortDescriptor(key: new.sort.column.rawValue, ascending: new.sort.ascending)]
         if table.sortDescriptors != sort { table.sortDescriptors = sort }
 
@@ -148,14 +151,14 @@ final class RecordTableController: NSObject {
             if isNewList, !new.rows.isEmpty { table.scrollRowToVisible(0) }
         } else if new.rows == old.rows, new.selection == old.selection {
             // Only the columns changed, or what's in them.
-            if new.values != old.values { redrawValues() }
+            if new.values != old.values || new.stances != old.stances { redrawValues() }
             return
         } else if old.rows.count == new.rows.count, zip(old.rows, new.rows).allSatisfy({ $0.id == $1.id }) {
             for row in new.rows.indices where new.rows[row] != old.rows[row] {
                 redraw(row)
                 reloadedRows += 1
             }
-            if new.values != old.values { redrawValues() }
+            if new.values != old.values || new.stances != old.stances { redrawValues() }
         } else {
             table.reloadData()
         }
@@ -194,7 +197,8 @@ final class RecordTableController: NSObject {
         return switch id(column) {
         case .field(let field): record.display(field, levels: content.levels)
         case .custom(let id): custom(id)?.text(content.values[id]?[record.id]) ?? ""
-        case .stance, nil: ""
+        case .stance(let issueID): content.stances[issueID]?[record.id]?.title ?? ""
+        case nil: ""
         }
     }
 
@@ -202,7 +206,7 @@ final class RecordTableController: NSObject {
         switch column {
         case .field(let field): field.title
         case .custom(let id): custom(id)?.name ?? ""
-        case .stance: ""
+        case .stance(let issueID): content.issues.first { $0.id == issueID }?.stanceTitle ?? ""
         }
     }
 

@@ -29,10 +29,22 @@ extension RecordTableController: NSMenuDelegate {
             item.submenu = engagementMenu(for: kind, current: ranks.count == 1 ? ranks.first! : .some(0), ids: records.targets.map(\.id))
             menu.addItem(item)
         }
+        if records.canSetStance { add("Set Stance…") { records.askForStance() } }
         menu.addItem(.separator())
         if records.canArchive { add("Archive") { records.archiveTargets() } }
         if records.canRestore { add("Restore") { records.restoreTargets() } }
         if records.canDeleteForever { add("Delete Forever…") { records.askToDeleteForever() } }
+    }
+
+    /// - Parameter current: Nil for Unknown, which isn't in the menu. Only deleting the history brings that back.
+    func stanceMenu(on issueID: String, current: StanceLevel?, ids: [String]) -> NSMenu {
+        let menu = NSMenu()
+        for level in StanceLevel.menuOrder {
+            let item = ClosureMenuItem(title: level.title) { [weak self] in self?.records?.setStance(level, on: issueID, for: ids) }
+            item.state = level == current ? .on : .off
+            menu.addItem(item)
+        }
+        return menu
     }
 
     /// - Parameter current: The level to check. 0 checks nothing, for records that don't share one.

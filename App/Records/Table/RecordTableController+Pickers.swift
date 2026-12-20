@@ -13,8 +13,21 @@ extension RecordTableController: NSPopoverDelegate {
         switch id(table.tableColumns[column]) {
         case .field(let field): open(field, row: row, column: column)
         case .custom(let id): if let field = custom(id) { open(field, row: row, column: column) }
-        case .stance, nil: break
+        case .stance(let issueID): openStance(on: issueID, row: row, column: column)
+        case nil: break
         }
+    }
+
+    private func openStance(on issueID: String, row: Int, column: Int) {
+        let record = content.rows[row]
+        guard record.kind.hasStances else { return }
+        table.scrollRowToVisible(row)
+        table.scrollColumnToVisible(column)
+        table.selectRowIndexes([row], byExtendingSelection: false)
+        guard let records, records.detail?.id == record.id else { return }
+        let current = records.stances.first { $0.issue.id == issueID }?.level
+        let menu = stanceMenu(on: issueID, current: current, ids: [record.id])
+        openMenu(menu, menu.items.first { $0.state == .on }, table.frameOfCell(atColumn: column, row: row))
     }
 
     private func open(_ field: CustomField, row: Int, column: Int) {
