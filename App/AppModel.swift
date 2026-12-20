@@ -48,7 +48,7 @@ final class AppModel {
 
     /// The same for the menu bar, which also waits for a sheet in Settings. Otherwise ⌘N there would add a record in the
     /// window behind it.
-    var canActFromMenus: Bool { canAskInMainWindow && records?.linkTypes.sheet == nil }
+    var canActFromMenus: Bool { canAskInMainWindow && records?.linkTypes.sheet == nil && records?.ladders.sheet == nil }
 
     func lock(_ reason: LockReason) {
         // Says only which trigger it was, so a test run can be checked against the log.
@@ -96,6 +96,7 @@ final class AppModel {
 
     private func openRecords() {
         if case .unlocked(let database) = vault.state { records = RecordsModel(database: database, goingCold: settings.goingCold) }
+        records?.onGoingColdChange = { [weak self] in self?.setGoingCold($0) }
         // The time spent locked shouldn't count toward the next idle lock.
         lockMonitor?.restart()
     }

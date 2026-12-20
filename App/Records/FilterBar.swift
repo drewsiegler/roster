@@ -49,16 +49,33 @@ struct FilterBar: View {
             }
             .labelsHidden()
         }
-        if case .kind(let kind) = records.section, let levels = records.levels[kind] {
-            Picker("Engagement", selection: $records.query.minimumEngagement) {
-                Text("Any Engagement").tag(Int?.none)
+        let engagement = records.engagementFilters(adversarial: false)
+        if !engagement.isEmpty {
+            Picker("Engagement", selection: $records.query.engagement) {
+                Text("Any Engagement").tag(EngagementFilter?.none)
                 Divider()
-                ForEach(levels.filter { !$0.isAdversarial }) { Text("\($0.name) or above").tag(Int?.some($0.rank)) }
+                choices(engagement)
+                let adversarial = records.engagementFilters(adversarial: true)
+                if !adversarial.isEmpty { Section("Adversarial") { choices(adversarial) } }
             }
             .labelsHidden()
         }
         // Tab skips these, so they're in the View menu too.
         if records.canShowOnlyOverdue { Toggle("Overdue Follow-up", isOn: $records.isOnlyOverdue) }
         if records.canIncludeArchived { Toggle("Include Archived", isOn: $records.includesArchived) }
+    }
+
+    private func choices(_ filters: [(filter: EngagementFilter, name: String)]) -> some View {
+        ForEach(filters, id: \.filter) { Text($0.name).tag(EngagementFilter?.some($0.filter)) }
+    }
+}
+
+extension RecordsModel {
+    /// What the engagement filter offers for the open list, from the mildest level.
+    func engagementFilters(adversarial: Bool) -> [(filter: EngagementFilter, name: String)] {
+        guard case .kind(let kind) = section, let levels = levels[kind]?.filter({ $0.isAdversarial == adversarial }) else { return [] }
+        return adversarial
+            ? levels.reversed().map { (.opposedAtLeast($0.rank), "\($0.name) or stronger") }
+            : levels.map { (.atLeast($0.rank), "\($0.name) or above") }
     }
 }

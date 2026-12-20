@@ -40,8 +40,8 @@ struct RecordQueryTests {
         try test.execute("INSERT INTO tag (id, name) VALUES ('t1', 'Housing')")
         for id in [ids[0], ids[2], ids[3]] { try test.execute("INSERT INTO recordTag VALUES (?, 't1')", [id]) }
         #expect(try names(RecordQuery(kind: .org, tagID: "t1")) == ["Other D", "Sample A", "Sample C"])
-        #expect(try names(RecordQuery(kind: .org, minimumEngagement: 2)) == ["Other D", "Sample B", "Sample C"])
-        #expect(try names(RecordQuery(kind: .org, searchText: "sample", tagID: "t1", minimumEngagement: 3)) == ["Sample C"])
+        #expect(try names(RecordQuery(kind: .org, engagement: .atLeast(2))) == ["Other D", "Sample B", "Sample C"])
+        #expect(try names(RecordQuery(kind: .org, searchText: "sample", tagID: "t1", engagement: .atLeast(3))) == ["Sample C"])
     }
 
     @Test func sortsNamesTheWayPeopleDo() throws {

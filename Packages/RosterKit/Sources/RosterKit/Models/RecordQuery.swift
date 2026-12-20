@@ -20,8 +20,8 @@ public struct RecordQuery: Hashable, Sendable {
     /// Every word has to match the start of a word in the record, its text custom fields, or an interaction it was part of.
     public var searchText: String
     public var tagID: String?
-    /// Leaves out records with a lower level or none.
-    public var minimumEngagement: Int?
+    /// Leaves out records with no level.
+    public var engagement: EngagementFilter?
     /// One of the lists that Roster keeps by itself.
     public var smartList: SmartList?
     /// Leaves out records without a follow-up from before this day.
@@ -32,14 +32,14 @@ public struct RecordQuery: Hashable, Sendable {
 
     public init(
         kind: RecordKind? = nil, scope: Scope = .active, searchText: String = "", tagID: String? = nil,
-        minimumEngagement: Int? = nil, smartList: SmartList? = nil, overdueOn: String? = nil, needsLastContact: Bool = false,
+        engagement: EngagementFilter? = nil, smartList: SmartList? = nil, overdueOn: String? = nil, needsLastContact: Bool = false,
         sort: RecordSort = RecordSort()
     ) {
         self.kind = kind
         self.scope = scope
         self.searchText = searchText
         self.tagID = tagID
-        self.minimumEngagement = minimumEngagement
+        self.engagement = engagement
         self.smartList = smartList
         self.overdueOn = overdueOn
         self.needsLastContact = needsLastContact

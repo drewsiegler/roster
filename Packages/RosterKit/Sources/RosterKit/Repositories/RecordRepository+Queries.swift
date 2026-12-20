@@ -96,9 +96,13 @@ extension RecordRepository {
             conditions.append("record.id IN (SELECT recordId FROM recordTag WHERE tagId = :tag)")
             arguments += ["tag": tagID]
         }
-        if let rank = query.minimumEngagement {
-            conditions.append("record.engagementRank >= :rank")
-            arguments += ["rank": rank]
+        if let filter = query.engagement {
+            let isStronger = switch filter {
+            case .atLeast: ">="
+            case .opposedAtLeast: "<="
+            }
+            conditions.append("record.engagementRank \(isStronger) :rank")
+            arguments += ["rank": filter.rank]
         }
         if let day = query.overdueOn {
             conditions.append("record.followUpOn < :overdue")

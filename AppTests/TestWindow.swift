@@ -28,7 +28,7 @@ final class TestWindow {
     // MARK: Keys
 
     enum Key {
-        case up, down, enter, optionReturn, escape, tab, delete, space, commandN, commandZ, commandBracket, commandReturn, commandD
+        case up, down, enter, optionReturn, escape, tab, delete, space, commandN, commandZ, commandBracket, commandReturn, commandD, commandR
 
         var code: UInt16 {
             switch self {
@@ -36,6 +36,7 @@ final class TestWindow {
             case .down: 125
             case .enter, .optionReturn, .commandReturn: 36
             case .commandD: 2
+            case .commandR: 15
             case .escape: 53
             case .tab: 48
             case .delete: 51
@@ -52,6 +53,7 @@ final class TestWindow {
             case .down: "\u{F701}"
             case .enter, .optionReturn, .commandReturn: "\r"
             case .commandD: "d"
+            case .commandR: "r"
             case .escape: "\u{1B}"
             case .tab: "\t"
             case .delete: "\u{7F}"
@@ -66,7 +68,7 @@ final class TestWindow {
             switch self {
             case .up, .down: [.function, .numericPad]
             case .optionReturn: .option
-            case .commandN, .commandZ, .commandBracket, .commandReturn, .commandD: .command
+            case .commandN, .commandZ, .commandBracket, .commandReturn, .commandD, .commandR: .command
             default: []
             }
         }

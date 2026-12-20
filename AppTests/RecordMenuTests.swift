@@ -137,7 +137,7 @@ struct RecordMenuTests {
         window.makeFirstResponder(controller.table)
         controller.edit(.name, row: 0)
         (window.firstResponder as? NSTextView)?.insertText("Alpha", replacementRange: NSRange(location: 0, length: 1))
-        records.query.minimumEngagement = 1
+        records.query.engagement = .atLeast(1)
         #expect(try await eventually { controller.content.rows.map(\.name) == ["Alpha"] })
         #expect(controller.editing == nil)
         #expect(try vault.records.record(id: records.rows[0].id)?.name == "Alpha")

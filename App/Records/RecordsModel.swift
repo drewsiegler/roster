@@ -101,6 +101,9 @@ final class RecordsModel {
     @ObservationIgnored let logDrafts: DraftRepository
     /// For Settings.
     @ObservationIgnored let linkTypes: LinkTypesModel
+    @ObservationIgnored let ladders: LaddersModel
+    /// Saves a Going Cold level that moved along with its ladder.
+    @ObservationIgnored var onGoingColdChange: (GoingCold) -> Void = { _ in }
     @ObservationIgnored private let tagRepository: TagRepository
     @ObservationIgnored private let layouts: LayoutRepository
     @ObservationIgnored private var unsavedLayout: (list: String, layout: TableLayout)?
@@ -138,12 +141,12 @@ final class RecordsModel {
         interactions = InteractionRepository(database)
         logDrafts = DraftRepository(database)
         linkTypes = LinkTypesModel(linkRepository)
+        ladders = LaddersModel(LadderRepository(database))
         tagRepository = TagRepository(database)
         layouts = LayoutRepository(database)
         loadLayout()
-        attempt(Problem.reading) {
-            for kind in [RecordKind.person, .org] { levels[kind] = try records.engagementLevels(for: kind) }
-        }
+        loadLevels()
+        ladders.onChange = { [weak self] in self?.laddersChanged($0) }
         query = plainQuery
         observeRows()
         countOverdue()
@@ -165,6 +168,7 @@ final class RecordsModel {
         saveDrafts()
         saveLayout()
         keepLogDraft()
+        ladders.close()
         isClosed = true
         for task in [searchTask, rowsTask, detailTask, linksTask, notesTask, layoutTask, overdueTask].compactMap(\.self) + otherTasks { task.cancel() }
         undoManager = nil
@@ -186,6 +190,7 @@ final class RecordsModel {
         counts = [:]
         overdueCount = 0
         tags = []
+        levels = [:]
         problem = nil
         sheet = nil
     }
@@ -257,6 +262,45 @@ final class RecordsModel {
         return levels.first { $0.rank >= goingCold.minimumRank } ?? levels.last
     }
 
+    private func loadLevels() {
+        attempt(Problem.reading) {
+            for kind in [RecordKind.person, .org] { levels[kind] = try records.engagementLevels(for: kind) }
+        }
+    }
+
+    /// Catches up with a ladder that Drew changed in Settings.
+    ///
+    /// - Parameter change: Nil for a new name. Otherwise levels have new numbers, and so does everything that points to one.
+    private func laddersChanged(_ change: LadderChange?) {
+        guard !isClosed else { return }
+        let coldRank = coldLevel?.rank
+        loadLevels()
+        guard let change else { return }
+        // Their steps hold the old numbers, and so does the list in that sheet.
+        undoManager?.removeAllActions()
+        if case .setEngagement = sheet { sheet = nil }
+        // The list catches up by itself in a moment, but until then it would show the wrong levels.
+        rows = rows.map { row in
+            var row = row
+            if row.kind == change.kind { row.engagementRank = change.rank(after: row.engagementRank) }
+            return row
+        }
+        reloadDetail()
+        func updated(_ query: RecordQuery) -> RecordQuery {
+            var query = query
+            if query.kind == change.kind { query.engagement = query.engagement.flatMap(change.filter) }
+            return query
+        }
+        history.updateQueries(updated)
+        if change.kind == .person, let coldRank {
+            // If the level is gone, the next one up has its number now, unless it was the top one.
+            goingCold.minimumRank = coldRank == change.removed
+                ? min(coldRank, levels[.person]?.last?.rank ?? coldRank) : change.rank(after: coldRank) ?? coldRank
+            onGoingColdChange(goingCold)
+        }
+        query = upToDate(updated(query))
+    }
+
     /// Catches up with a new day, or with a new time zone, where a day starts at another time.
     private func checkDay() {
         guard !isClosed else { return }
@@ -277,12 +321,12 @@ final class RecordsModel {
 
     /// How many filters are on, not counting the search.
     var filterCount: Int {
-        [query.tagID != plainQuery.tagID, query.minimumEngagement != nil, isOnlyOverdue, query.scope != plainQuery.scope].count(where: \.self)
+        [query.tagID != plainQuery.tagID, query.engagement != nil, isOnlyOverdue, query.scope != plainQuery.scope].count(where: \.self)
     }
 
     /// True if a filter may be why nothing is showing.
     var hidesMatches: Bool {
-        !query.searchText.isEmpty || query.tagID != plainQuery.tagID || query.minimumEngagement != nil || isOnlyOverdue
+        !query.searchText.isEmpty || query.tagID != plainQuery.tagID || query.engagement != nil || isOnlyOverdue
     }
 
     func clearFilters() {

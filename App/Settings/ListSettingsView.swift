@@ -6,7 +6,7 @@ struct ListSettingsView: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        // Drew's names for the levels are private (M5).
+        // Drew's names for the levels are private.
         if let records = model.records, let level = records.coldLevel {
             Form {
                 Section {

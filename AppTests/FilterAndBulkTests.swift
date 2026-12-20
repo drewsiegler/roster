@@ -46,7 +46,7 @@ struct FilterAndBulkTests {
         model.sort = RecordSort(field: .email)
         #expect(!model.hasFilters)
         model.searchText = "nothing"
-        model.query.minimumEngagement = 2
+        model.query.engagement = .atLeast(2)
         model.query.scope = .includingArchived
         #expect(model.hasFilters)
         #expect(try await eventually { model.rowsSection == .kind(.org) && model.rows.isEmpty && model.query.searchText == "nothing" })

@@ -59,9 +59,38 @@ struct FilterBarTests {
         #expect(records.filterCount == 0)
         records.searchText = "a"
         #expect(records.filterCount == 0)
-        records.query.minimumEngagement = 2
+        records.query.engagement = .atLeast(2)
         records.query.scope = .includingArchived
         #expect(records.filterCount == 2)
+        window.close()
+    }
+
+    @Test func orgsCanBeFilteredByOpposition() async throws {
+        func names(adversarial: Bool) -> [String] { records.engagementFilters(adversarial: adversarial).map(\.name) }
+        #expect(names(adversarial: false) == ["Contact", "Supporter", "Volunteer", "Leader", "Core"].map { "\($0) or above" })
+        #expect(names(adversarial: true).isEmpty)
+        // M5's acceptance test: from Partner to Adversary in one step, and then the filter finds it.
+        let ids = try ["Alpha Org", "Beta Org"].map { try vault.records.create(.org, name: $0).id }
+        _ = try vault.records.setEngagement(3, for: ids)
+        records.section = .kind(.org)
+        #expect(try await eventually { records.rows.count == 2 })
+        #expect(names(adversarial: false) == ["Aware", "Friendly", "Partner", "Coalition member", "Core partner"].map { "\($0) or above" })
+        // Mildest first, like the other ladder.
+        let opposed = records.engagementFilters(adversarial: true)
+        #expect(opposed.map(\.name) == ["Wary", "Unfriendly", "Adversary", "Opposing coalition", "Lead adversary"].map { "\($0) or stronger" })
+        records.query.engagement = opposed.first { $0.name == "Adversary or stronger" }?.filter
+        #expect(try await eventually { records.rows.isEmpty })
+        #expect(records.filterCount == 1 && records.hidesMatches)
+        records.setEngagement(-3, for: [ids[1]])
+        #expect(try await eventually { records.rows.map(\.name) == ["Beta Org"] })
+        records.query.engagement = .atLeast(1)
+        #expect(try await eventually { records.rows.map(\.name) == ["Alpha Org"] })
+        records.clearFilters()
+        #expect(try await eventually { records.rows.count == 2 })
+        #expect(records.filterCount == 0)
+        // Lists that mix kinds have no ladder to filter by.
+        records.section = .recent
+        #expect(names(adversarial: false).isEmpty && names(adversarial: true).isEmpty)
         window.close()
     }
 

@@ -65,10 +65,7 @@ public struct RecordRepository: Sendable {
 
     /// Both ladders for orgs, from most opposed to most engaged.
     public func engagementLevels(for kind: RecordKind) throws -> [EngagementLevel] {
-        try database.pool.read { db in
-            try Row.fetchAll(db, sql: "SELECT rank, name FROM engagementLevel WHERE kind = ? ORDER BY rank", arguments: [kind])
-                .map { EngagementLevel(kind: kind, rank: $0[0], name: $0[1]) }
-        }
+        try database.pool.read { try LadderRepository.fetchLevels($0).filter { $0.kind == kind } }
     }
 
     // MARK: Creating and editing

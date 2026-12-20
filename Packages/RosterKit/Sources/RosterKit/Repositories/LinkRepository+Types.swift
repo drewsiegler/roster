@@ -99,10 +99,7 @@ extension LinkRepository {
             return type
         }
         return LinkType.labels(in: shown, from: [from], to: to)
-            .map { label in
-                label.text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-                    .split(whereSeparator: \.isWhitespace).joined(separator: " ")
-            }
+            .map(\.text.readsAs)
     }
 
     private static func text(_ kinds: Set<RecordKind>?) -> String? {

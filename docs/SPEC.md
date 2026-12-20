@@ -286,6 +286,14 @@ Triggers keep it current. A helper table, `searchEntry`, gives each indexed item
 
 An org holds one spot across its two ladders: a level on one side, or no level yet. An org that's a partner on one issue and an opponent on another is shown by its stances, not by two levels. People have only the engagement ladder.
 
+Changing a ladder never changes which level a record is on, except the records on a level that's removed:
+
+- Levels are always numbered 1, 2, 3… or −1, −2, −3…, so adding or removing one renumbers the levels past it and their records together. `updatedAt` stays, because nobody edited those records.
+- Removing a level that's in use asks where its records go: another level on the same ladder, or no level. It starts on the next level down.
+- The people and org ladders keep at least one level. The adversarial ladder can be emptied.
+- No two levels of a kind share a name, orgs' two ladders included, because one menu lists both.
+- The Going Cold setting stays on its level. If that level is removed, it moves to the next one up, or to the top one. A list that was filtered by it isn't filtered anymore.
+
 **Stance scale.** This is fixed and follows the spectrum of allies:
 
 | level | label |
@@ -356,7 +364,7 @@ This column is the spreadsheet.
   - Tab moves to the next cell, and Esc cancels.
   - Choice, date and tag cells open pickers.
   - While a cell is being edited, rows stay where they are.
-- **Undo.** ⌘Z undoes edits, engagement, tag and link changes, archiving, log entries and follow-ups. In text, deleting is a step of its own, so ⌘Z after it brings back what was deleted. Locking empties the undo history, and so does deleting forever.
+- **Undo.** ⌘Z undoes edits, engagement, tag and link changes, archiving, log entries and follow-ups. In text, deleting is a step of its own, so ⌘Z after it brings back what was deleted. Locking empties the undo history, and so do deleting forever and adding or removing a ladder level.
 - **Filter bar** above the table:
   - text search (FTS)
   - tag
@@ -459,7 +467,7 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
 ### Settings
 - **Security:** idle timeout, screen-share protection, Show Recovery Key.
 - **Lists:** the going-cold thresholds.
-- **Ladders:** edit the engagement levels and the orgs' adversarial levels.
+- **Ladders:** the people ladder and both org ladders, strongest at the top, with how many records are on each level. Names are edited in place, and levels can be added anywhere or removed (§4).
 - **Link Types:** add, rename or hide, and delete the ones Drew added that no link uses.
 - **Custom Fields:** also editable from the table's column menu.
 - **Obsidian:** the vault folder.
@@ -711,5 +719,9 @@ Each milestone ends with its acceptance criteria demonstrated, `swift test` pass
 22. **Log entries can't be dated after today.**
 23. **Log entries can be edited and deleted.** Deleting asks first, and ⌘Z undoes all three.
 24. **Quick Log can add someone new,** once the entry is saved.
+
+**Decided 2026-12-19, with the ladders, columns and stances plan**
+
+25. **Removing a ladder level asks where its records go,** and adding or removing one clears the undo history.
 
 Nothing is open right now.

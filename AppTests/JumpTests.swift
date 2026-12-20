@@ -50,7 +50,7 @@ struct JumpTests {
 
     @Test func archivedAndFilteredRecordsAreFoundToo() async throws {
         try vault.records.archive([org])
-        records.query.minimumEngagement = 3
+        records.query.engagement = .atLeast(3)
         let window = try await jump()
         try window.type("ten")
         #expect(try await eventually { window.shows("Archived") })

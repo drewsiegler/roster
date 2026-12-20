@@ -33,6 +33,12 @@ struct History {
         Self.move(from: &forward, to: &back, here, isWorthIt)
     }
 
+    /// For when what a list was filtered by has changed.
+    mutating func updateQueries(_ update: (RecordQuery) -> RecordQuery) {
+        for index in back.indices { back[index].query = update(back[index].query) }
+        for index in forward.indices { forward[index].query = update(forward[index].query) }
+    }
+
     private static func move(from: inout [Place], to: inout [Place], _ here: Place, _ isWorthIt: (Place) -> Bool) -> Place? {
         while let place = from.popLast() {
             guard isWorthIt(place) else { continue }

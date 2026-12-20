@@ -195,6 +195,8 @@ How they work:
 - **Rows move when an edit is saved.** A row number from a click is only good until the open cell closes. Look up the record's ID first.
 - **The test app is never in front.** There, macOS ignores clicks, popover fades never end, and undo groups don't close by themselves. Set `groupsByEvent = false` on a test's undo manager.
 - **Last contact is worked out from the log on each read, never stored.** In SQL it took 700 ms for 10,000 people. `LastContact.all` reads the log once and matches it up in memory, in about 36 ms. Lists ask for it only while they show or need it (`RecordQuery.readsLog`).
+- **Ladder ranks move.** Adding or removing a level in Settings renumbers the others. Anything that holds a rank outside the database (a filter, a setting, an open sheet, an undo step) has to follow in `RecordsModel.laddersChanged`.
+- **A window that's just opening can drop the first `@FocusState` request,** when its fields arrive a moment later. `LadderSettingsView.placeCursor` asks until it takes.
 - **"Today" is `RecordsModel.today`,** the Mac's local day. It moves at midnight, on waking and in a new time zone, and `upToDate(_:)` moves the list's query with it. Don't compare a follow-up with `Date.now`.
 - **An alert on a window waits behind its sheet** until the sheet closes, and what was typed is gone by then. `SheetView` gives every sheet its own with `showsProblems(of:)`.
 - **Put `.focused` on the text field itself, never on a row around it.** A date picker in the row would count as that field, and saving the first part that's typed would take the cursor out of it.
