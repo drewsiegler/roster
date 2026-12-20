@@ -5,7 +5,6 @@ import SwiftUI
 struct MergeView: View {
     let records: RecordsModel
     @Bindable var entry: MergeEntry
-    @Environment(\.dismiss) private var dismiss
     @FocusState private var isChoosingKept: Bool
 
     var body: some View {
@@ -36,7 +35,7 @@ struct MergeView: View {
             if let complaint = entry.complaint { Text(complaint).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
             HStack {
                 Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Cancel", role: .cancel) { records.leave(entry) }.keyboardShortcut(.cancelAction)
                 Button("Merge", action: merge).keyboardShortcut(.defaultAction).disabled(entry.preview == nil)
             }
         }
@@ -108,6 +107,6 @@ struct MergeView: View {
     }
 
     private func merge() {
-        if records.save(entry) { dismiss() }
+        if records.save(entry) { records.leave(entry) }
     }
 }

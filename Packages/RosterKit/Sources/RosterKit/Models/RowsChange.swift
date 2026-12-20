@@ -5,7 +5,7 @@ import GRDB
 public struct RowsChange: UndoableChange {
     /// In the order their rows can go in. They come out the other way around.
     enum Table: String, CaseIterable, Sendable {
-        case record, recordTag, fieldValue, link, interactionParticipant, stance, wikiLink, draft
+        case record, recordTag, fieldValue, link, interactionParticipant, stance, wikiLink, draft, notDuplicate
 
         var keys: [String] {
             switch self {
@@ -14,6 +14,7 @@ public struct RowsChange: UndoableChange {
             case .fieldValue: ["recordId", "fieldId"]
             case .interactionParticipant: ["interactionId", "recordId"]
             case .draft: ["kind"]
+            case .notDuplicate: ["firstId", "secondId"]
             }
         }
 
@@ -27,6 +28,7 @@ public struct RowsChange: UndoableChange {
             case .interactionParticipant: ["interactionId": "interaction", "recordId": "record"]
             case .stance: ["recordId": "record", "issueId": "record"]
             case .wikiLink: ["recordId": "record"]
+            case .notDuplicate: ["firstId": "record", "secondId": "record"]
             }
         }
     }

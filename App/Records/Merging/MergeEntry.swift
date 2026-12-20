@@ -11,11 +11,14 @@ final class MergeEntry {
     private(set) var preview: MergePreview?
     /// What has to be put right, until something changes.
     var complaint: String?
+    /// Where it came from, which it goes back to.
+    @ObservationIgnored let list: DuplicatesList?
     @ObservationIgnored private let lookUp: (Merge) throws -> MergePreview
 
     /// - Parameter lookUp: What a merge would do.
-    init(_ merge: Merge, lookUp: @escaping (Merge) throws -> MergePreview) throws {
+    init(_ merge: Merge, from list: DuplicatesList? = nil, lookUp: @escaping (Merge) throws -> MergePreview) throws {
         self.merge = merge
+        self.list = list
         self.lookUp = lookUp
         preview = try lookUp(merge)
     }

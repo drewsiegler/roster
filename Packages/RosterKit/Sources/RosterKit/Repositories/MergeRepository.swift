@@ -36,20 +36,20 @@ public struct MergeRepository: Sendable {
     }
 
     /// Remembers that these records aren't the same, so they aren't offered together again.
-    public func keepApart(_ ids: [String]) throws {
+    /// - Returns: What undoes it.
+    @discardableResult
+    public func keepApart(_ ids: [String]) throws -> RowsChange {
         let ids = Array(Set(ids))
-        try database.pool.write { db in
-            let insert = try db.cachedStatement(sql: """
-                INSERT OR IGNORE INTO notDuplicate (firstId, secondId) SELECT ?, ? WHERE EXISTS (SELECT 1 FROM record WHERE id = ?)
-                AND EXISTS (SELECT 1 FROM record WHERE id = ?)
-                """)
-            for (offset, a) in ids.enumerated() {
-                for b in ids[(offset + 1)...] {
-                    let pair = DuplicateFinder.Pair(a, b)
-                    try insert.execute(arguments: [pair.first, pair.second, pair.first, pair.second])
-                }
+        var change = RowsChange()
+        for (offset, a) in ids.enumerated() {
+            for b in ids[(offset + 1)...] {
+                let pair = DuplicateFinder.Pair(a, b)
+                change.adding[RowsChange.Key(.notDuplicate, pair.first, pair.second)] = [
+                    "firstId": pair.first.databaseValue, "secondId": pair.second.databaseValue,
+                ]
             }
         }
+        return try change.applied(to: database)
     }
 
     // MARK: Merging

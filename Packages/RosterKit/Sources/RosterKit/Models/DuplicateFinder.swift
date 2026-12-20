@@ -11,6 +11,8 @@ public struct DuplicateGroup: Identifiable, Equatable, Sendable {
 
     /// In name order.
     public var ids: [String]
+    /// In the order of `ids`.
+    public var names: [String]
     public var reason: Reason
 
     public var id: String { ids.joined(separator: " ") }
@@ -71,7 +73,8 @@ struct DuplicateFinder {
         let together = Dictionary(grouping: candidates.indices, by: root).values.filter { $0.count > 1 }
         var groups = together.map { members in
             let members = members.sorted(by: byName)
-            return (first: members[0], group: DuplicateGroup(ids: members.map { candidates[$0].id }, reason: reasons[root(members[0])]!))
+            let group = DuplicateGroup(ids: members.map { candidates[$0].id }, names: members.map { candidates[$0].name }, reason: reasons[root(members[0])]!)
+            return (first: members[0], group: group)
         }
         if kind == .person {
             let grouped = Set(together.joined())
@@ -93,7 +96,8 @@ struct DuplicateFinder {
                     let (first, second) = (tokens[a][0], tokens[b][0])
                     guard first.hasPrefix(second) || second.hasPrefix(first) else { continue }
                     let (one, other) = byName(a, b) ? (a, b) : (b, a)
-                    pairs.append((one, DuplicateGroup(ids: [candidates[one].id, candidates[other].id], reason: .similarName)))
+                    let group = DuplicateGroup(ids: [candidates[one].id, candidates[other].id], names: [candidates[one].name, candidates[other].name], reason: .similarName)
+                    pairs.append((one, group))
                 }
             }
         }

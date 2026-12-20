@@ -29,6 +29,7 @@ extension RecordsModel {
         case editColumns(ColumnsModel)
         case filter(FilterEntry)
         case merge(MergeEntry)
+        case duplicates(DuplicatesList)
 
         var id: String {
             switch self {
@@ -55,6 +56,7 @@ extension RecordsModel {
             case .editColumns: "edit columns"
             case .filter: "filter"
             case .merge: "merge"
+            case .duplicates: "duplicates"
             }
         }
     }
@@ -73,6 +75,7 @@ extension RecordsModel.Sheet {
         case .editColumns(let columns): columns.forget()
         case .filter(let entry): entry.forget()
         case .merge(let entry): entry.forget()
+        case .duplicates(let list): list.forget()
         default: break
         }
     }
@@ -123,6 +126,7 @@ struct SheetView: View {
         case .editColumns(let columns): EditColumnsView(records: records, columns: columns)
         case .filter(let entry): FilterView(records: records, entry: entry)
         case .merge(let entry): MergeView(records: records, entry: entry)
+        case .duplicates(let list): DuplicatesView(records: records, list: list)
         }
     }
 }

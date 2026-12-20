@@ -129,6 +129,8 @@ struct RosterCommands: Commands {
             Divider()
             Button("Merge…") { model.records?.askToMerge() }
                 .disabled(!canAct || model.records?.canMerge != true)
+            Button("Find Duplicates…") { model.records?.askToFindDuplicates() }
+                .disabled(!canAct)
             Button("Archive") {
                 if let records = model.records { Self.archive(records, event: NSApp.currentEvent, responder: NSApp.keyWindow?.firstResponder) }
             }

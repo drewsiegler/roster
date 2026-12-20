@@ -253,7 +253,8 @@ final class RecordsModel {
         if case .log(let logging) = sheet, logging.wasInterrupted { attempt(Problem.saving) { try logDrafts.clear() } }
         Task {
             try? await Task.sleep(for: .milliseconds(500))
-            sheet.forget()
+            // Find Duplicates… comes back after a merge.
+            if self.sheet != sheet { sheet.forget() }
         }
     }
 

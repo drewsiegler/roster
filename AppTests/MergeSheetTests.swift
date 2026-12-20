@@ -80,6 +80,9 @@ struct MergeSheetTests {
         try vault.records.setText("they/them", of: .pronouns, for: [b])
         try vault.records.setText("1 Example St", of: .address, for: [a, b])
         let window = try await window(merging: [a, b])
+        // Both were made in the same moment, so which is suggested comes down to their IDs.
+        entry?.kept = a
+        #expect(try await eventually { window.value("Pronouns") == "she/her" })
         #expect(window.shows("Merge 2 People") && window.shows("Pronouns") && !window.shows("Address"))
         #expect(window.value("Pronouns") == "she/her")
         #expect(window.shows("The other one goes to the Archive"))
@@ -110,6 +113,7 @@ struct MergeSheetTests {
         try vault.records.setText("she/her", of: .pronouns, for: [a])
         let undo = undoManager()
         let window = try await window(merging: [a, b])
+        try #require(entry).kept = a
         try #require(entry).choose(b, for: try #require(entry?.preview?.conflicts.first))
         try window.press(.enter)
         #expect(try await eventually { records.sheet == nil })

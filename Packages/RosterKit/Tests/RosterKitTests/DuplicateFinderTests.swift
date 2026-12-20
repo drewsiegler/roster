@@ -64,6 +64,7 @@ struct DuplicateFinderTests {
         let jordan = try add("Jordan Zee", email: "x@example.org"), ann = try add("Ann Ames", email: "x@example.org")
         let bo = try add("Bo Lee", email: "X@example.org")
         #expect(try test.merges.duplicates(of: .person).map(\.ids) == [[ann, bo, jordan]])
+        #expect(try test.merges.duplicates(of: .person).map(\.names) == [["Ann Ames", "Bo Lee", "Jordan Zee"]])
     }
 
     /// After two have been merged, a third source still matches what's in the notes.
@@ -119,6 +120,17 @@ struct DuplicateFinderTests {
         try test.records.archive([a])
         try test.records.deleteForever([a])
         #expect(try test.count("notDuplicate") == 2)
+    }
+
+    @Test func notTheSameCanBeUndone() throws {
+        let (a, b) = (try add("Jordan Lee"), try add("Jordan Lee"))
+        let undo = try test.merges.keepApart([a, b])
+        #expect(try groups().isEmpty && undo.recordIDs.isEmpty)
+        let redo = try undo.applied(to: test.database)
+        #expect(try groups() == [[a, b]])
+        _ = try redo.applied(to: test.database)
+        #expect(try groups().isEmpty)
+        #expect(try test.merges.keepApart([b, a]).isEmpty)
     }
 
     @Test func aV2DatabaseKeepsEverythingAndGetsTheNewTable() throws {
