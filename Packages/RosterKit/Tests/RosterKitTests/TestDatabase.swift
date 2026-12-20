@@ -30,6 +30,7 @@ final class TestDatabase {
     var fields: FieldRepository { FieldRepository(database, now: clock.now) }
     var stances: StanceRepository { StanceRepository(database, now: clock.now, zone: Self.california) }
     var drafts: DraftRepository { DraftRepository(database) }
+    var merges: MergeRepository { MergeRepository(database, now: clock.now) }
     static let california = TimeZone(identifier: "America/Los_Angeles")!
 
     func advanceClock() { clock.advance() }

@@ -35,6 +35,21 @@ public struct DraftRepository: Sendable {
         }
     }
 
+    /// The change that makes the draft name one record in place of others. Nil if it doesn't name any of them.
+    static func naming(_ kept: String, insteadOf others: Set<String>, _ db: Database) throws -> (key: RowsChange.Key, values: RowsChange.Values)? {
+        func renamed(_ participant: Participant) -> Participant {
+            if case .record(let id) = participant, others.contains(id) { .record(kept) } else { participant }
+        }
+        guard let json = try String.fetchOne(db, sql: "SELECT contents FROM draft WHERE kind = ?", arguments: [kind]),
+              var draft = try? JSONDecoder().decode(LogDraft.self, from: Data(json.utf8)),
+              draft.participants.contains(where: { renamed($0) != $0 }) else { return nil }
+        var seen: Set<Participant> = []
+        draft.participants = draft.participants.map(renamed).filter { seen.insert($0).inserted }
+        draft.followUpFor = Set(draft.followUpFor.map(renamed))
+        let contents = String(decoding: try JSONEncoder().encode(draft), as: UTF8.self)
+        return (RowsChange.Key(.draft, kind), ["contents": contents.databaseValue])
+    }
+
     public func clear() throws {
         try database.pool.write { try $0.execute(sql: "DELETE FROM draft WHERE kind = ?", arguments: [Self.kind]) }
     }

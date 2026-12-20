@@ -205,13 +205,25 @@ public struct LinkRepository: Sendable {
         }
     }
 
+    private static let linkColumns = "id, fromId, typeId, toId, role, startedOn, endedOn, note, isCurrent, createdAt"
+
+    private static func link(_ row: Row) -> LinkChange.Link {
+        LinkChange.Link(
+            id: row[0], fromID: row[1], typeID: row[2], toID: row[3],
+            details: LinkDetails(role: row[4], startedOn: row[5], endedOn: row[6], note: row[7], isCurrent: row[8]), createdAt: row[9])
+    }
+
     private static func link(_ id: String, _ db: Database) throws -> LinkChange.Link? {
-        let sql = "SELECT id, fromId, typeId, toId, role, startedOn, endedOn, note, isCurrent, createdAt FROM link WHERE id = ?"
-        return try Row.fetchOne(db, sql: sql, arguments: [id]).map { row in
-            LinkChange.Link(
-                id: row[0], fromID: row[1], typeID: row[2], toID: row[3],
-                details: LinkDetails(role: row[4], startedOn: row[5], endedOn: row[6], note: row[7], isCurrent: row[8]), createdAt: row[9])
-        }
+        try Row.fetchOne(db, sql: "SELECT \(linkColumns) FROM link WHERE id = ?", arguments: [id]).map(link)
+    }
+
+    /// Every link to or from any of these records, the oldest first.
+    static func links(ofAny ids: [String], _ db: Database) throws -> [LinkChange.Link] {
+        let sql = """
+            SELECT \(linkColumns) FROM link WHERE fromId IN (SELECT value FROM json_each(:ids)) OR toId IN (SELECT value FROM json_each(:ids))
+            ORDER BY createdAt, rowid
+            """
+        return try Row.fetchAll(db, sql: sql, arguments: ["ids": RecordRepository.json(ids)]).map(link)
     }
 
     // MARK: Types
