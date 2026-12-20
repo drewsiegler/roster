@@ -17,7 +17,9 @@ extension NSWindow {
 @MainActor
 final class TestWindow {
     private final class KeyWindow: NSWindow {
+        var isInFront = false
         override var canBecomeKey: Bool { true }
+        override var isKeyWindow: Bool { isInFront || super.isKeyWindow }
     }
 
     let window: NSWindow
@@ -181,6 +183,33 @@ final class TestWindow {
         try mouse(.leftMouseUp, at: point, modifiers)
         // SwiftUI may wait to see if it's a double click.
         try await Task.sleep(for: .milliseconds(50))
+    }
+
+    /// Clicks a line of a list. A list chooses nothing unless its window is in front, so from here on this one says it is.
+    /// It also waits for the mouse to come up before it goes on, so that has to be on its way first.
+    func clickRow(at point: CGPoint) throws {
+        (window as? KeyWindow)?.isInFront = true
+        takeClicks(at: point)
+        let events = try [NSEvent.EventType.leftMouseDown, .leftMouseUp].map {
+            try #require(NSEvent.mouseEvent(
+                with: $0, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: front.windowNumber,
+                context: nil, eventNumber: 0, clickCount: 1, pressure: $0 == .leftMouseUp ? 0 : 1))
+        }
+        front.postEvent(events[1], atStart: false)
+        front.sendEvent(events[0])
+    }
+
+    /// What a right-click offers at a point. Nil if it does nothing there.
+    func menu(at point: CGPoint) throws -> [String]? {
+        let event = try #require(NSEvent.mouseEvent(
+            with: .rightMouseDown, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: front.windowNumber,
+            context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        var view = front.contentView?.superview?.hitTest(point)
+        while let next = view {
+            if let menu = next.menu(for: event) { return menu.items.map(\.title) }
+            view = next.superview
+        }
+        return nil
     }
 
     /// Presses the mouse on something and moves it, without letting go.

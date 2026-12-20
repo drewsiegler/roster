@@ -8,12 +8,11 @@ struct SidebarView: View {
         List(selection: section) {
             Section("Records") {
                 ForEach(RecordKind.allCases, id: \.self) { kind in
-                    row(.kind(kind)).badge(records.counts[kind] ?? 0)
+                    row(.kind(kind), count: records.counts[kind] ?? 0)
                 }
             }
             Section("Lists") {
-                row(.followUps)
-                    .badge(records.overdueCount)
+                row(.followUps, count: records.overdueCount)
                     .help(records.overdueCount == 0 ? "None are overdue" : "\(records.overdueCount.formatted()) overdue")
                 row(.goingCold)
                 row(.recent)
@@ -36,8 +35,9 @@ struct SidebarView: View {
         .listStyle(.sidebar)
     }
 
-    private func row(_ section: RecordsModel.Section) -> some View {
-        Label(section.title, systemImage: section.symbol).tag(section)
+    /// The tag goes after the badge. The other way around, the list doesn't know what the line is for, and ignores clicks on it.
+    private func row(_ section: RecordsModel.Section, count: Int = 0) -> some View {
+        Label(section.title, systemImage: section.symbol).badge(count).tag(section)
     }
 
     /// Something is always chosen, so clicking the empty space changes nothing.
