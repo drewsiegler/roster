@@ -623,9 +623,9 @@ Each milestone ends with its acceptance criteria demonstrated, `swift test` pass
   - Deleting a record forever removes its links.
 
 ### M4: Activity and follow-ups
-- [ ] Interactions with participants, and the Quick Log sheet
-- [ ] Last contact; follow-ups
-- [ ] Smart lists: Follow-ups, Going cold, Recently touched
+- [x] Interactions with participants, and the Quick Log sheet
+- [x] Last contact; follow-ups
+- [x] Smart lists: Follow-ups, Going Cold, Recently Touched
 - **Accept:**
   - A meeting logged with 3 people and 1 org shows up on all four records and updates their last contact.
   - A follow-up appears in the Follow-ups list and clears when marked Done.
