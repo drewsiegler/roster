@@ -20,7 +20,7 @@ struct ColumnLayoutTests {
 
     @Test func everyColumnIsThereAndOnlySomeShow() {
         let layout = people.layout(saved: nil)
-        #expect(shown(layout) == ["name", "pronouns", "engagement", "tags", "email", "phone"])
+        #expect(shown(layout) == ["name", "pronouns", "engagement", "lastContact", "followUpOn", "tags", "email", "phone"])
         #expect(Set(layout.columns.map(\.id)) == Set(RecordField.fields(for: .person).map(\.rawValue)))
         #expect(layout.sort == RecordSort())
         #expect(RecordsModel.Section.archive.layout(saved: nil).columns.filter(\.isVisible).map(\.id)
@@ -125,7 +125,7 @@ struct ColumnLayoutTests {
         records.setColumn(.email, isVisible: false)
         controller.table.moveColumn(0, toColumn: 2)
         #expect(records.layout.columns.first { $0.field == .email }?.isVisible == false)
-        #expect(try await eventually { titles(controller.table) == ["Pronouns", "Engagement", "Name", "Tags", "Phone"] })
+        #expect(try await eventually { titles(controller.table) == ["Pronouns", "Engagement", "Name", "Last Contact", "Follow-up", "Tags", "Phone"] })
         window.close()
     }
 

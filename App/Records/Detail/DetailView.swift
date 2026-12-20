@@ -132,7 +132,8 @@ private struct RecordDetailView: View {
 
     private func isShown(_ field: RecordField) -> Bool {
         switch field {
-        case .name, .createdAt, .updatedAt: false
+        // The header and the follow-up row have these.
+        case .name, .createdAt, .updatedAt, .lastContact, .followUpOn, .followUpNote: false
         default: true
         }
     }

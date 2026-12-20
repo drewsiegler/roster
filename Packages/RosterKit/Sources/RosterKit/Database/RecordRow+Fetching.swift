@@ -5,11 +5,12 @@ extension RecordRow {
     static let columns = """
         record.id, record.kind, record.name, record.sortName, record.category, record.status, record.pronouns, \
         record.email, record.phone, record.website, record.address, record.startsAt, record.endsAt, \
-        record.engagementRank, record.archivedAt, record.createdAt, record.updatedAt
+        record.engagementRank, record.archivedAt, record.createdAt, record.updatedAt, \
+        record.followUpOn, record.followUpNote
         """
-    static let columnCount = 17
+    static let columnCount = 19
 
-    /// Leaves `tags` empty. `addTags(to:_:)` fills them in for a whole list at once.
+    /// Leaves out the tags and the last contact, which are read for a whole list at once.
     init(row: Row) {
         id = row[0]
         kind = row[1]
@@ -28,6 +29,8 @@ extension RecordRow {
         archivedAt = row[14]
         createdAt = row[15]
         updatedAt = row[16]
+        followUpOn = row[17]
+        followUpNote = row[18]
         tags = []
     }
 

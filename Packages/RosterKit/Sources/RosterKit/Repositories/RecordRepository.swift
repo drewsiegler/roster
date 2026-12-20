@@ -39,6 +39,17 @@ public struct RecordRepository: Sendable {
         }
     }
 
+    /// Records the way a sheet shows them, with the follow-ups they have now. Any that are gone are left out.
+    public func matches(_ ids: [String]) throws -> [String: (match: RecordMatch, followUp: FollowUp?)] {
+        let sql = "SELECT \(RecordMatch.columns(of: "record")), followUpOn, followUpNote FROM record WHERE id IN (SELECT value FROM json_each(?))"
+        return try database.pool.read { db in
+            Dictionary(uniqueKeysWithValues: try Row.fetchAll(db, sql: sql, arguments: [Self.json(ids)]).map { row in
+                let day: String? = row[RecordMatch.columnCount]
+                return (row[0], (RecordMatch(row: row), day.map { FollowUp(on: $0, note: row[RecordMatch.columnCount + 1]) }))
+            })
+        }
+    }
+
     public func record(id: String) throws -> Record? {
         try database.pool.read { try Self.fetchRecord($0, id: id) }
     }
@@ -48,6 +59,7 @@ public struct RecordRepository: Sendable {
         guard let row = try Row.fetchOne(db, sql: sql, arguments: [id]) else { return nil }
         var rows = [RecordRow(row: row)]
         try RecordRow.addTags(to: &rows, db)
+        rows[0].lastContactAt = try LastContact.of(id, db)
         return Record(row: rows[0], notes: row[RecordRow.columnCount])
     }
 

@@ -15,6 +15,8 @@ public struct LogChange: UndoableChange {
         var to: Entry?
     }
 
+    public static let none = LogChange()
+
     var steps: [Step] = []
     var followUps = FollowUpChange()
     var links = LinkChange()

@@ -21,6 +21,10 @@ extension RecordField {
         case .createdAt: "Added"
         case .updatedAt: "Changed"
         case .archivedAt: "Archived"
+        case .lastContact: "Last Contact"
+        case .followUpOn: "Follow-up"
+        case .followUpNote: "Follow-up Note"
+        case .touchedAt: "Touched"
         }
     }
 
@@ -28,10 +32,10 @@ extension RecordField {
     var columnWidth: Double {
         switch self {
         case .name: 200
-        case .email, .website, .address, .tags: 180
+        case .email, .website, .address, .tags, .followUpNote: 180
         case .startsAt, .endsAt, .createdAt, .updatedAt, .archivedAt: 170
         case .sortName, .category, .engagement: 140
-        case .phone: 120
+        case .phone, .lastContact, .followUpOn, .touchedAt: 120
         case .pronouns, .status, .kind: 90
         }
     }
@@ -51,15 +55,17 @@ extension RecordRow {
             return kind.singular
         case .status:
             return status?.capitalized ?? ""
-        case .startsAt, .endsAt, .createdAt, .updatedAt, .archivedAt:
+        case .startsAt, .endsAt, .createdAt, .updatedAt, .archivedAt, .lastContact, .followUpOn, .touchedAt:
             guard let text = self[field] else { return "" }
             if Timestamp.isDay(text) {
                 let style = Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale, timeZone: zone)
                 return Timestamp.date(fromDay: text, in: zone)?.formatted(style) ?? text
             }
-            let style = Date.FormatStyle(date: .abbreviated, time: .shortened, locale: locale, timeZone: zone)
+            // The day is what matters about contact.
+            let hasTime = ![.lastContact, .touchedAt].contains(field)
+            let style = Date.FormatStyle(date: .abbreviated, time: hasTime ? .shortened : .omitted, locale: locale, timeZone: zone)
             return Timestamp.date(from: text)?.formatted(style) ?? text
-        case .name, .sortName, .pronouns, .category, .email, .phone, .website, .address:
+        case .name, .sortName, .pronouns, .category, .email, .phone, .website, .address, .followUpNote:
             return self[field] ?? ""
         }
     }

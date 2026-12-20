@@ -3,11 +3,11 @@ import Testing
 @testable import RosterKit
 
 struct SampleDataTests {
-    /// Long lists read their tags a different way.
-    @Test func longAndShortListsAgreeAboutTags() throws {
+    /// Lists read tags and last contact a different way than one record does.
+    @Test func longAndShortListsAgree() throws {
         let test = try TestDatabase()
         try SampleData.generate(count: 600, into: test.database)
-        let rows = try test.records.rows(RecordQuery())
+        let rows = try test.records.rows(RecordQuery(needsLastContact: true))
         for row in rows.prefix(40) { #expect(try test.records.record(id: row.id)?.row == row) }
         #expect(rows.prefix(40).contains { $0.tags.count > 1 })
     }
@@ -32,6 +32,9 @@ struct SampleDataTests {
         let links = try rows.flatMap { try test.links.links(of: $0.id) }
         #expect(Set(links.map(\.label.text)).isSuperset(of: ["member of", "members", "knows", "attended"]))
         #expect(links.contains { $0.details.role != nil } && links.contains { !$0.details.isCurrent })
+        #expect(rows.contains { $0.followUpOn != nil && $0.followUpNote != nil })
+        let entries = try rows.flatMap { try test.interactions.interactions(of: $0.id) }
+        #expect(entries.contains { $0.participants.count > 20 } && entries.allSatisfy { $0.details.summary.hasPrefix("Sample: ") })
         // Generating twice adds more records and reuses the tags.
         try SampleData.generate(count: 20, into: test.database)
         #expect(try test.count("record") == 220)

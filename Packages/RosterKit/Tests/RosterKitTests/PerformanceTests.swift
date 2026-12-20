@@ -25,6 +25,29 @@ struct PerformanceTests {
         }
     }
 
+    /// With 16,000 entries in the log.
+    @Test func everyListThatReadsTheLogTakesUnderATenthOfASecond() throws {
+        let test = try TestDatabase()
+        try SampleData.generate(count: 10_000, into: test.database)
+        #expect(try test.count("interaction") == 16_000)
+        let today = Timestamp.day(from: .now)
+        let lists: [(String, RecordQuery)] = [
+            ("people with last contact", RecordQuery(kind: .person, needsLastContact: true)),
+            ("everything by last contact", RecordQuery(sort: RecordSort(field: .lastContact))),
+            ("search with last contact", RecordQuery(kind: .person, searchText: "sample", needsLastContact: true)),
+            ("follow-ups", RecordQuery(smartList: .followUps(today: today), needsLastContact: true, sort: RecordSort(field: .followUpOn))),
+            ("going cold", RecordQuery(
+                smartList: .goingCold(minimumRank: 3, since: Timestamp.startOfDay(90, daysBefore: .now)), sort: RecordSort(field: .lastContact))),
+            ("recently touched", RecordQuery(
+                smartList: .recent(since: Timestamp.startOfDay(14, daysBefore: .now)), sort: RecordSort(field: .touchedAt, ascending: false))),
+        ]
+        for (name, query) in lists {
+            let (typical, slowest, count) = try time { try test.records.rows(query).count }
+            print("SPEED \(name): \(count) rows, typical \(typical) ms, slowest \(slowest) ms")
+            #expect(typical < Self.limit && count > 10, "\(name)")
+        }
+    }
+
     @Test func findingANameIsQuickerThanTyping() throws {
         let test = try TestDatabase()
         try SampleData.generate(count: 10_000, into: test.database)

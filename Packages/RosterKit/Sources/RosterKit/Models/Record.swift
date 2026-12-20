@@ -14,11 +14,19 @@ public struct RecordRow: Identifiable, Hashable, Sendable {
     public var startsAt: String?
     public var endsAt: String?
     public var engagementRank: Int?
+    /// A day, like `2026-12-19`.
+    public var followUpOn: String?
+    public var followUpNote: String?
+    /// The latest entry they took part in, not counting notes. Lists leave it out unless they need it.
+    public var lastContactAt: String?
     public var archivedAt: String?
     public var createdAt: String
     public var updatedAt: String
     /// In alphabetical order.
     public var tags: [Tag]
+
+    /// When it was last changed or contacted, whichever is later.
+    public var touchedAt: String { max(updatedAt, lastContactAt ?? "") }
 
     /// The stored text of a field, or nil if it's empty or isn't text.
     public subscript(field: RecordField) -> String? {
@@ -38,6 +46,10 @@ public struct RecordRow: Identifiable, Hashable, Sendable {
         case .createdAt: createdAt
         case .updatedAt: updatedAt
         case .archivedAt: archivedAt
+        case .followUpOn: followUpOn
+        case .followUpNote: followUpNote
+        case .lastContact: lastContactAt
+        case .touchedAt: touchedAt
         case .engagement, .tags: nil
         }
     }

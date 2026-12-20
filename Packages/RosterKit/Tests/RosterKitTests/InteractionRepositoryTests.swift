@@ -186,6 +186,7 @@ struct InteractionRepositoryTests {
         _ = try log.save(draft(with: [person]))
         var same = draft(with: [person])
         same.editing = try log.interactions(of: person).first?.id
+        test.advanceClock()
         #expect(try log.save(same).isEmpty)
     }
 
@@ -238,7 +239,7 @@ struct InteractionRepositoryTests {
         }
     }
 
-    @Test func anEntryLoggedSomewhereElseArrives() async throws {
+    @Test(.timeLimit(.minutes(1))) func anEntryLoggedSomewhereElseArrives() async throws {
         let person = try make(.person, "Sample")
         var updates = log.observeInteractions(of: person).makeAsyncIterator()
         #expect(try await updates.next() == [])

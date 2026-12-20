@@ -9,12 +9,13 @@ extension RecordRepository {
     public func observeRows(_ query: RecordQuery) -> AsyncThrowingStream<[RecordRow], any Error> {
         var tables = ["record", "recordTag", "tag"]
         if !query.searchText.isEmpty { tables += ["searchEntry", "fieldValue", "interaction", "interactionParticipant"] }
+        if query.readsLog { tables += ["interaction", "interactionParticipant"] }
         return database.observe(tables) { try Self.fetchRows($0, query) }
     }
 
     /// Nil if the record is gone.
     public func observeRecord(id: String) -> AsyncThrowingStream<Record?, any Error> {
-        database.observe(["record", "recordTag", "tag"]) { try Self.fetchRecord($0, id: id) }
+        database.observe(["record", "recordTag", "tag", "interaction", "interactionParticipant"]) { try Self.fetchRecord($0, id: id) }
     }
 
     /// How many records of each kind aren't archived. Kinds with none are left out.
@@ -25,16 +26,43 @@ extension RecordRepository {
         }
     }
 
-    private static func fetchRows(_ db: Database, _ query: RecordQuery) throws -> [RecordRow] {
-        let (sql, arguments) = statement(for: query)
-        var rows: [RecordRow] = []
-        let cursor = try Row.fetchCursor(db, sql: sql, arguments: arguments)
-        while let row = try cursor.next() { rows.append(RecordRow(row: row)) }
-        try RecordRow.addTags(to: &rows, db)
-        return rows
+    /// How many follow-ups are from before today. The Archive doesn't count.
+    public func observeOverdueCount(today: String) -> AsyncThrowingStream<Int, any Error> {
+        database.observe(["record"]) {
+            try Int.fetchOne($0, sql: "SELECT count(*) FROM record WHERE followUpOn < ? AND archivedAt IS NULL", arguments: [today]) ?? 0
+        }
     }
 
-    private static func statement(for query: RecordQuery) -> (sql: String, arguments: StatementArguments) {
+    private static func fetchRows(_ db: Database, _ query: RecordQuery) throws -> [RecordRow] {
+        let lastContact = query.readsLog ? try LastContact.all(db) : [:]
+        let (sql, arguments) = statement(for: query, lastContact)
+        var rows: [RecordRow] = []
+        let cursor = try Row.fetchCursor(db, sql: sql, arguments: arguments)
+        while let row = try cursor.next() {
+            var record = RecordRow(row: row)
+            record.lastContactAt = lastContact[record.id]
+            rows.append(record)
+        }
+        try RecordRow.addTags(to: &rows, db)
+        switch query.sort.field {
+        // Someone who was never contacted counts as the longest ago.
+        case .lastContact: return sorted(rows, by: { $0.lastContactAt ?? "" }, ascending: query.sort.ascending)
+        case .touchedAt: return sorted(rows, by: \.touchedAt, ascending: query.sort.ascending)
+        default: return rows
+        }
+    }
+
+    /// Ties stay in the order they were in.
+    private static func sorted(_ rows: [RecordRow], by date: (RecordRow) -> String, ascending: Bool) -> [RecordRow] {
+        let dates = rows.map(date)
+        return rows.indices.sorted { a, b in
+            if dates[a] == dates[b] { return a < b }
+            return (dates[a] < dates[b]) == ascending
+        }.map { rows[$0] }
+    }
+
+    /// - Parameter lastContact: By record ID. Only needed for lists that depend on it.
+    private static func statement(for query: RecordQuery, _ lastContact: [String: String]) -> (sql: String, arguments: StatementArguments) {
         var conditions: [String] = []
         var arguments: StatementArguments = [:]
         var search = ""
@@ -72,6 +100,24 @@ extension RecordRepository {
             conditions.append("record.engagementRank >= :rank")
             arguments += ["rank": rank]
         }
+        if let day = query.overdueOn {
+            conditions.append("record.followUpOn < :overdue")
+            arguments += ["overdue": day]
+        }
+        func contacted(since date: String) -> String { json(lastContact.filter { $0.value >= date }.map(\.key)) }
+        switch query.smartList {
+        case .followUps(let today):
+            conditions.append("record.followUpOn <= :due")
+            arguments += ["due": Timestamp.day(7, after: today)]
+        case .goingCold(let rank, let since):
+            conditions.append("record.kind = 'person' AND record.engagementRank >= :coldRank AND record.id NOT IN (SELECT value FROM json_each(:contacted))")
+            arguments += ["coldRank": rank, "contacted": contacted(since: since)]
+        case .recent(let since):
+            conditions.append("(record.updatedAt >= :since OR record.id IN (SELECT value FROM json_each(:contacted)))")
+            arguments += ["since": since, "contacted": contacted(since: since)]
+        case nil: break
+        }
+        if query.smartList != nil { conditions.append("record.archivedAt IS NULL") }
         let filter = conditions.isEmpty ? "" : "WHERE " + conditions.joined(separator: " AND ")
         return ("\(search)SELECT \(RecordRow.columns) FROM record \(filter) ORDER BY \(order(query.sort))", arguments)
     }
@@ -82,7 +128,9 @@ extension RecordRepository {
         let direction = sort.ascending ? "ASC" : "DESC"
         let name = "ifnull(record.sortName, record.name) \(collation)"
         switch sort.field {
-        case .name:
+        case .name, .lastContact, .touchedAt:
+            // The last two are sorted afterward.
+            let direction = sort.field == .name ? direction : "ASC"
             return "\(name) \(direction), record.id"
         case .engagement:
             // No level counts as 0, which puts those orgs between the two ladders.
@@ -90,10 +138,10 @@ extension RecordRepository {
         case .tags:
             let first = "(SELECT min(tag.name COLLATE NOCASE) FROM recordTag JOIN tag ON tag.id = recordTag.tagId WHERE recordTag.recordId = record.id)"
             return "\(first) IS NULL, \(first) \(collation) \(direction), \(name), record.id"
-        case .startsAt, .endsAt, .createdAt, .updatedAt, .archivedAt, .kind:
+        case .startsAt, .endsAt, .createdAt, .updatedAt, .archivedAt, .followUpOn, .kind:
             let column = "record.\(sort.field.column!)"
             return "\(column) IS NULL, \(column) \(direction), \(name), record.id"
-        case .sortName, .pronouns, .category, .status, .email, .phone, .website, .address:
+        case .sortName, .pronouns, .category, .status, .email, .phone, .website, .address, .followUpNote:
             let column = "record.\(sort.field.column!)"
             return "\(column) IS NULL, \(column) \(collation) \(direction), \(name), record.id"
         }

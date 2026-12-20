@@ -27,6 +27,19 @@ public enum Timestamp {
         return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
     }
 
+    /// When the day began, that many days before `date`.
+    public static func startOfDay(_ days: Int, daysBefore date: Date, in zone: TimeZone = .current) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        return string(from: calendar.startOfDay(for: calendar.date(byAdding: .day, value: -days, to: date)!))
+    }
+
+    /// The day that many days after another one. Nil if `day` isn't one.
+    public static func day(_ days: Int, after day: String) -> String? {
+        let utc = TimeZone.gmt
+        return date(fromDay: day, in: utc).map { Self.day(from: $0.addingTimeInterval(Double(days) * 86_400), in: utc) }
+    }
+
     /// A calendar day with no time, like `2026-12-19`.
     public static func isDay(_ string: String) -> Bool {
         guard string.count == 10, let date = try? day.parse(string) else { return false }

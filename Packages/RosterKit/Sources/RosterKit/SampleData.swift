@@ -78,6 +78,7 @@ public enum SampleData {
                 }
             }
             try addLinks(between: made, createdAt: Timestamp.string(from: now), &random, db)
+            try addEntries(with: (made[.person] ?? []) + (made[.org] ?? []), now: now, &random, db)
         }
     }
 
@@ -99,6 +100,29 @@ public enum SampleData {
             if index % 6 == 0 { try link(person, .attended, made[.event]?.randomElement(using: &random)) }
         }
         for org in orgs where Bool.random(using: &random) { try link(org, .involvedIn, made[.campaign]?.randomElement(using: &random)) }
+    }
+
+    /// Two entries for every person or org, spread over the last two years. Most have one to three of them in it, and every
+    /// 50th is a big meeting. One in 20 has a follow-up, some of them overdue.
+    private static func addEntries(with ids: [String], now: Date, _ random: inout Generator, _ db: Database) throws {
+        let insert = try db.makeStatement(
+            sql: "INSERT INTO interaction (id, type, occurredAt, summary, body, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        let addParticipant = try db.makeStatement(sql: "INSERT OR IGNORE INTO interactionParticipant (interactionId, recordId) VALUES (?, ?)")
+        func some(_ count: Int) -> String { (0..<count).map { _ in words.randomElement(using: &random)! }.joined(separator: " ") }
+        for index in 0..<ids.count * 2 {
+            let id = UUID().uuidString
+            let isBig = index % 50 == 49
+            let date = Timestamp.string(from: now.addingTimeInterval(-Double.random(in: 0...(730 * 86_400), using: &random)))
+            let type = isBig ? InteractionType.meeting : InteractionType.allCases.randomElement(using: &random)!
+            try insert.execute(arguments: [id, type, date, "Sample: " + some(3), index % 3 == 0 ? some(20) : "", date, date])
+            for _ in 0..<(isBig ? 40 : Int.random(in: 1...3, using: &random)) {
+                try addParticipant.execute(arguments: [id, ids.randomElement(using: &random)!])
+            }
+        }
+        for id in ids where Int.random(in: 0..<20, using: &random) == 0 {
+            let day = Timestamp.day(from: now.addingTimeInterval(Double(Int.random(in: -10...40, using: &random)) * 86_400))
+            try db.execute(sql: "UPDATE record SET followUpOn = ?, followUpNote = ? WHERE id = ?", arguments: [day, "Ask about the " + some(1), id])
+        }
     }
 
     /// Mostly people, some orgs, and a few of everything else.

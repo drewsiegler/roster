@@ -42,9 +42,9 @@ struct RecordTableTests {
 
     @Test func eachListHasItsOwnColumns() throws {
         try show()
-        #expect(controller.table.tableColumns.filter { !$0.isHidden }.map(\.title) == ["Name", "Pronouns", "Engagement", "Tags", "Email", "Phone"])
+        #expect(controller.table.tableColumns.filter { !$0.isHidden }.map(\.title) == ["Name", "Pronouns", "Engagement", "Last Contact", "Follow-up", "Tags", "Email", "Phone"])
         try show(.kind(.campaign))
-        #expect(controller.table.tableColumns.filter { !$0.isHidden }.map(\.title) == ["Name", "Status", "Starts", "Ends", "Tags"])
+        #expect(controller.table.tableColumns.filter { !$0.isHidden }.map(\.title) == ["Name", "Status", "Starts", "Ends", "Tags", "Follow-up"])
         try show(.archive)
         #expect(controller.table.tableColumns.filter { !$0.isHidden }.map(\.title) == ["Name", "Kind", "Category", "Tags", "Changed", "Archived"])
         try show(.tag("t1"))
