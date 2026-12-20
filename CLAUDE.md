@@ -46,7 +46,7 @@ These rules protect real people's information. Don't trade them for convenience.
   - Its `Package.swift` is edited as the comments containing "GRDB+SQLCipher" describe.
   - `Vendor/README.md` records the pinned versions and how to update them.
 - LocalAuthentication, Security (Keychain), CryptoKit.
-- Contacts, only for `CNContactVCardSerialization`, to read and write vCards. Never use `CNContactStore`: it would ask for access to Drew's address book, and Roster doesn't need it.
+- No Contacts framework. Roster reads vCards itself (SPEC §11, decision 35), because Apple's reader silently stops at a damaged card. Never use `CNContactStore`: it would ask for access to Drew's address book, and Roster doesn't need it.
 - XcodeGen generates the project from `project.yml`. Edit `project.yml`, never `project.pbxproj`.
 - Swift Testing (`import Testing`) for all tests.
 
@@ -61,6 +61,7 @@ App/                     macOS app target: SwiftUI views, lock/onboarding UI, Ap
     Stances/             Setting a stance, and its history in the detail column
     Spectrum/            An issue's Spectrum. SpectrumBoard has the rules for the mouse and the arrow keys
     Filters/             The filter bar, the Filter sheet, and the chips
+    Merging/             Merge… and Find Duplicates…
     Finder/              Finding a record by name as Drew types. The Link sheet and ⌘K use it
     Detail/              The selected record
     Sheets/              Questions the window asks (RecordsModel.Sheet)
@@ -222,4 +223,7 @@ How they work:
 - **Built-in link types are found by `BuiltInLinkType.id`,** never by name, because Drew can rename them. Undo titles and menus never include a link type's name, since Drew can type anything there.
 - **The speed tests fail while something else is building.** Check `uptime` first. The scrolling test also shares the Mac with every other app test. If it's the only one that fails, run it alone, and time the last commit's code the same way before blaming a change.
 - **Opening Roster again doesn't restart it.** `open` brings a running copy to the front. Before a hands-on test, ask Drew to quit Roster first, and say what shows that it's the new version.
-- **vCard parsing.** `CNContactVCardSerialization` should read and write vCards without touching the address book. Confirm in M8 that it triggers no permission prompt and needs no new entitlement. If it does, write a small vCard 3.0/4.0 parser and writer in RosterKit instead. It needs to handle folded lines, escaped commas and semicolons, and quoted-printable values.
+- **vCard parsing.** `CNContactVCardSerialization` asked for no permission, but it silently stopped at a damaged card, dropping everyone after it, and it has no categories. So Roster has its own reader in RosterKit. It needs to handle folded lines, escaped commas and semicolons, and quoted-printable values.
+- **Only Drew merges.** Nothing merges records by itself: an import only adds them, and Find Duplicates… only makes a list.
+- **A new table that points to a record has to be handled by a merge.** `MergeWork` moves every row that points at the merged records, and `RowsChange.Table` lists the tables undo knows. Add a new one to both, or a merge leaves its rows behind on the record in the Archive.
+- **Find Duplicates… has to stay under a tenth of a second for 10,000 people.** Sorting them all by name in SQL took 40 ms, and checking each person against every group took 300. Run the speed tests after changing `DuplicateFinder`.

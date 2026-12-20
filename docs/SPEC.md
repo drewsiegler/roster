@@ -250,6 +250,14 @@ CREATE TABLE draft (
   kind     TEXT PRIMARY KEY,                  -- always "log"
   contents TEXT NOT NULL                      -- JSON
 );
+
+-- Records Drew said aren't the same, so Find Duplicates… doesn't offer them together again (M6)
+CREATE TABLE notDuplicate (
+  firstId  TEXT NOT NULL REFERENCES record(id) ON DELETE CASCADE,
+  secondId TEXT NOT NULL REFERENCES record(id) ON DELETE CASCADE,
+  PRIMARY KEY (firstId, secondId),
+  CHECK (firstId < secondId)
+);
 ```
 
 **Full-text search.** An FTS5 table `searchIndex` covers:
@@ -477,6 +485,36 @@ A sheet for logging an interaction from anywhere in the app.
 - **Recently Touched.** Records edited or contacted in the last 14 days, newest first.
 - None of them has anything from the Archive. They catch up when the day changes.
 
+### Merging records (M6)
+Only Drew starts a merge. Nothing is ever merged automatically, by an import or anything else.
+- **Merge…** (Records menu and right-click) works on 2 to 10 selected records of one kind. Records in the Archive have to be restored first.
+- The sheet asks which record to keep. It starts on the one with the most filled in, or the oldest if that's a tie. It lists only the fields where they disagree, each with a pop-up that starts on the kept record's value, and says what comes along and that the others go to the Archive.
+- What happens to everything:
+
+  | | |
+  |---|---|
+  | A field only one of them has | is filled in |
+  | Name, email, phone, website or address that wasn't chosen | goes into the notes, under "Also known as" or "Other contact info" |
+  | Any other value that wasn't chosen | stays on the record in the Archive |
+  | Notes | are joined, the kept record's first. The same text isn't repeated |
+  | Tags, several-choice columns | all of them |
+  | Checkboxes | ticked if any was |
+  | Links | move. Two that would read the same become one, with blanks filled in, and a second role goes in the link's note |
+  | A link between the merged records | goes away, and the sheet says so |
+  | Log entries | move. One they were both in lists the person once |
+  | Stances | move with their whole history, and the latest one is current. An exact repeat is kept once |
+  | Links to wiki notes | move |
+  | "Added" date | the earliest |
+
+- The others go to the Archive with their own fields, so a wrong merge can still be looked up.
+- Merging issues moves everyone's stances to the kept one, and the stance columns, sorts and filters follow.
+- ⌘Z undoes a merge in one step, until Roster locks.
+
+**Find Duplicates…** (Records menu) lists groups of one kind that may be the same, the surest first, and says why: the same email; the same phone number, however it's typed; the same name, also as "Lee, Jordan", ignoring accents, capitals and punctuation; or, for people, a similar name (the same last name, and one first name starts the other, or only a middle name differs), offered two at a time.
+- Emails and phones under "Other contact info" in the notes count too, so a third source still matches after two have been merged. An email or phone shared by more than 10 records doesn't count, since it's an office's main line or a family's address. Nicknames like Bob and Robert aren't matched. The Archive is left out.
+- **Merge…** opens the Merge sheet for a group, and comes back to the list after. **Not the Same** is remembered, and ⌘Z undoes it.
+- It only makes a list. Nothing changes until Drew merges a group or says it isn't the same.
+
 ### Keyboard shortcuts
 
 | Keys | Action |
@@ -540,18 +578,20 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
      - tags (comma-separated)
      - **a linked record**, which finds or creates records of a chosen kind and links them with a chosen link type (for example, an "Organization" column becomes orgs linked as "member of")
      - ignore
-  3. Preview, with duplicate detection: email match first, then an exact name match within the kind. Each duplicate row offers Create, Merge or Skip.
+  3. Preview, with duplicate detection: email match first, then an exact name match within the kind. A row that looks like an existing record offers Create or Skip. An import only adds records: it never merges or changes one that's there. Drew merges afterwards, with Find Duplicates… (§5).
   4. Import, all in one transaction.
 
 **Exports**
 - CSV of the current table view, respecting its columns and filter.
 - JSON of the whole database.
 - vCard (nice-to-have, M8; see below).
+- ⌘Z right after an import deletes the records it made, for good and not into the Archive.
 - Every export is plaintext, so each one needs Touch ID and shows a warning (§3).
 
-**vCard import and export** *(nice-to-have, M8)*
+**vCard import** *(M6)* **and export** *(nice-to-have, M8)*
 
 *Import* (File → Import vCards…, or drop `.vcf` files on the window)
+- Roster reads vCards itself. Apple's reader stops at the first damaged card without saying so and drops the categories. A damaged card is skipped and counted, and never stops the others.
 - Reads `.vcf` files holding one contact or many, in vCard 3.0 or 4.0.
 - An export from Contacts.app works (select contacts, then File → Export → Export vCard…). That means Roster never needs permission to read Drew's address book.
 - Field mapping:
@@ -566,7 +606,7 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
   | NOTE | added to notes |
   | PHOTO, BDAY, everything else | ignored |
 
-- Preview and duplicate handling work the same as CSV: match on email, then exact name, with Create, Merge or Skip for each row.
+- Preview and duplicate handling work the same as CSV: match on email, then exact name, with Create or Skip for each row.
 
 *Export* (File → Export vCards…, for the selected people or the current People view)
 - Writes one `.vcf` file in vCard 3.0, which works best with Contacts and phones.
@@ -680,11 +720,17 @@ Each milestone ends with its acceptance criteria demonstrated, `swift test` pass
   - A stance change shows up in the history.
   - Dragging in the Spectrum view creates a new stance dated today.
 
-### M6: Obsidian and import/export
-- [ ] Vault picker and bookmark; wiki link picker; opening `obsidian://` links
+### M6: Merging, import/export and Obsidian
+Plan: `docs/plans/2026-12-20-m6-merge-import-obsidian.md`.
+- [ ] Merging 2 to 10 records, with one undo step (§5)
+- [ ] Find Duplicates…, with Not the Same remembered
 - [ ] CSV import with column mapping, duplicate handling and linked-record columns
+- [ ] vCard import (moved up from M8)
 - [ ] CSV and JSON export
+- [ ] Vault picker and bookmark; wiki link picker; opening `obsidian://` links
 - **Accept:**
+  - Two people from different sources, each with part of the information, merge into one with nothing lost, and ⌘Z brings both back.
+  - Find Duplicates… finds them by email, phone or name, and nothing is merged unless Drew merges it.
   - A messy sample CSV (with a BOM, quotes, line breaks inside fields and an Organization column) imports as people linked to orgs.
   - Clicking a linked note opens it in Obsidian. Renaming that note in the vault makes the link show as broken, with "Relink…".
 
@@ -693,12 +739,10 @@ Each milestone ends with its acceptance criteria demonstrated, `swift test` pass
 - [ ] Every action available from a menu
 - [ ] VoiceOver pass, performance pass, Settings complete
 
-### M8: vCard import and export (nice-to-have, after v1)
-- [ ] vCard import with the field mapping, org linking and duplicate handling described in §7
+### M8: vCard export (nice-to-have, after v1)
+vCard import moved up to M6.
 - [ ] vCard export of selected people, with the notes checkbox
-- [ ] Importing by dropping `.vcf` files on the window
 - **Accept:**
-  - A multi-contact `.vcf` exported from Contacts.app imports correctly: orgs are created and linked, extra emails go into notes, and duplicates are offered for merging.
   - An exported `.vcf` opens in Contacts.app with the right name, email, phone, address, org and title. It contains no notes unless the checkbox was ticked.
   - No Contacts permission prompt appears at any point, and no new entitlement was added.
 
@@ -761,5 +805,15 @@ Each milestone ends with its acceptance criteria demonstrated, `swift test` pass
 29. **The Spectrum opens in the middle of the window,** where five columns of names fit. The detail column is too narrow for it.
 30. **A stance can be deleted from the history,** after a question. Changing one still always adds a new one.
 31. **Stances can't be dated after today,** like log entries.
+
+**Decided 2026-12-20** (with the M6 plan)
+
+32. **Merging is new, and only Drew starts one.** Find Duplicates… lists look-alikes. Nothing is ever merged automatically, so the Merge choice during an import is gone: each row is created or skipped.
+33. **After a merge, the leftover records go to the Archive** with their own fields, so a wrong merge can still be looked up weeks later.
+34. **vCard import moves up from M8** to M6, right after CSV. vCard export stays in M8.
+35. **Roster reads vCards itself,** instead of Apple's `CNContactVCardSerialization`.
+36. **The Obsidian part comes last in M6,** because getting people in matters more.
+37. **A small new table, `notDuplicate`,** remembers what Drew said isn't the same.
+38. **⌘Z after an import deletes the records it made,** for good and not into the Archive.
 
 Nothing is open right now.
