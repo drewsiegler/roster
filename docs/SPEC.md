@@ -241,8 +241,14 @@ CREATE TABLE wikiLink (
 
 -- How each list's columns are arranged. It's here and not in UserDefaults because column names can be private
 CREATE TABLE tableLayout (
-  list   TEXT PRIMARY KEY,                    -- a record kind, "archive" or "tag"
+  list   TEXT PRIMARY KEY,                    -- a record kind, "followUps", "goingCold", "recent", "archive" or "tag"
   layout TEXT NOT NULL                        -- JSON: columns in order, with widths and which ones show, and the sort
+);
+
+-- What's half-written in Quick Log when Roster locks. It has one row at most, and saving or canceling empties it
+CREATE TABLE draft (
+  kind     TEXT PRIMARY KEY,                  -- always "log"
+  contents TEXT NOT NULL                      -- JSON
 );
 ```
 
@@ -261,7 +267,7 @@ Triggers keep it current. A helper table, `searchEntry`, gives each indexed item
 - every other column that points to another table, so deleting doesn't read whole tables
 
 **Derived values.** These are computed by queries or views, never stored:
-- `lastContactAt` is the latest `interaction.occurredAt` among the interactions a record took part in.
+- `lastContactAt` is the latest `interaction.occurredAt` among the interactions a record took part in, not counting the type "Note". Writing a note about someone isn't talking to them.
 - `currentStance(record, issue)` is the latest `stance` row, ordered by (`recordedOn`, `createdAt`). With no row, the stance is "Unknown".
 - `isOverdue` is true when `followUpOn` is before today.
 
@@ -330,8 +336,8 @@ The main window is a three-column `NavigationSplitView`.
 - **Records:** People, Orgs, Campaigns, Events, Places, Issues, each with a count.
 - **Lists:**
   - Follow-ups, with a badge showing the overdue count
-  - Going cold
-  - Recently touched
+  - Going Cold
+  - Recently Touched
   - Archive
 - **Tags**
 
@@ -344,27 +350,28 @@ This column is the spreadsheet.
   - Last contact, Follow-up, Engagement and Tags
   - every custom field
   - optional "Stance: ‹issue›" columns, picked from the column menu
-- **Sorting and layout.** Any column can be sorted. For orgs, Engagement sorts from Lead adversary to Core partner, with orgs that have no level between the two sides. Which columns show, their order and their widths are remembered per kind, in the encrypted database. The Archive has a layout of its own, and all tags share one.
+- **Sorting and layout.** Any column can be sorted. For orgs, Engagement sorts from Lead adversary to Core partner, with orgs that have no level between the two sides. Which columns show, their order and their widths are remembered per kind, in the encrypted database. The Archive and each smart list have a layout of their own, and all tags share one. In Last Contact, never contacted sorts as the longest ago.
 - **Editing in place.**
   - Return or a double-click edits a text cell.
   - Tab moves to the next cell, and Esc cancels.
   - Choice, date and tag cells open pickers.
   - While a cell is being edited, rows stay where they are.
-- **Undo.** ⌘Z undoes edits, engagement, tag and link changes, and archiving. Locking empties the undo history, and so does deleting forever.
+- **Undo.** ⌘Z undoes edits, engagement, tag and link changes, archiving, log entries and follow-ups. Locking empties the undo history, and so does deleting forever.
 - **Filter bar** above the table:
   - text search (FTS)
   - tag
   - engagement at or above a level
   - for orgs, opposition at or above a level ("Adversary or stronger")
   - stance on an issue
-  - has an overdue follow-up
-  - include archived
+  - has an overdue follow-up (also in the View menu)
+  - include archived (also in the View menu)
 - **Bulk actions** for the selected rows, in the context menu and the Records menu:
   - Add tag
   - Link to… If some are already linked that way, they stay as they are and the rest are linked.
   - Set engagement (for orgs, the menu lists both ladders)
   - Set stance on issue…
   - Log interaction with selected
+  - Set Follow-up…, and Follow-up Done
   - Archive
 - **Status and dates** are also in the Records menu (Set Status…, Set Dates…), because macOS skips those controls in the detail column when Tab is pressed, unless Keyboard Navigation is on in System Settings.
 - **Empty state.** It teaches the three main shortcuts (⌘N, ⌘L, ⌘K).
@@ -374,7 +381,8 @@ This column is the spreadsheet.
   - name and kind icon
   - engagement chip; adversarial levels use their own color and always show the level's name
   - follow-up chip, red when overdue
-  - last contact
+  - last contact, or "Never contacted" for people and orgs
+- **Follow-up.** Its date, its note and **Done**. Without one, **Set Follow-up…**.
 - **Fields.** Built-in and custom fields, edited in place.
 - **Links.**
   - Grouped by label as read from this record, for example "member of: Tenants United (co-chair)".
@@ -389,7 +397,11 @@ This column is the spreadsheet.
     - an inline "Create '‹text›' as new person/org/…"
   - Right-clicking a link offers Edit Link… (role, dates, note, current) and Remove Link. Records → Edit Links… does the same from the keyboard.
 - **Stances** (people and orgs). One row per issue showing the current level. A disclosure shows its history. **+ Stance** adds one.
-- **Activity.** Interactions, newest first. **+ Log** opens Quick Log with this record filled in.
+- **Activity.** Interactions, newest first.
+  - Each shows its summary, date, type and who else was there. The first 20 show, and Show All.
+  - Clicking one opens its notes below it. Clicking a name opens that record.
+  - **+ Log** opens Quick Log with this record filled in.
+  - Right-clicking one offers Edit Entry… and Delete Entry…. Deleting asks first, because it goes from everyone who was in it. Records → Edit Activity… does the same from the keyboard.
 - **Wiki.** Linked Obsidian notes. Clicking one opens it in Obsidian, and broken links are flagged with a "Relink…" button.
 - **Notes.** Free text.
 - **Kind-specific detail:**
@@ -399,12 +411,13 @@ This column is the spreadsheet.
 ### Quick Log (⌘L)
 A sheet for logging an interaction from anywhere in the app.
 
-- Summary (focused first), type (defaults to 1:1), date and time (defaults to now).
-- A participants token field, with type-ahead over all records. The current selection is filled in.
+- Summary (focused first), type (defaults to 1:1), date and time (defaults to now). A blank summary is saved as the type's name. The date can't be after today, since follow-ups are for the future.
+- A participants token field, with type-ahead over all records. The current selection is filled in. Typing a name that isn't in Roster offers to create the record, and it's created only when the entry is saved.
 - Body text.
-- "Set follow-up," with a date and note, applied to some or all participants.
+- "Set a follow-up," with a date and note, applied to some or all participants. It starts with every person ticked, or everyone if there are no people. If someone already has a follow-up, their row says which date it replaces.
 - When an event record is a participant, a checkbox: "Add people as attendees" (creates `attended` links).
-- ⌘Return saves.
+- ⌘Return saves. Canceling asks first only if something was typed.
+- If Roster locks or quits first, what was typed is kept (after Done, the follow-up's note too) in the encrypted database, and Quick Log opens with it at the next unlock.
 
 ### Jump / Link palette (⌘K)
 - Fuzzy search for any record by name, or by the start of an email address. Archived records are found too.
@@ -419,9 +432,10 @@ A sheet for logging an interaction from anywhere in the app.
 - It uses a diverging color scale and always shows text labels, so meaning never depends on color alone.
 
 ### Smart lists
-- **Follow-ups.** Records with `followUpOn` today or within the next 7 days, plus everything overdue, soonest first. "Done" clears the follow-up and offers to log an interaction.
-- **Going cold.** People at Volunteer or above (adjustable) with no interaction in 90 days (adjustable), or none ever.
-- **Recently touched.** Records edited or contacted in the last 14 days.
+- **Follow-ups.** Records with `followUpOn` today or within the next 7 days, plus everything overdue, soonest first. "Done" clears the date and the note, then opens Quick Log with that record filled in and the note as the summary. Its other button says **Don't Log**. With several records selected, Done only clears them.
+- **Going Cold.** People at Volunteer or above (adjustable) with no contact in 90 days (adjustable), or none ever, longest ago first.
+- **Recently Touched.** Records edited or contacted in the last 14 days, newest first.
+- None of them has anything from the Archive. They catch up when the day changes.
 
 ### Keyboard shortcuts
 
@@ -689,5 +703,13 @@ Each milestone ends with its acceptance criteria demonstrated, `swift test` pass
 17. **Links can be edited and removed,** and ⌘Z undoes it.
 18. **Built-in link types** can be renamed and hidden, but never deleted.
 19. **The same current link can't be added twice.**
+
+**Decided 2026-12-19, with the logging plan**
+
+20. **A half-written log entry survives locking,** in the encrypted database.
+21. **A "Note" doesn't count as contact.**
+22. **Log entries can't be dated after today.**
+23. **Log entries can be edited and deleted.** Deleting asks first, and ⌘Z undoes all three.
+24. **Quick Log can add someone new,** once the entry is saved.
 
 Nothing is open right now.

@@ -192,9 +192,14 @@ How they work:
 - **Deleted words can stay in FTS5's index** even when no search finds them, and `optimize` doesn't remove them all. `SearchIndex.deleteInBulk` rebuilds the index. `SearchTests` looks for the words in the index's own storage; do the same for any new way to delete.
 - **Rows move when an edit is saved.** A row number from a click is only good until the open cell closes. Look up the record's ID first.
 - **The test app is never in front.** There, macOS ignores clicks, popover fades never end, and undo groups don't close by themselves. Set `groupsByEvent = false` on a test's undo manager.
+- **Last contact is worked out from the log on each read, never stored.** In SQL it took 700 ms for 10,000 people. `LastContact.all` reads the log once and matches it up in memory, in about 36 ms. Lists ask for it only while they show or need it (`RecordQuery.readsLog`).
+- **"Today" is `RecordsModel.today`,** the Mac's local day. It moves at midnight, on waking and in a new time zone, and `upToDate(_:)` moves the list's query with it. Don't compare a follow-up with `Date.now`.
+- **An alert on a window waits behind its sheet** until the sheet closes, and what was typed is gone by then. `SheetView` gives every sheet its own with `showsProblems(of:)`.
+- **Put `.focused` on the text field itself, never on a row around it.** A date picker in the row would count as that field, and saving the first part that's typed would take the cursor out of it.
 - **macOS keeps closed sheets in memory,** with whatever their views hold, and `onDisappear` isn't always called. A sheet that holds many names or typed text gets a `forget()`, and `RecordsModel.sheet` calls it when the sheet closes. Put anything a Settings tab shows in a model that `RecordsModel.close()` empties.
-- **Tab skips checkboxes** unless Keyboard Navigation is on in System Settings. Use `KeyboardToggle` for any checkbox, or give what it does a menu item or a shortcut.
+- **Tab skips checkboxes and pop-up menus** unless Keyboard Navigation is on in System Settings. Use `KeyboardToggle` and `KeyboardPicker`, or give what they do a menu item or a shortcut. To move the cursor on Return, use `CursorMover`: `selectNextKeyView` does nothing while a text field has the cursor.
 - **SwiftUI tells tests nothing about a window** until something asks for accessibility. `TestWindow` turns it on. A window that isn't in front also ignores Tab outside a text field, so `TestWindow` moves the cursor itself. Wait 50 ms between typing and Return, or the key arrives before SwiftUI has seen the text.
+- **`TestWindow` can't read what's in a table or the sidebar.** Ask the table's controller, or draw the window and look.
 - **Built-in link types are found by `BuiltInLinkType.id`,** never by name, because Drew can rename them. Undo titles and menus never include a link type's name, since Drew can type anything there.
 - **The speed tests fail while something else is building.** Check `uptime` first.
 - **Opening Roster again doesn't restart it.** `open` brings a running copy to the front. Before a hands-on test, ask Drew to quit Roster first, and say what shows that it's the new version.
