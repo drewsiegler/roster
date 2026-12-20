@@ -111,6 +111,8 @@ extension RecordTableController: NSTextFieldDelegate {
 private extension RecordRow {
     /// The Archive and tags mix kinds, so a column may not apply to every row.
     func hasTextCell(_ field: RecordField) -> Bool {
-        field.style(for: kind) == .text && RecordField.fields(for: kind).contains(field)
+        // A note is about a follow-up.
+        if field == .followUpNote, followUpOn == nil { return false }
+        return field.style(for: kind) == .text && RecordField.fields(for: kind).contains(field)
     }
 }

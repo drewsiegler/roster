@@ -29,7 +29,7 @@ struct MenuTests {
         let view = try await items("View")
         let kinds = ["People", "Orgs", "Campaigns", "Events", "Places", "Issues"]
         #expect(kinds.map { shortcut($0, in: view) } == ["⌘1", "⌘2", "⌘3", "⌘4", "⌘5", "⌘6"])
-        #expect(view.contains { $0.title == "Archive" })
+        for list in ["Follow-ups", "Archive"] { #expect(view.contains { $0.title == list }, "\(list)") }
         #expect(shortcut("Back", in: view) == "⌘[" && shortcut("Forward", in: view) == "⌘]")
         #expect(shortcut("Jump to Record…", in: view) == "⌘K")
         #expect(view.contains { $0.title == "Columns" && $0.submenu != nil })
@@ -38,7 +38,7 @@ struct MenuTests {
         #expect(edit.contains { $0.title == "Clear Filters" })
         let records = try await items("Records")
         #expect(records.filter { !$0.isSeparatorItem }.map(\.title)
-            == ["Log Interaction…", "Add Tags…", "Link to…", "Edit Links…", "Edit Activity…", "Set Engagement…", "Set Status…", "Set Dates…", "Archive", "Restore", "Delete Forever…", "Rename Tag…", "Delete Tag…"])
+            == ["Log Interaction…", "Set Follow-up…", "Follow-up Done", "Add Tags…", "Link to…", "Edit Links…", "Edit Activity…", "Set Engagement…", "Set Status…", "Set Dates…", "Archive", "Restore", "Delete Forever…", "Rename Tag…", "Delete Tag…"])
         #expect(shortcut("Log Interaction…", in: records) == "⌘L")
         #expect(shortcut("Archive", in: records) == "⌘\u{8}")
     }

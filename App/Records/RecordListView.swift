@@ -46,6 +46,10 @@ struct EmptyListView: View {
         case .kind(let kind):
             ContentUnavailableView(
                 "No \(kind.plural.lowercased()) yet", systemImage: kind.symbol, description: Text("Press ⌘N to add one, or ⌘K to find any record."))
+        case .followUps:
+            ContentUnavailableView(
+                "Nothing to follow up on", systemImage: "bell",
+                description: Text("Follow-ups that are overdue, or due in the next week, show up here. To add one, select a record and choose Set Follow-up… from the Records menu."))
         case .archive:
             ContentUnavailableView("The Archive is empty", systemImage: "archivebox")
         case .tag:

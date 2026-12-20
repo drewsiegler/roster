@@ -99,7 +99,7 @@ extension RecordsModel {
     }
 
     /// Moves on from rows that are about to go, so the keyboard keeps its place.
-    private func selectRow(after ids: [String]) {
+    func selectRow(after ids: [String]) {
         let leaving = Set(ids)
         guard let last = rows.lastIndex(where: { leaving.contains($0.id) }) else { return selection.subtract(leaving) }
         let next = rows[last...].first { !leaving.contains($0.id) } ?? rows[..<last].last { !leaving.contains($0.id) }

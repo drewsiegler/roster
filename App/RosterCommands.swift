@@ -55,8 +55,11 @@ struct RosterCommands: Commands {
                     .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
             }
             .disabled(!canAct)
-            Button("Archive") { model.records?.section = .archive }
-                .disabled(!canAct)
+            Group {
+                Button("Follow-ups") { model.records?.section = .followUps }
+                Button("Archive") { model.records?.section = .archive }
+            }
+            .disabled(!canAct)
             Divider()
             Button("Jump to Record…") {
                 // Settings may be in front.
@@ -89,6 +92,10 @@ struct RosterCommands: Commands {
             }
                 .keyboardShortcut("l")
                 .disabled(!canAct)
+            Button("Set Follow-up…") { model.records?.askForFollowUp() }
+                .disabled(!canAct || model.records?.canSetFollowUp != true)
+            Button("Follow-up Done") { model.records?.finishFollowUps() }
+                .disabled(!canAct || model.records?.canFinishFollowUp != true)
             Divider()
             Button("Add Tags…") { model.records?.askForTags() }
                 .disabled(!canAct || model.records?.targets.isEmpty != false)

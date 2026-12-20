@@ -97,7 +97,7 @@ struct RecordsModelTests {
         let model = try await openModel()
         model.sort = RecordSort(field: .email, ascending: false)
         model.section = .kind(.org)
-        #expect(model.query == RecordQuery(kind: .org))
+        #expect(model.query == RecordQuery(kind: .org, needsLastContact: true))
         model.sort = RecordSort(field: .category)
         model.section = .kind(.person)
         #expect(model.sort == RecordSort(field: .email, ascending: false))

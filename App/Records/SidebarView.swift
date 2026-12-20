@@ -14,6 +14,10 @@ struct SidebarView: View {
                 }
             }
             Section("Lists") {
+                Label("Follow-ups", systemImage: "bell")
+                    .badge(records.overdueCount)
+                    .help(records.overdueCount == 0 ? "None are overdue" : "\(records.overdueCount.formatted()) overdue")
+                    .tag(RecordsModel.Section.followUps)
                 Label("Archive", systemImage: "archivebox").tag(RecordsModel.Section.archive)
             }
             if !records.tags.isEmpty {

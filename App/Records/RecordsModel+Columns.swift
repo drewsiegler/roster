@@ -7,6 +7,7 @@ extension RecordsModel.Section {
         case .kind(let kind):
             let hidden = RecordField.hiddenAtFirst(for: kind)
             return RecordField.fields(for: kind).filter { !hidden.contains($0) }
+        case .followUps: return [.name, .kind, .followUpOn, .followUpNote, .lastContact]
         case .archive: return [.name, .kind, .category, .tags, .updatedAt, .archivedAt]
         case .tag: return [.name, .kind, .category, .tags, .updatedAt]
         }
@@ -15,8 +16,13 @@ extension RecordsModel.Section {
     private var columns: [RecordField] {
         switch self {
         case .kind(let kind): RecordField.fields(for: kind)
-        case .archive, .tag: shownAtFirst + [.engagement, .email, .phone, .createdAt]
+        case .followUps: shownAtFirst + [.engagement, .tags, .email, .phone, .createdAt]
+        case .archive, .tag: shownAtFirst + [.engagement, .lastContact, .followUpOn, .email, .phone, .createdAt]
         }
+    }
+
+    private var sortAtFirst: RecordSort {
+        self == .followUps ? RecordSort(field: .followUpOn) : RecordSort()
     }
 
     /// Drew's layout, made to fit the columns there are now. Columns that were added later go last, hidden.
@@ -27,7 +33,7 @@ extension RecordsModel.Section {
             .init(id: field.rawValue, width: field.columnWidth, isVisible: saved == nil && shownAtFirst.contains(field))
         }
         var left = columns
-        var layout = TableLayout(columns: [], sort: saved?.sort ?? RecordSort())
+        var layout = TableLayout(columns: [], sort: saved?.sort ?? sortAtFirst)
         for var column in saved?.columns ?? [] {
             guard let index = left.firstIndex(where: { $0.rawValue == column.id }) else { continue }
             column.width = min(max(column.width, 50), 2000)
@@ -36,7 +42,7 @@ extension RecordsModel.Section {
             layout.columns.append(column)
         }
         layout.columns += left.map(column)
-        if !columns.contains(layout.sort.field) { layout.sort = RecordSort() }
+        if !columns.contains(layout.sort.field) { layout.sort = sortAtFirst }
         return layout
     }
 }

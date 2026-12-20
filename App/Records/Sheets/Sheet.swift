@@ -18,6 +18,7 @@ extension RecordsModel {
         case link(Linking)
         case editLinks
         case editLink(RecordLink)
+        case setFollowUp(FollowUpEntry)
         case log(Logging)
         case editActivity
         case deleteEntry(Interaction)
@@ -36,6 +37,7 @@ extension RecordsModel {
             case .link: "link"
             case .editLinks: "edit links"
             case .editLink: "edit link"
+            case .setFollowUp: "set follow-up"
             case .log: "log"
             case .editActivity: "edit activity"
             case .deleteEntry: "delete entry"
@@ -50,6 +52,7 @@ extension RecordsModel.Sheet {
         switch self {
         case .jump(let search): search.forget()
         case .link(let linking): linking.forget()
+        case .setFollowUp(let entry): entry.forget()
         case .log(let logging): logging.forget()
         default: break
         }
@@ -81,6 +84,7 @@ struct SheetView: View {
         case .link(let linking): LinkView(records: records, linking: linking)
         case .editLinks: EditLinksView(records: records)
         case .editLink(let link): EditLinkView(records: records, link: link)
+        case .setFollowUp(let entry): SetFollowUpView(records: records, entry: entry)
         case .log(let logging): LogView(records: records, logging: logging)
         case .editActivity: EditActivityView(records: records)
         case .deleteEntry(let entry):

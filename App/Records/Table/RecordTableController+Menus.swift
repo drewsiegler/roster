@@ -18,6 +18,8 @@ extension RecordTableController: NSMenuDelegate {
 
         func add(_ title: String, _ action: @escaping () -> Void) { menu.addItem(ClosureMenuItem(title: title, action: action)) }
         add(table.selectedRowIndexes.count > 1 ? "Log Interaction with Selected…" : "Log Interaction…") { records.askToLog() }
+        add("Set Follow-up…") { records.askForFollowUp() }
+        if records.canFinishFollowUp { add("Follow-up Done") { records.finishFollowUps() } }
         menu.addItem(.separator())
         add("Add Tags…") { records.askForTags() }
         add("Link to…") { records.askToLink() }

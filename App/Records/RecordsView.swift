@@ -39,6 +39,7 @@ struct RecordsView: View {
     private var title: String {
         switch records.section {
         case .kind(let kind): kind.plural
+        case .followUps: "Follow-ups"
         case .archive: "Archive"
         case .tag: "Tagged Records"
         }

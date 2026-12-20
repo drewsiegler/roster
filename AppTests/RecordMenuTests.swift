@@ -39,7 +39,7 @@ struct RecordMenuTests {
         #expect(controller.table.menu?.delegate === controller)
         #expect(titles(menu(clicking: -1)) == [])
         let first = menu(clicking: 0)
-        #expect(titles(first) == ["Log Interaction…", "Add Tags…", "Link to…", "Set Engagement", "Archive"])
+        #expect(titles(first) == ["Log Interaction…", "Set Follow-up…", "Add Tags…", "Link to…", "Set Engagement", "Archive"])
         #expect(selected == ["A"])
         let levels = try #require(first.item(withTitle: "Set Engagement")?.submenu)
         #expect(titles(levels).first == "None" && titles(levels).contains("Adversarial") && levels.items.count == 12)
@@ -50,7 +50,7 @@ struct RecordMenuTests {
 
         records.section = .archive
         #expect(try await eventually { controller.content.section == .archive && controller.content.rows.count == 1 })
-        #expect(titles(menu(clicking: 0)) == ["Log Interaction…", "Add Tags…", "Link to…", "Set Engagement", "Restore", "Delete Forever…"])
+        #expect(titles(menu(clicking: 0)) == ["Log Interaction…", "Set Follow-up…", "Add Tags…", "Link to…", "Set Engagement", "Restore", "Delete Forever…"])
         window.close()
     }
 

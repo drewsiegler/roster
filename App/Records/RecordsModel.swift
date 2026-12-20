@@ -8,12 +8,13 @@ import RosterKit
 final class RecordsModel {
     /// One line of the sidebar.
     enum Section: Hashable {
-        case kind(RecordKind), archive, tag(String)
+        case kind(RecordKind), followUps, archive, tag(String)
 
         /// Lists that share a sort order and columns. Every tag shares one.
         var list: String {
             switch self {
             case .kind(let kind): kind.rawValue
+            case .followUps: "followUps"
             case .archive: "archive"
             case .tag: "tag"
             }
@@ -43,6 +44,7 @@ final class RecordsModel {
     /// What the rows were found with.
     private(set) var rowsQuery = RecordQuery()
     private(set) var counts: [RecordKind: Int] = [:]
+    private(set) var overdueCount = 0
     private(set) var tags: [TagUse] = []
     private(set) var levels: [RecordKind: [EngagementLevel]] = [:]
     /// The current list's columns and sort order.
@@ -54,7 +56,7 @@ final class RecordsModel {
     /// What's logged about the open record, newest first.
     private(set) var activity: [Interaction] = []
     /// The day it is here, like `2026-12-19`.
-    private(set) var today = Timestamp.day(from: .now)
+    private(set) var today: String
     var history = History()
     /// A record that was just added, until the table starts editing its name.
     var recordToName: String?
@@ -109,10 +111,18 @@ final class RecordsModel {
     @ObservationIgnored private var linksTask: Task<Void, Never>?
     @ObservationIgnored private var activityTask: Task<Void, Never>?
     @ObservationIgnored private var notesTask: Task<Void, Never>?
-    @ObservationIgnored private var sidebarTasks: [Task<Void, Never>] = []
+    @ObservationIgnored private var overdueTask: Task<Void, Never>?
+    /// For the sidebar's tags and counts, and for a new day.
+    @ObservationIgnored private var otherTasks: [Task<Void, Never>] = []
+    @ObservationIgnored private let now: () -> Date
 
-    init(database: AppDatabase) {
+    /// - Parameters:
+    ///   - center: Says when a new day starts. Tests pass their own.
+    ///   - now: Tests pass their own.
+    init(database: AppDatabase, center: NotificationCenter = .default, now: @escaping () -> Date = { .now }) {
         self.database = database
+        self.now = now
+        today = Timestamp.day(from: now())
         records = RecordRepository(database)
         linkRepository = LinkRepository(database)
         interactions = InteractionRepository(database)
@@ -121,15 +131,21 @@ final class RecordsModel {
         tagRepository = TagRepository(database)
         layouts = LayoutRepository(database)
         loadLayout()
-        query.sort = layout.sort
+        query = plainQuery
         attempt(Problem.reading) {
             for kind in [RecordKind.person, .org] { levels[kind] = try records.engagementLevels(for: kind) }
         }
         observeRows()
-        sidebarTasks = [
+        countOverdue()
+        otherTasks = [
             follow(records.observeCounts()) { $0.counts = $1 },
             follow(tagRepository.observeTags()) { $0.tagsChanged($1) },
         ]
+        // If the Mac was asleep at midnight, the first comes when it wakes.
+        for name in [Notification.Name.NSCalendarDayChanged, .NSSystemTimeZoneDidChange, .NSSystemClockDidChange] {
+            let changes = center.notifications(named: name).map { _ in }
+            otherTasks.append(Task { [weak self] in for await _ in changes { self?.checkDay() } })
+        }
         resumeLog()
     }
 
@@ -140,7 +156,7 @@ final class RecordsModel {
         saveLayout()
         keepLogDraft()
         isClosed = true
-        for task in [searchTask, rowsTask, detailTask, linksTask, activityTask, notesTask, layoutTask].compactMap(\.self) + sidebarTasks { task.cancel() }
+        for task in [searchTask, rowsTask, detailTask, linksTask, activityTask, notesTask, layoutTask, overdueTask].compactMap(\.self) + otherTasks { task.cancel() }
         undoManager = nil
         drafts = [:]
         newRecord = nil
@@ -158,6 +174,7 @@ final class RecordsModel {
         rowsSection = nil
         rowsQuery = RecordQuery()
         counts = [:]
+        overdueCount = 0
         tags = []
         problem = nil
         sheet = nil
@@ -187,29 +204,53 @@ final class RecordsModel {
         selection = []
         saveLayout()
         loadLayout()
-        query.sort = layout.sort
         clearFilters()
     }
 
     /// The section's list with nothing filtered.
     private var plainQuery: RecordQuery {
-        switch section {
-        case .kind(let kind): RecordQuery(kind: kind, sort: query.sort)
-        case .archive: RecordQuery(scope: .archivedOnly, sort: query.sort)
-        case .tag(let id): RecordQuery(tagID: id, sort: query.sort)
+        var plain = switch section {
+        case .kind(let kind): RecordQuery(kind: kind)
+        case .followUps: RecordQuery()
+        case .archive: RecordQuery(scope: .archivedOnly)
+        case .tag(let id): RecordQuery(tagID: id)
         }
+        plain.sort = layout.sort
+        return upToDate(plain)
+    }
+
+    /// The same list and filters, for today and the columns that show now.
+    func upToDate(_ query: RecordQuery) -> RecordQuery {
+        var query = query
+        query.smartList = section == .followUps ? .followUps(today: today) : nil
+        if query.overdueOn != nil { query.overdueOn = today }
+        query.needsLastContact = layout.columns.contains { $0.field == .lastContact && $0.isVisible }
+        return query
+    }
+
+    private func checkDay() {
+        let day = Timestamp.day(from: now())
+        guard !isClosed, day != today else { return }
+        today = day
+        countOverdue()
+        query = upToDate(query)
+    }
+
+    private func countOverdue() {
+        overdueTask?.cancel()
+        overdueTask = follow(records.observeOverdueCount(today: today)) { $0.overdueCount = $1 }
     }
 
     var hasFilters: Bool { !searchText.isEmpty || query != plainQuery }
 
     /// How many filters are on, not counting the search.
     var filterCount: Int {
-        [query.tagID != plainQuery.tagID, query.minimumEngagement != nil, query.scope != plainQuery.scope].count(where: \.self)
+        [query.tagID != plainQuery.tagID, query.minimumEngagement != nil, isOnlyOverdue, query.scope != plainQuery.scope].count(where: \.self)
     }
 
     /// True if a filter may be why nothing is showing.
     var hidesMatches: Bool {
-        !query.searchText.isEmpty || query.tagID != plainQuery.tagID || query.minimumEngagement != nil
+        !query.searchText.isEmpty || query.tagID != plainQuery.tagID || query.minimumEngagement != nil || isOnlyOverdue
     }
 
     func clearFilters() {
@@ -291,6 +332,7 @@ final class RecordsModel {
         guard field != .name, let index = layout.columns.firstIndex(where: { $0.field == field }) else { return }
         layout.columns[index].isVisible = isVisible
         layoutChanged()
+        query = upToDate(query)
     }
 
     /// - Parameter columns: The current list's columns, moved or resized. Which ones show doesn't change here.
@@ -353,7 +395,11 @@ final class RecordsModel {
     }
 
     func edit(_ field: RecordField, to value: String?, for ids: [String]) {
-        change("\(field.title) Change") { try records.setText(value, of: field, for: ids) }
+        change(field.changeName) {
+            guard field == .followUpOn else { return try records.setText(value, of: field, for: ids) }
+            // The note goes only when the day does.
+            return if let value { try records.moveFollowUp(to: value, for: ids) } else { try records.setFollowUp(nil, for: ids) }
+        }
     }
 
     func setEngagement(_ rank: Int?, for ids: [String]) {
@@ -521,7 +567,7 @@ final class RecordsModel {
                     if key.field == .tags {
                         registerUndo("Tags Change", for: try tagRepository.setTags(Tag.names(in: text), of: key.recordID))
                     } else if let field = key.field {
-                        registerUndo("\(field.title) Change", for: try records.setText(text, of: field, for: [key.recordID]))
+                        registerUndo(field.changeName, for: try records.setText(text, of: field, for: [key.recordID]))
                     } else {
                         try records.setNotes(text, for: key.recordID)
                     }

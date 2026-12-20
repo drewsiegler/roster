@@ -28,6 +28,14 @@ extension RecordField {
         }
     }
 
+    /// What the Edit menu says after "Undo".
+    var changeName: String {
+        switch self {
+        case .followUpOn, .followUpNote: "Follow-up"
+        default: "\(title) Change"
+        }
+    }
+
     /// A table column's width before Drew changes it.
     var columnWidth: Double {
         switch self {

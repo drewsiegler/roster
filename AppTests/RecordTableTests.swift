@@ -21,6 +21,7 @@ struct RecordTableTests {
         case .kind(let kind): RecordQuery(kind: kind)
         case .archive: RecordQuery(scope: .archivedOnly)
         case .tag(let id): RecordQuery(tagID: id)
+        default: RecordQuery()
         }
         controller.update(.init(rows: try vault.records.rows(query), section: section, columns: section.layout(saved: nil).columns, selection: selection))
         controller.table.layoutSubtreeIfNeeded()

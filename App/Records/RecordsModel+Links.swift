@@ -54,7 +54,8 @@ extension RecordsModel {
         query.searchText = place.searchText
         // The list keeps the order it has now.
         query.sort = sort
-        self.query = query
+        // The day may have changed since.
+        self.query = upToDate(query)
         selection = place.selection
     }
 

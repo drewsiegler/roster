@@ -30,6 +30,8 @@ private struct RecordDetailView: View {
             // Who came is the point of an event.
             if record.kind == .event { LinksSection(records: records) }
             Section {
+                FollowUpRow(records: records, record: record, note: text(.followUpNote), leaveTextField: leaveTextField)
+                    .focused($focus, equals: .field(.followUpNote))
                 ForEach(RecordField.fields(for: record.kind).filter(isShown), id: \.self) { row($0) }
             }
             if record.kind != .event { LinksSection(records: records) }

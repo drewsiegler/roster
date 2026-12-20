@@ -218,7 +218,7 @@ enum FollowUpDay: String, CaseIterable {
     }
 
     /// The day that was typed, like `2026-12-19`.
-    static func read(_ text: String) throws -> String {
+    static func read(_ text: String) throws(Logging.Complaint) -> String {
         guard let date = TypedDate.date(text.trimmingCharacters(in: .whitespaces), isDay: true) else {
             throw Logging.Complaint(text: "Type a day for the follow-up, like \(Self.inAWeek.text()).")
         }

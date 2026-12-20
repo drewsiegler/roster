@@ -19,6 +19,9 @@ extension RecordTableController: NSPopoverDelegate {
         table.scrollRowToVisible(row)
         table.scrollColumnToVisible(column)
         switch style {
+        case .text where field == .followUpNote && record.followUpOn == nil:
+            table.selectRowIndexes([row], byExtendingSelection: false)
+            records?.askForFollowUp()
         case .text:
             edit(field, row: row)
         case .choice:
