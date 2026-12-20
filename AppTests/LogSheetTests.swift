@@ -654,6 +654,22 @@ struct LogSheetTests {
         window.close()
     }
 
+    /// While it closes, the question is still there for a moment. If it showed the message, they'd go away together.
+    @Test func aSheetThatsClosingLeavesTheMessageToTheWindow() async throws {
+        let person = try add(.person, "Sample Person")[0]
+        _ = try vault.interactions.save(LogDraft(details: InteractionDetails(type: .call, occurredAt: "2026-11-02T17:30:45.000Z", summary: "Call"), participants: [.record(person)]))
+        let question = RecordsModel.Sheet.deleteEntry(try #require(try entries(of: person).first))
+        let window = TestWindow(SheetView(sheet: question, records: records))
+        #expect(try await eventually { window.shows("Delete “Call”?") })
+        records.problem = "Sample problem"
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(window.window.attachedSheet == nil && records.problem == "Sample problem")
+        // One that's open does show it.
+        records.sheet = question
+        #expect(try await eventually { window.window.attachedSheet != nil })
+        window.close()
+    }
+
     /// Two quick ⌘Returns can both arrive before the sheet closes.
     @Test func savingTwiceLogsItOnce() async throws {
         let person = try add(.person, "Sample Person")[0]

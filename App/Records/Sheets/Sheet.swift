@@ -79,7 +79,8 @@ struct SheetView: View {
     let sheet: RecordsModel.Sheet
     let records: RecordsModel
 
-    var body: some View { content.showsProblems(of: records) }
+    /// A sheet that's closing leaves a message to the window, or it would take the message down with it.
+    var body: some View { content.showsProblems(of: records, if: records.sheet == sheet) }
 
     @ViewBuilder private var content: some View {
         switch sheet {
