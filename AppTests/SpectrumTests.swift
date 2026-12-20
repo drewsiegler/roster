@@ -239,7 +239,99 @@ struct SpectrumTests {
         let end = try #require(whole.frame(of: "Neutral,"))
         try await whole.drag("Ben", to: CGPoint(x: end.midX, y: end.midY))
         #expect(try records.stanceRepository.current(on: rent) == [ids[0]: .neutral, ids[1]: .neutral])
+        // Nothing here tells the model about undo. The window has to.
+        let undo = try #require(whole.window.undoManager)
+        #expect(undo.undoMenuItemTitle == "Undo Stance")
+        undo.undo()
+        #expect(try records.stanceRepository.current(on: rent) == [ids[0]: .ally, ids[1]: .ally])
         whole.close()
+    }
+
+    @Test func undoWorksOnBothSidesOfTheSpectrum() async throws {
+        window.close()
+        let test = try TestApp(), records = try #require(test.model.records)
+        let ada = try records.records.create(.person, name: "Ada").id, rent = try records.records.create(.issue, name: "Rent").id
+        try records.stanceRepository.set(.ally, on: rent, for: [ada])
+        func open() -> TestWindow { TestWindow(RecordsView(records: records).frame(width: 1300, height: 800).environment(test.model)) }
+        let first = open()
+        #expect(try await eventually { records.rows.map(\.id) == [ada] && records.undoManager === first.window.undoManager })
+        records.undoManager?.groupsByEvent = false
+        records.selection = [ada]
+        records.archiveTargets()
+        records.section = .spectrum(rent)
+        #expect(try await eventually { records.rowsSection == records.section })
+        // What was done before it opened can still be undone in it, and after it.
+        #expect(records.undoManager?.canUndo == true)
+        records.section = .kind(.person)
+        #expect(try await eventually { records.rowsSection == records.section })
+        records.undoManager?.undo()
+        #expect(try await eventually { records.rows.map(\.id) == [ada] })
+
+        // A window that opens on the Spectrum never had a table in it.
+        records.section = .spectrum(rent)
+        first.close()
+        let second = open()
+        #expect(try await eventually { second.shows("Ally, 1") })
+        records.undoManager?.groupsByEvent = false
+        records.setStance(.neutral, on: rent, for: [ada])
+        #expect(second.window.undoManager?.undoMenuItemTitle == "Undo Stance")
+        second.close()
+    }
+
+    /// Return would ask about someone Drew didn't mean to choose.
+    @Test func theSearchFieldKeepsItsKeys() async throws {
+        records.selection = [ben]
+        // The Spectrum takes the keyboard as it opens, and asks again for a moment.
+        try await Task.sleep(for: .milliseconds(200))
+        let field = try #require(window.views(NSTextField.self).first { $0.placeholderString == "Search" || $0.placeholderAttributedString?.string == "Search" })
+        window.window.makeFirstResponder(field)
+        try window.type("b")
+        try await Task.sleep(for: .milliseconds(400))
+        for key in [TestWindow.Key.down, .left, .right, .up, .enter] { try window.press(key) }
+        #expect(records.selection == [ben] && records.sheet == nil)
+        #expect(records.searchText == "b")
+        window.close()
+    }
+
+    /// `WindowTitleTests` says why. A chip keeps its tooltip from screen readers, so this looks for what SwiftUI opens it with.
+    @Test func noChipHasATooltip() async throws {
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(!window.views(NSView.self).flatMap(\.trackingAreas).contains { area in area.owner.map { "\(type(of: $0))".contains("Tooltip") } ?? false })
+        window.close()
+    }
+
+    // MARK: Staying in sight
+
+    @Test func theCursorStaysInSight() async throws {
+        window.close()
+        let narrow = TestWindow(SpectrumView(records: records).frame(width: 340, height: 640))
+        #expect(try await eventually { narrow.frame(of: "Ada").map { $0.minX > 340 } == true })
+        #expect(try await eventually { narrow.window.firstResponder !== narrow.window })
+        try narrow.press(.right)
+        #expect(records.selection == [ben])
+        try narrow.press(.right)
+        #expect(records.selection == [ada])
+        #expect(try await eventually { narrow.frame(of: "Ada").map { $0.minX >= 0 && $0.maxX <= 340 } == true })
+        try narrow.press(.left)
+        #expect(try await eventually { narrow.frame(of: "Ben").map { $0.minX >= 0 && $0.maxX <= 340 } == true })
+        narrow.close()
+    }
+
+    /// Like ⌘K, a link or Back.
+    @Test func whoeverIsOpenedComesIntoSight() async throws {
+        let many = try (10..<70).map { try vault.records.create(.person, name: "Person \($0)").id }
+        try vault.stances.set(.ally, on: rent, for: many)
+        #expect(try await eventually { window.shows("Ally, 62") && window.shows("Person 10") })
+        #expect(!window.shows("Person 69"))
+        records.selection = [many[59]]
+        func isInSight() -> Bool { window.frame(of: "Person 69").map { $0.minY > 160 && $0.maxY < 560 } == true }
+        #expect(try await eventually(isInSight))
+        // And again when Back comes to the Spectrum from somewhere else.
+        records.open(try vault.records.create(.person, name: "Nobody").id)
+        #expect(try await eventually { records.rowsSection == .kind(.person) && !window.shows("Person 69") })
+        records.goBack()
+        #expect(try await eventually { records.selection == [many[59]] && isInSight() })
+        window.close()
     }
 
     // MARK: From the keyboard

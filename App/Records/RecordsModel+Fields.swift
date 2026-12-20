@@ -55,7 +55,7 @@ extension RecordsModel {
         saveDrafts()
         draft.losing = nil
         do {
-            let field = try fieldRepository.save(draft.field, losingChoices: losingChoices)
+            let field = draft.isNew ? try fieldRepository.add(draft.field) : try fieldRepository.save(draft.field, losingChoices: losingChoices)
             fieldsChanged()
             if draft.isNew {
                 setShown(true, field)

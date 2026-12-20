@@ -29,7 +29,6 @@ struct SpectrumChip: View {
         .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary)) }
         .opacity(board.dragged.contains(row.id) ? 0.4 : 1)
         .contentShape(.rect)
-        .help(row.name)
         .gesture(clicks)
         .simultaneousGesture(drag)
         // If macOS takes the mouse away in the middle, `onEnded` never comes.

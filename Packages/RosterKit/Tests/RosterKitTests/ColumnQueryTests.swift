@@ -7,7 +7,7 @@ struct ColumnQueryTests {
     private let test = try! TestDatabase()
 
     private func add(_ name: String, _ type: FieldType, choices: [String] = []) throws -> CustomField {
-        try test.fields.save(CustomField(kind: .person, name: name, type: type, choices: choices.map { .init(name: $0) }))
+        try test.fields.add(CustomField(kind: .person, name: name, type: type, choices: choices.map { .init(name: $0) }))
     }
 
     /// One person for each value, named A, B, C…

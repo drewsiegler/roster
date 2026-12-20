@@ -31,6 +31,7 @@ struct RecordsView: View {
                 .background(ScreenShareProtected(protection: model.protection))
         }
         .showsProblems(of: records, if: records.sheet == nil)
+        .background(WindowUndo(records: records))
     }
 
     @ViewBuilder private var warnings: some View {

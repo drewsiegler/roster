@@ -67,6 +67,5 @@ private struct ChipView: View {
         .padding(.horizontal, 9)
         .padding(.vertical, 3)
         .background(.quaternary.opacity(0.7), in: .capsule)
-        .help(chip.detail ?? "")
     }
 }

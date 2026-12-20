@@ -93,6 +93,19 @@ struct SpectrumBoardTests {
         #expect(records.selection == [unknown[5]])
     }
 
+    /// ⌘K, a link or Back can choose someone else in between.
+    @Test func shiftGoesOnFromWhoeverIsChosenNow() {
+        board.click(unknown[0], .choose)
+        records.selection = [unknown[6]]
+        board.move(.right, isExtending: true)
+        #expect(records.selection == Set(unknown[6...7]))
+        board.move(.right, isExtending: true)
+        #expect(records.selection == Set(unknown[6...8]))
+        records.selection = [unknown[3]]
+        board.click(unknown[5], .extend)
+        #expect(records.selection == Set(unknown[3...5]))
+    }
+
     /// The model keeps the last list's rows until the new ones have been read.
     @Test func nothingShowsUntilItsOwnRowsAreRead() {
         #expect(board.groups.keys.count == 2)

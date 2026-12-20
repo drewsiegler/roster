@@ -21,6 +21,7 @@ struct LinkSheetTests {
         var body: some View {
             RecordTable(records: records).frame(width: 600, height: 300)
                 .sheet(item: $records.sheet) { SheetView(sheet: $0, records: records) }
+                .background(WindowUndo(records: records))
         }
     }
 

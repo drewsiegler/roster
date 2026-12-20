@@ -92,7 +92,7 @@ public enum SampleData {
                 let name = "Sample \(type.rawValue)"
                 let choices = type.hasChoices ? ["North", "East", "South", "West", "Downtown"].map { CustomField.Choice(name: $0) } : []
                 let field = try repository.fields().first { $0.kind == kind && $0.name == name }
-                    ?? repository.save(CustomField(kind: kind, name: name, type: type, choices: choices))
+                    ?? repository.add(CustomField(kind: kind, name: name, type: type, choices: choices))
                 try database.pool.write { db in
                     let insert = try db.makeStatement(sql: "INSERT OR REPLACE INTO fieldValue (recordId, fieldId, value) VALUES (?, ?, ?)")
                     for id in try String.fetchAll(db, sql: "SELECT id FROM record WHERE kind = ?", arguments: [kind]) {

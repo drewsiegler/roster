@@ -7,7 +7,7 @@ struct FieldRepositoryTests {
     private var fields: FieldRepository { test.fields }
 
     private func add(_ name: String, _ type: FieldType = .text, _ kind: RecordKind = .person, choices: [String] = []) throws -> CustomField {
-        try fields.save(CustomField(kind: kind, name: name, type: type, choices: choices.map { .init(name: $0) }))
+        try fields.add(CustomField(kind: kind, name: name, type: type, choices: choices.map { .init(name: $0) }))
     }
 
     private func person(_ name: String = "Sample", _ kind: RecordKind = .person) throws -> String { try test.records.create(kind, name: name).id }
@@ -77,6 +77,11 @@ struct FieldRepositoryTests {
         var field = try add("Moving")
         field.kind = .org
         #expect(throws: FieldError.doesNotApply) { try fields.save(field) }
+        // Nor does changing one that was deleted in the meantime bring it back.
+        field.kind = .person
+        try fields.delete(field.id)
+        #expect(throws: FieldError.doesNotApply) { try fields.save(field) }
+        #expect(try !fields.fields().contains { $0.id == field.id })
     }
 
     @Test func longTextThatBecomesTextLosesNothing() throws {

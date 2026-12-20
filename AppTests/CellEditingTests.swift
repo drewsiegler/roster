@@ -41,6 +41,7 @@ struct CellEditingTests {
         }))
         window.closeCleanly()
         window.makeKeyAndOrderFront(nil)
+        records.undoManager = window.undoManager
     }
 
     // MARK: Helpers

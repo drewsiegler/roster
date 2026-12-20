@@ -16,7 +16,24 @@ public struct FieldRepository: Sendable {
     /// Every kind's columns, in Drew's order.
     public func fields() throws -> [CustomField] { try database.pool.read(Self.fetchFields) }
 
-    /// Adds a column, or changes one that's there.
+    /// Adds a column after the others.
+    ///
+    /// - Returns: The column, with its names tidied.
+    @discardableResult
+    public func add(_ field: CustomField) throws -> CustomField {
+        try database.pool.write { db in
+            let field = try Self.checked(field, replacing: nil, among: try Self.fetchFields(db))
+            try db.execute(
+                sql: """
+                    INSERT INTO fieldDefinition (id, kind, name, type, options, sortOrder)
+                    SELECT ?, ?, ?, ?, ?, ifnull(max(sortOrder), 0) + 1 FROM fieldDefinition
+                    """,
+                arguments: [field.id, field.kind, field.name, field.type.rawValue, try Self.options(field)])
+            return field
+        }
+    }
+
+    /// Changes a column. Throws `doesNotApply` if it's gone.
     ///
     /// - Parameter losingChoices: Takes choices that aren't in it anymore off the records that have them. Otherwise that
     ///   throws `losesChoices`, so Drew can be asked.
@@ -25,25 +42,20 @@ public struct FieldRepository: Sendable {
     public func save(_ field: CustomField, losingChoices: Bool = false) throws -> CustomField {
         try database.pool.write { db in
             let all = try Self.fetchFields(db)
-            let old = all.first { $0.id == field.id }
+            // Settings can delete a column while the main window is still changing it.
+            guard let old = all.first(where: { $0.id == field.id }) else { throw FieldError.doesNotApply }
             let field = try Self.checked(field, replacing: old, among: all)
-            let options = field.type.hasChoices ? String(decoding: try JSONEncoder().encode(field.choices), as: UTF8.self) : nil
-            if let old {
-                try db.execute(
-                    sql: "UPDATE fieldDefinition SET name = ?, type = ?, options = ? WHERE id = ?",
-                    arguments: [field.name, field.type.rawValue, options, field.id])
-                let left = Set(field.choices.map(\.id))
-                try Self.takeOff(old.choices.filter { !left.contains($0.id) }, of: field, isAllowed: losingChoices, db)
-            } else {
-                try db.execute(
-                    sql: """
-                        INSERT INTO fieldDefinition (id, kind, name, type, options, sortOrder)
-                        SELECT ?, ?, ?, ?, ?, ifnull(max(sortOrder), 0) + 1 FROM fieldDefinition
-                        """,
-                    arguments: [field.id, field.kind, field.name, field.type.rawValue, options])
-            }
+            try db.execute(
+                sql: "UPDATE fieldDefinition SET name = ?, type = ?, options = ? WHERE id = ?",
+                arguments: [field.name, field.type.rawValue, try Self.options(field), field.id])
+            let left = Set(field.choices.map(\.id))
+            try Self.takeOff(old.choices.filter { !left.contains($0.id) }, of: field, isAllowed: losingChoices, db)
             return field
         }
+    }
+
+    private static func options(_ field: CustomField) throws -> String? {
+        field.type.hasChoices ? String(decoding: try JSONEncoder().encode(field.choices), as: UTF8.self) : nil
     }
 
     /// Moves a column among its kind's. Does nothing at the ends.

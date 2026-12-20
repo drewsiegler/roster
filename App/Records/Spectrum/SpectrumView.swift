@@ -20,16 +20,17 @@ struct SpectrumView: View {
             SpectrumColumns(records: records, board: board, takeKeyboard: takeKeyboard)
                 // Chosen chips go gray when the arrow keys are somewhere else, like rows in a table.
                 .tint(isFocused ? .accentColor : .gray)
+                // Only here. Around the search field too, this would take the arrows and Return while Drew types in it.
+                .focusable(interactions: .edit)
+                .focused($isFocused)
+                // The chosen chips show it instead.
+                .focusEffectDisabled()
+                .onKeyPress(keys: [.upArrow, .downArrow, .leftArrow, .rightArrow, .return, .escape], phases: [.down, .repeat], action: press)
+                .onCommand(#selector(NSResponder.selectAll(_:)), perform: board.chooseEveryone)
                 .overlay { message }
         }
         .coordinateSpace(.named(SpectrumBoard.space))
         .overlay(alignment: .topLeading) { DraggedChip(records: records, board: board) }
-        .focusable(interactions: .edit)
-        .focused($isFocused)
-        // The chosen chips show it instead.
-        .focusEffectDisabled()
-        .onKeyPress(keys: [.upArrow, .downArrow, .leftArrow, .rightArrow, .return, .escape], phases: [.down, .repeat], action: press)
-        .onCommand(#selector(NSResponder.selectAll(_:)), perform: board.chooseEveryone)
         .task { await placeCursor() }
         .onDisappear { board.stopDragging() }
     }

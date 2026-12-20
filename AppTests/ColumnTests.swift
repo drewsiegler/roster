@@ -147,6 +147,17 @@ struct ColumnTests {
         #expect(records.problem == nil)
     }
 
+    /// Settings can delete it while the main window is still changing it.
+    @Test func savingAColumnThatIsGoneDoesNotBringItBack() throws {
+        let size = try make("Size", .text)
+        let draft = ColumnDraft(size)
+        draft.name = "Height"
+        records.deleteColumn(size.id)
+        #expect(!records.save(draft))
+        #expect(draft.complaint == "That column has changed. Close this and try again.")
+        #expect(records.fields(of: .person).isEmpty)
+    }
+
     @Test func deletingAColumnTakesItOutOfEverything() async throws {
         let hours = try make("Hours", .number), van = try make("Van", .checkbox)
         let alpha = try id("Alpha")

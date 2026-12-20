@@ -234,6 +234,9 @@ final class TestWindow {
 
     func shows(_ text: String) -> Bool { texts.contains { $0.contains(text) } }
 
+    /// What tooltips say. SwiftUI gives a screen reader the same words.
+    var tooltips: [String] { elements(front.contentView).compactMap { ask($0, "accessibilityHelp") as? String }.filter { !$0.isEmpty } }
+
     /// Anything that can be pressed.
     private func button(_ name: String) -> NSObject? {
         let roles: Set<NSAccessibility.Role> = [.button, .link, .checkBox, .radioButton, .popUpButton]

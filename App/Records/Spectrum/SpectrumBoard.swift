@@ -20,7 +20,12 @@ final class SpectrumBoard {
     /// The column they would land in. Nil where letting go does nothing.
     private(set) var target: StanceLevel?
     /// Where the arrow keys go on from.
-    private(set) var cursor: String?
+    private var cursor: String?
+    /// Who to scroll to: whoever was chosen last, here or by ⌘K, a link or Back.
+    var inSight: String? {
+        let chosen = records.selection
+        return chosen == chosenHere ? cursor : chosen.count == 1 ? chosen.first : nil
+    }
 
     /// Where the columns are, and the part of the window they can be seen in.
     @ObservationIgnored var frames: [StanceLevel: CGRect] = [:]
@@ -28,6 +33,8 @@ final class SpectrumBoard {
     @ObservationIgnored var trayWidth: CGFloat = 0
     /// Where ⇧ extends from.
     @ObservationIgnored private var anchor: String?
+    /// What the mouse and the arrow keys chose. If something else is chosen now, `cursor` and `anchor` are out of date.
+    @ObservationIgnored private var chosenHere: Set<String> = []
     /// The column the cursor was in last, to go back to from Unknown.
     @ObservationIgnored private var lastLevel: StanceLevel?
     /// Esc was pressed, so nothing happens until the mouse button is up.
@@ -48,8 +55,7 @@ final class SpectrumBoard {
         switch click {
         case .choose: choose(id)
         case .toggle:
-            records.selection.formSymmetricDifference([id])
-            (cursor, anchor) = (id, id)
+            choose(records.selection.symmetricDifference([id]), cursor: id, anchor: id)
         case .extend: extend(to: id)
         }
     }
@@ -137,7 +143,7 @@ final class SpectrumBoard {
         }
     }
 
-    func chooseEveryone() { records.selection = Set(groups.values.joined().map(\.id)) }
+    func chooseEveryone() { choose(Set(groups.values.joined().map(\.id)), cursor: cursor, anchor: anchor) }
 
     /// How far a move goes in Unknown, where the chips are in rows.
     private func trayStep(_ move: Move) -> Int {
@@ -152,17 +158,20 @@ final class SpectrumBoard {
 
     // MARK: Helpers
 
-    private func choose(_ id: String) {
-        records.selection = [id]
-        (cursor, anchor) = (id, id)
+    private func choose(_ id: String) { choose([id], cursor: id, anchor: id) }
+
+    private func choose(_ ids: Set<String>, cursor: String?, anchor: String?) {
+        (chosenHere, self.cursor, self.anchor) = (ids, cursor, anchor)
+        records.selection = ids
     }
 
     /// Chooses everyone from where ⇧ started. Between columns there's no order, so there it starts again.
     private func extend(to id: String) {
+        let groups = groups
+        if records.selection != chosenHere { anchor = place(in: groups).map { groups[$0.level]![$0.index].id } }
         let group = groups.values.first { $0.contains { $0.id == id } } ?? []
         guard let end = group.firstIndex(where: { $0.id == id }), let anchor, let start = group.firstIndex(where: { $0.id == anchor }) else { return choose(id) }
-        records.selection = Set(group[min(start, end)...max(start, end)].map(\.id))
-        cursor = id
+        choose(Set(group[min(start, end)...max(start, end)].map(\.id)), cursor: id, anchor: anchor)
     }
 
     /// Where the cursor is. If something else changed the selection, it's the first one that's chosen.

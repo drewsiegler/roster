@@ -84,7 +84,6 @@ final class RecordTableController: NSObject {
         table.doubleAction = #selector(doubleClicked)
         table.onReturn = { [weak self] in self?.editSelectedName() }
         table.onWindow = { [weak self] in
-            self?.records?.undoManager = $0?.undoManager
             // Otherwise the search field would have the keyboard when Roster unlocks. It's too early to take it now.
             if $0 != nil { Task { await self?.takeKeyboard() } }
         }

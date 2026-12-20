@@ -11,28 +11,45 @@ struct SpectrumColumns: View {
     private static let narrowest: CGFloat = 104
 
     var body: some View {
-        let groups = board.groups, secondLines = records.rowsSection == records.section ? records.rows.secondLines : [:]
+        let groups = board.groups, inSight = InSight(board.inSight, in: groups), secondLines = records.rowsSection == records.section ? records.rows.secondLines : [:]
         VStack(spacing: 8) {
             GeometryReader { geometry in
-                ScrollView(.horizontal) {
-                    HStack(spacing: 6) {
-                        ForEach(StanceLevel.allCases, id: \.self) { level in
-                            group(level, groups[level] ?? [], secondLines)
-                                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SpectrumBoard.space)) } action: { board.frames[level] = $0 }
+                ScrollViewReader { scroller in
+                    ScrollView(.horizontal) {
+                        HStack(spacing: 6) {
+                            ForEach(StanceLevel.allCases, id: \.self) { level in
+                                group(level, groups[level] ?? [], secondLines, inSight)
+                                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SpectrumBoard.space)) } action: { board.frames[level] = $0 }
+                                    .id(level)
+                            }
                         }
+                        .frame(width: max(geometry.size.width, Self.narrowest * 5 + 24), height: geometry.size.height)
                     }
-                    .frame(width: max(geometry.size.width, Self.narrowest * 5 + 24), height: geometry.size.height)
+                    .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                    .onChange(of: inSight, initial: true) { if let level = inSight?.level { scroller.scrollTo(level) } }
                 }
-                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SpectrumBoard.space)) } action: { board.area = $0 }
-            group(nil, groups[nil] ?? [], secondLines).frame(height: 150)
+            group(nil, groups[nil] ?? [], secondLines, inSight).frame(height: 150)
         }
         .padding(10)
     }
 
-    private func group(_ level: StanceLevel?, _ rows: [RecordRow], _ secondLines: [String: String]) -> some View {
-        SpectrumGroup(records: records, board: board, level: level, rows: rows, secondLines: secondLines, takeKeyboard: takeKeyboard)
+    private func group(_ level: StanceLevel?, _ rows: [RecordRow], _ secondLines: [String: String], _ inSight: InSight?) -> some View {
+        SpectrumGroup(
+            records: records, board: board, level: level, rows: rows, secondLines: secondLines,
+            inSight: inSight?.level == level ? inSight?.id : nil, takeKeyboard: takeKeyboard)
+    }
+
+    /// Who to scroll to, and which column they're in.
+    private struct InSight: Equatable {
+        let id: String
+        let level: StanceLevel?
+
+        init?(_ id: String?, in groups: [StanceLevel?: [RecordRow]]) {
+            guard let id, let group = groups.first(where: { $0.value.contains { $0.id == id } }) else { return nil }
+            (self.id, level) = (id, group.key)
+        }
     }
 }
 
@@ -44,6 +61,8 @@ private struct SpectrumGroup: View {
     let level: StanceLevel?
     let rows: [RecordRow]
     let secondLines: [String: String]
+    /// Who in here to scroll to.
+    let inSight: String?
     let takeKeyboard: () -> Void
 
     private var color: Color { level?.color ?? .secondary }
@@ -56,9 +75,7 @@ private struct SpectrumGroup: View {
                 ScrollView {
                     chips.padding(6)
                 }
-                .onChange(of: board.cursor) { _, id in
-                    if let id, rows.contains(where: { $0.id == id }) { scroller.scrollTo(id) }
-                }
+                .onChange(of: inSight, initial: true) { if let inSight { scroller.scrollTo(inSight) } }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

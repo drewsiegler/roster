@@ -34,7 +34,7 @@ final class TestVault {
 
     /// Adds a column. Nobody has anything in it yet.
     func addColumn(_ name: String, _ type: FieldType = .text, _ kind: RecordKind = .person, choices: [String] = []) throws -> CustomField {
-        try fields.save(CustomField(kind: kind, name: name, type: type, choices: choices.map { .init(name: $0) }))
+        try fields.add(CustomField(kind: kind, name: name, type: type, choices: choices.map { .init(name: $0) }))
     }
 
     /// Makes records last changed on another day.

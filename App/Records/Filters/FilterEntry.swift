@@ -35,7 +35,7 @@ final class FilterEntry {
     var levels: Set<StanceLevel> = []
     var includesUnknown = false
     /// The filters there were when the sheet opened.
-    @ObservationIgnored private let query: RecordQuery
+    @ObservationIgnored private(set) var query: RecordQuery
     @ObservationIgnored private var fields: [CustomField]
 
     /// - Parameter issues: The ones to choose from.
@@ -92,6 +92,8 @@ final class FilterEntry {
     func forget() {
         fields = []
         chosen = []
+        // What's in the search field can be a name.
+        query = RecordQuery()
     }
 }
 

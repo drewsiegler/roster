@@ -218,9 +218,10 @@ struct FieldFilterTests {
     }
 
     @Test func lockingLetsGoOfTheSheet() throws {
+        records.query.searchText = "somebody"
         let entry = try ask()
         entry.chosen = [place.choices[0].id]
         test.model.lock(.menu)
-        #expect(entry.chosen.isEmpty)
+        #expect(entry.chosen.isEmpty && entry.query == RecordQuery())
     }
 }
