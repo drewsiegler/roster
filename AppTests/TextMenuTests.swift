@@ -25,7 +25,7 @@ struct TextMenuTests {
             RecordTable(records: records).frame(width: 500, height: 900)
             DetailView(records: records).frame(width: 340, height: 900)
         }))
-        window.isReleasedWhenClosed = false
+        window.closeCleanly()
         window.makeKeyAndOrderFront(nil)
         #expect(try await eventually { records.rows.count == 1 })
         records.selection = [record.id]

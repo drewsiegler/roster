@@ -12,7 +12,7 @@ struct RecordTableTests {
     init() throws {
         vault = try TestVault()
         window = NSWindow(contentRect: .init(x: 0, y: 0, width: 700, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        window.closeCleanly()
         window.contentView = controller.scrollView
     }
 

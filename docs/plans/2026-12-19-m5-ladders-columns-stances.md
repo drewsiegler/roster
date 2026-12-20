@@ -220,8 +220,8 @@ Tests: LadderTests, FieldRepositoryTests, FieldValueTests, StanceTests, ColumnQu
 - **Stance columns:** picked in Edit Columns…, one for each issue, for people and orgs. Double-clicking one opens a menu of the five.
 - **Filter…** gets Stance: an issue, then any of the five or Unknown.
 
-- [ ] **Step 1: Failing tests** in `StanceSectionTests`: adding, history order, deleting with the question, undo; many at once; the column, its sort with Unknown last, and its menu; the filter; an issue renamed, archived and deleted forever; locking with the sheet open; no issue names in the menu bar; keyboard only.
-- [ ] **Step 2:** FAIL. **Step 3:** Implement. **Step 4:** PASS. **Step 5:** Draw it and look at it. Commit.
+- [x] **Step 1: Failing tests** in `StanceSectionTests`: adding, history order, deleting with the question, undo; many at once; the column, its sort with Unknown last, and its menu; the filter; an issue renamed, archived and deleted forever; locking with the sheet open; no issue names in the menu bar; keyboard only.
+- [x] **Step 2:** FAIL. **Step 3:** Implement. **Step 4:** PASS. **Step 5:** Draw it and look at it. Commit.
 
 ### Task 8: The Spectrum view
 
@@ -232,8 +232,8 @@ Tests: LadderTests, FieldRepositoryTests, FieldValueTests, StanceTests, ColumnQu
 - **Filters:** people or orgs, and a tag.
 - Dragging happens inside the window, with Roster's own gesture.
 
-- [ ] **Step 1: Failing tests** in `SpectrumTests`: everyone is in the right column; dragging one and several; dropping in the same column, on Unknown and outside; undo; the drag pasteboard stays empty; filters; a stance set elsewhere shows up right away; locking in the middle of a drag; keyboard only; VoiceOver names; 1,000 people open in under half a second.
-- [ ] **Step 2:** FAIL. **Step 3:** Implement. **Step 4:** PASS. **Step 5:** Draw it in light and dark and look at it. Commit.
+- [x] **Step 1: Failing tests** in `SpectrumTests`: everyone is in the right column; dragging one and several; dropping in the same column, on Unknown and outside; undo; the drag pasteboard stays empty; filters; a stance set elsewhere shows up right away; locking in the middle of a drag; keyboard only; VoiceOver names; 1,000 people open in under half a second.
+- [x] **Step 2:** FAIL. **Step 3:** Implement. **Step 4:** PASS. **Step 5:** Draw it in light and dark and look at it. Commit.
 
 ### Task 9: Review, docs and the last part
 

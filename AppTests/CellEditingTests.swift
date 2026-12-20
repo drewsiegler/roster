@@ -39,7 +39,7 @@ struct CellEditingTests {
             RecordTable(records: records).frame(width: 900, height: 300)
             TextField("Somewhere else", text: .constant(""))
         }))
-        window.isReleasedWhenClosed = false
+        window.closeCleanly()
         window.makeKeyAndOrderFront(nil)
     }
 

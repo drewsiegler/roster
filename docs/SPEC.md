@@ -268,7 +268,7 @@ Triggers keep it current. A helper table, `searchEntry`, gives each indexed item
 
 **Derived values.** These are computed by queries or views, never stored:
 - `lastContactAt` is the latest `interaction.occurredAt` among the interactions a record took part in, not counting the type "Note". Writing a note about someone isn't talking to them.
-- `currentStance(record, issue)` is the latest `stance` row, ordered by (`recordedOn`, `createdAt`). With no row, the stance is "Unknown".
+- `currentStance(record, issue)` is the latest `stance` row, ordered by (`recordedOn`, `createdAt`). With no row, the stance is "Unknown". It's worked out in memory, which took half the time it did in SQL.
 - `isOverdue` is true when `followUpOn` is before today.
 
 **Deleting.**
@@ -326,6 +326,12 @@ Changing a ladder never changes which level a record is on, except the records o
 | −2 | Active opponent |
 | *(no row)* | Unknown |
 
+- People and orgs have stances, and each is on one issue. Changing one adds to the history and never replaces anything.
+- A stance has a day and an optional note. It can't be dated after today. One with an older date goes into the history, and the newest date stays current.
+- Setting the stance someone already has does nothing, unless there's a note.
+- A stance can be deleted from the history, after a question, to fix a slip. ⌘Z brings it back. Deleting the only one makes it Unknown again, and nothing else does.
+- Issue names are private, like column names: never in the menu bar, a window title or the name of an undo step.
+
 **Links.**
 - The same two records can have several links of different types, but not two current ones that read the same. A past link doesn't count, so someone can rejoin.
 - A link is past when its end date is before today, or when Drew turns off "Current".
@@ -378,7 +384,7 @@ This column is the spreadsheet.
   - the built-in fields that apply to the kind
   - Last contact, Follow-up, Engagement and Tags
   - every column Drew has made. A new one shows at the end right away. The list shows first, and Drew's columns fill in right after.
-  - optional "Stance: ‹issue›" columns, picked from the column menu
+  - optional stance columns for people and orgs, one for each issue. They're picked from the header menu (Stance on an Issue) or in Edit Columns…, and they sort from Active opponent to Active ally or the other way, with Unknown last both ways.
 - **Making columns.** **New Column…** and **Edit Columns…** are in the Records menu and in the menu from right-clicking the header. That header menu also shows and hides columns. View → Columns has only Roster's own, because the menu bar can't be hidden from a screen share.
 - **Sorting and layout.** Any column can be sorted. For orgs, Engagement sorts from Lead adversary to Core partner, with orgs that have no level between the two sides. Which columns show, their order and their widths are remembered per kind, in the encrypted database. The Archive and each smart list have a layout of their own, and all tags share one. In Last Contact, never contacted sorts as the longest ago.
 - **Editing in place.**
@@ -386,13 +392,13 @@ This column is the spreadsheet.
   - Tab moves to the next cell, and Esc cancels.
   - Choice, date and tag cells open pickers, and so do several choices and long text.
   - While a cell is being edited, rows stay where they are.
-- **Undo.** ⌘Z undoes edits (in Drew's columns too), engagement, tag and link changes, archiving, log entries and follow-ups. Changes to the columns themselves aren't undone. In text, deleting is a step of its own, so ⌘Z after it brings back what was deleted. Locking empties the undo history, and so do deleting forever, adding or removing a ladder level, and deleting a column.
+- **Undo.** ⌘Z undoes edits (in Drew's columns too), engagement, stances, tag and link changes, archiving, log entries and follow-ups. Changes to the columns themselves aren't undone. In text, deleting is a step of its own, so ⌘Z after it brings back what was deleted. Locking empties the undo history, and so do deleting forever, adding or removing a ladder level, and deleting a column.
 - **Filter bar** above the table:
   - text search (FTS)
   - tag
   - engagement at or above a level
   - for orgs, opposition at or above a level ("Adversary or stronger")
-  - stance on an issue
+  - stance on an issue, in Filter…: tick any of the five, and Unknown. Each issue has its own filter
   - has an overdue follow-up (also in the View menu)
   - include archived (also in the View menu)
   - **Filter…** (also in the View menu), for Drew's columns, engagement and tags: choose a column, then what it has. Choices and checkboxes filter by value, and any column by blank or not blank. Each column has one filter, and they add up. Each one on Drew's columns shows under the search field, with a button that takes it off. Number and date ranges can come later.
@@ -400,7 +406,7 @@ This column is the spreadsheet.
   - Add tag
   - Link to… If some are already linked that way, they stay as they are and the rest are linked.
   - Set engagement (for orgs, the menu lists both ladders)
-  - Set stance on issue…
+  - Set Stance…: an issue, a level, a day and a note. It starts on the issue that was used last, and says where everyone stands now.
   - Log interaction with selected
   - Set Follow-up…, and Follow-up Done
   - Archive
@@ -427,7 +433,7 @@ This column is the spreadsheet.
     - optional role and dates
     - an inline "Create '‹text›' as new person/org/…"
   - Right-clicking a link offers Edit Link… (role, dates, note, current) and Remove Link. Records → Edit Links… does the same from the keyboard.
-- **Stances** (people and orgs). One row per issue showing the current level. A disclosure shows its history. **+ Stance** adds one.
+- **Stances** (people and orgs). One row per issue with the current level, as a menu that changes it, and since when. A disclosure shows its history. **+ Stance** adds one. Right-clicking one in the history offers Delete from History…, which asks first. Records → Edit Stances… does the same from the keyboard.
 - **Activity.** Interactions, newest first.
   - Each shows its summary, date, type and who else was there. The first 20 show, and Show All.
   - Clicking one opens its notes below it. Clicking a name opens that record.
@@ -436,7 +442,7 @@ This column is the spreadsheet.
 - **Wiki.** Linked Obsidian notes. Clicking one opens it in Obsidian, and broken links are flagged with a "Relink…" button.
 - **Notes.** Free text.
 - **Kind-specific detail:**
-  - Issue records show the Spectrum view in place of the Stances section.
+  - Issue records show how many people and orgs are at each stance, how many are Unknown, and **Open Spectrum**, in place of the Stances section.
   - Event records show attendees prominently.
 
 ### Quick Log (⌘L)
@@ -455,11 +461,14 @@ A sheet for logging an interaction from anywhere in the app.
 - Return opens the record.
 - ⌥Return links it to the selected records, after asking for the link type.
 
-### Spectrum view (on issue records)
-- Five columns, from Active opponent to Active ally, plus an **Unknown** tray. The tray holds records linked to the issue (directly or through an `about` campaign or event) that have no stance yet.
-- People and orgs appear as chips.
-- Dragging a chip to another column records a new stance dated today. The old one stays in the history.
-- Filters: people or orgs, and tag.
+### Spectrum view (for an issue)
+- It takes the table's place in the middle of the window. It opens from **Open Spectrum** in the issue's detail column, from its right-click menu, or with View → Spectrum while the issue is selected. Back returns to the list.
+- Five columns, from Active opponent to Active ally, plus an **Unknown** tray underneath. The tray holds people and orgs with a current link to the issue, or to a campaign or event that's `about` it, and no stance yet. Past links don't count. Archived records are left out.
+- People and orgs appear as chips. Clicking one shows its record on the right. ⌘-click and ⇧-click choose several. Two with the same name get a second line.
+- Dragging a chip to another column records a new stance dated today, and dragging one of several chosen chips moves them all. The old stance stays in the history, and ⌘Z takes the new one back. Dropping on Unknown, outside the columns or where they already are does nothing. Esc cancels.
+- Dragging never uses macOS's drag and drop, which would put names where other apps can read them.
+- From the keyboard, the arrow keys move between chips, ⇧ extends, and Return opens Set Stance… for this issue. Right-clicking a chip offers the five stances too.
+- Filters: people or orgs, tag, and the search field.
 - It uses a diverging color scale and always shows text labels, so meaning never depends on color alone.
 
 ### Smart lists
@@ -749,5 +758,8 @@ Each milestone ends with its acceptance criteria demonstrated, `swift test` pass
 26. **A column's type can't change once it's made,** except between Text and Long Text.
 27. **Deleting a column can't be undone.** It asks first, and clears the undo history.
 28. **Columns filter by value or by blank,** and ranges of numbers and dates can come later.
+29. **The Spectrum opens in the middle of the window,** where five columns of names fit. The detail column is too narrow for it.
+30. **A stance can be deleted from the history,** after a question. Changing one still always adds a new one.
+31. **Stances can't be dated after today,** like log entries.
 
 Nothing is open right now.

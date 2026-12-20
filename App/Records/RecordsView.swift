@@ -14,7 +14,7 @@ struct RecordsView: View {
             // Above the table only. Over the whole window they would cover the top of the sidebar.
             VStack(spacing: 0) {
                 warnings
-                RecordListView(records: records)
+                if let id = records.spectrumIssueID { SpectrumView(records: records).id(id) } else { RecordListView(records: records) }
             }
                 .navigationSplitViewColumnWidth(min: 320, ideal: 720)
                 .navigationTitle(records.section.title)

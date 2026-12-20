@@ -28,7 +28,7 @@ private extension RecordsModel {
     var coldRule: String { "People at \(coldLevel?.name ?? "a level") or above show up here after \(goingCold.days) days without contact." }
 }
 
-private struct NoMatchesView: View {
+struct NoMatchesView: View {
     let records: RecordsModel
 
     var body: some View {
@@ -68,6 +68,10 @@ struct EmptyListView: View {
             ContentUnavailableView("The Archive is empty", systemImage: section.symbol)
         case .tag:
             ContentUnavailableView("No records have this tag", systemImage: section.symbol)
+        case .spectrum:
+            ContentUnavailableView(
+                "Nobody here yet", systemImage: section.symbol,
+                description: Text("People and orgs show up here once they have a stance on this issue or a link to it. Select one in its own list, then choose Set Stance… from the Records menu."))
         }
     }
 }

@@ -6,4 +6,10 @@ public enum SmartList: Hashable, Sendable {
     case goingCold(minimumRank: Int, since: String)
     /// Records changed or contacted since then.
     case recent(since: String)
+    /// People and orgs with a stance on this issue, or with a link that says they belong in its Spectrum.
+    case spectrum(issueID: String, today: String)
+
+    var issueID: String? {
+        if case .spectrum(let id, _) = self { id } else { nil }
+    }
 }

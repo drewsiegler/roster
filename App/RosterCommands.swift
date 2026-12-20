@@ -59,6 +59,8 @@ struct RosterCommands: Commands {
                 Button(section.title) { model.records?.section = section }
             }
             .disabled(!canAct)
+            Button("Spectrum") { model.records?.openSpectrum() }
+                .disabled(!canAct || model.records?.canOpenSpectrum != true)
             Divider()
             Button("Jump to Record…") {
                 // Settings may be in front.

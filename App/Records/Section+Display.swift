@@ -2,7 +2,7 @@ extension RecordsModel.Section {
     /// Lists that Roster fills by itself.
     static let smart: [Self] = [.followUps, .goingCold, .recent]
 
-    /// Never a tag's name. This also shows in the menu bar, which screen-share protection can't hide.
+    /// Never a tag's name or an issue's. This also shows in the menu bar, which screen-share protection can't hide.
     var title: String {
         switch self {
         case .kind(let kind): kind.plural
@@ -11,6 +11,7 @@ extension RecordsModel.Section {
         case .recent: "Recently Touched"
         case .archive: "Archive"
         case .tag: "Tagged Records"
+        case .spectrum: "Spectrum"
         }
     }
 
@@ -22,6 +23,7 @@ extension RecordsModel.Section {
         case .recent: "clock"
         case .archive: "archivebox"
         case .tag: "tag"
+        case .spectrum: "person.2"
         }
     }
 }

@@ -48,6 +48,7 @@ private struct RecordDetailView: View {
             }
             if record.kind != .event { LinksSection(records: records) }
             if record.kind.hasStances { StancesSection(records: records) }
+            if record.kind == .issue { SpectrumSection(records: records) }
             ActivitySection(records: records, recordID: record.id)
             Section("Notes") {
                 TextEditor(text: Binding { records.notes(of: record) } set: { records.draftNotes($0, of: record.id) })

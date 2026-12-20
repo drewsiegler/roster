@@ -52,7 +52,7 @@ struct RestoreModelTests {
         try test.add("Sample Two")
         let window = NSWindow(contentViewController: NSHostingController(
             rootView: VaultView().environment(test.model).frame(width: 1100, height: 600)))
-        window.isReleasedWhenClosed = false
+        window.closeCleanly()
         window.orderFront(nil)
         func find(_ view: NSView?) -> RecordTableView? { view as? RecordTableView ?? view?.subviews.lazy.compactMap(find).first }
         #expect(try await eventually { find(window.contentView)?.numberOfRows == 2 })

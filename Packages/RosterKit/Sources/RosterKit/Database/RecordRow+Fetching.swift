@@ -10,7 +10,7 @@ extension RecordRow {
         """
     static let columnCount = 19
 
-    /// Leaves out the tags and the last contact, which are read for a whole list at once.
+    /// Leaves out the tags, the last contact and the stance, which are read for a whole list at once.
     init(row: Row) {
         id = row[0]
         kind = row[1]

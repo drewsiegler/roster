@@ -5,7 +5,8 @@ import RosterKit
 extension RecordsModel {
     // MARK: Moving between records
 
-    private var here: History.Place {
+    /// Where Drew is now.
+    var here: History.Place {
         History.Place(section: section, query: query, searchText: searchText, selection: selection)
     }
 
@@ -59,8 +60,9 @@ extension RecordsModel {
         selection = place.selection
     }
 
-    /// False if the place's tag is gone, or everything that was selected there.
+    /// False if the place's tag or issue is gone, or everything that was selected there.
     private func isThere(_ place: History.Place) -> Bool {
+        if case .spectrum(let id) = place.section, issue(id) == nil { return false }
         if case .tag(let id) = place.section, !tags.contains(where: { $0.id == id }) { return false }
         if let id = place.query.tagID, !tags.contains(where: { $0.id == id }) { return false }
         return place.selection.isEmpty || place.selection.contains { (try? records.record(id: $0)) != nil }

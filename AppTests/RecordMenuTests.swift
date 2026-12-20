@@ -18,7 +18,7 @@ struct RecordMenuTests {
         records = RecordsModel(database: vault.database)
         records.section = .kind(.org)
         window = NSWindow(contentViewController: NSHostingController(rootView: RecordTable(records: records).frame(width: 900, height: 300)))
-        window.isReleasedWhenClosed = false
+        window.closeCleanly()
         let window = window
         func find(_ view: NSView?) -> RecordTableView? { view as? RecordTableView ?? view?.subviews.lazy.compactMap(find).first }
         #expect(try await eventually { find(window.contentView)?.numberOfRows == 3 })
@@ -51,6 +51,17 @@ struct RecordMenuTests {
         records.section = .archive
         #expect(try await eventually { controller.content.section == .archive && controller.content.rows.count == 1 })
         #expect(titles(menu(clicking: 0)) == ["Log Interaction…", "Set Follow-up…", "Add Tags…", "Link to…", "Set Engagement", "Set Stance…", "Restore", "Delete Forever…"])
+        window.close()
+    }
+
+    @Test func rightClickingAnIssueOpensItsSpectrum() async throws {
+        let rent = try vault.records.create(.issue, name: "Rent").id
+        records.section = .kind(.issue)
+        #expect(try await eventually { controller.content.section == .kind(.issue) && controller.content.rows.count == 1 })
+        let menu = menu(clicking: 0)
+        #expect(titles(menu) == ["Log Interaction…", "Set Follow-up…", "Add Tags…", "Link to…", "Open Spectrum", "Archive"])
+        choose("Open Spectrum", in: menu)
+        #expect(records.section == .spectrum(rent))
         window.close()
     }
 
@@ -211,7 +222,7 @@ struct RecordMenuTests {
         #expect(try vault.records.record(id: records.rows[0].id)?.archivedAt == nil)
         // A sheet on Settings counts too.
         let sheet = NSWindow(contentRect: .init(x: 0, y: 0, width: 100, height: 100), styleMask: .titled, backing: .buffered, defer: false)
-        sheet.isReleasedWhenClosed = false
+        sheet.closeCleanly()
         window.beginSheet(sheet, completionHandler: nil)
         #expect(RosterCommands.isSettings(sheet))
         window.endSheet(sheet)

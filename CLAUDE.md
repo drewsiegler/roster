@@ -58,6 +58,8 @@ App/                     macOS app target: SwiftUI views, lock/onboarding UI, Ap
   Records/               The main window. RecordsModel holds what it shows, and what's typed but not saved
     Table/               The AppKit table: RecordTableController and its extensions
     Columns/             Making and editing Drew's own columns, and editors for their values
+    Stances/             Setting a stance, and its history in the detail column
+    Spectrum/            An issue's Spectrum. SpectrumBoard has the rules for the mouse and the arrow keys
     Filters/             The filter bar, the Filter sheet, and the chips
     Finder/              Finding a record by name as Drew types. The Link sheet and ⌘K use it
     Detail/              The selected record
@@ -174,6 +176,7 @@ How they work:
 - **Touch ID in tests.** `.userPresence` Keychain items prompt the user, so keep them out of automated tests.
 - **Security-scoped bookmarks.** Wrap vault access in `startAccessingSecurityScopedResource()` / `stopAccessingSecurityScopedResource()`. If a bookmark is stale, refresh it.
 - **Screen-share protection.** `sharingType = .none` has to be applied to every window, including Settings and windows created later. Put `ScreenShareProtected` behind the content of every new scene and sheet. Check with `screencapture` on the running app: in Xcode's test runner a window can't go back from `.none`, though in the real app it can. Recheck after macOS updates, because developers have reported it failing on some versions. It doesn't cover the menu bar, which still shows up in captures, so never put record names or other user data in menu bar menus. Window titles show in the Window menu, so they never have a tag's or record's name in them. Pop-up menus, context menus, popovers and suggestion lists are covered, because `ScreenShareProtection` also watches while a menu is open. Use a sheet and not an alert for a question with a name in it, since an alert can be captured for a moment before it's hidden.
+- **macOS offers every window's title to Spotlight,** so it can find windows (27.4, `AppKitWindowTab` in the log). It was turned down 2,951 times out of 2,951 in a Debug build, and only the title, the window's number and a date were in it. There's no setting for it, so the rule about titles above is what keeps names out. `WindowTitleTests` checks it.
 - **Don't call `pool.interrupt()` before closing the database.** It also cancels SQLite's last step of moving the WAL into the main file.
 - **Locking has to cover everything.** That means every window, sheet, popover and the Settings window. Any open import, export or restore sheet is cancelled on lock.
 - **Backups.**
@@ -195,12 +198,16 @@ How they work:
 - **Menu shortcuts beat text editing.** ⌘⌫ reaches the menu before the text view, so `RosterCommands.archive` checks who has the keyboard. Any new shortcut that means something in text needs the same.
 - **Deleted words can stay in FTS5's index** even when no search finds them, and `optimize` doesn't remove them all. `SearchIndex.deleteInBulk` rebuilds the index. `SearchTests` looks for the words in the index's own storage; do the same for any new way to delete.
 - **Rows move when an edit is saved.** A row number from a click is only good until the open cell closes. Look up the record's ID first.
-- **The test app is never in front.** There, macOS ignores clicks, popover fades never end, and undo groups don't close by themselves. Set `groupsByEvent = false` on a test's undo manager.
+- **The test app is never in front.** There, macOS ignores clicks, popover fades never end, and undo groups don't close by themselves. Set `groupsByEvent = false` on a test's undo manager. `TestWindow.clickMouse` and `drag` send real mouse events, and make the views under them take the first click. The fade as a window closes never ends there either, and each one keeps a thread. Once 64 had piled up, macOS couldn't open a file panel and a test stalled for a minute, so every window a test opens calls `closeCleanly()`.
 - **Last contact is worked out from the log on each read, never stored.** In SQL it took 700 ms for 10,000 people. `LastContact.all` reads the log once and matches it up in memory, in about 36 ms. Lists ask for it only while they show or need it (`RecordQuery.readsLog`).
 - **Ladder ranks move.** Adding or removing a level in Settings renumbers the others. Anything that holds a rank outside the database (a filter, a setting, an open sheet, an undo step) has to follow in `RecordsModel.laddersChanged`.
 - **Drew's columns and choices can go away at any time.** Settings can delete one while a cell, a filter, a sheet, a sort or a layout still uses it. Whatever holds a column's or a choice's ID has to follow in `RecordsModel.fieldsChanged`.
 - **Drew's columns load after the rows,** and only the ones that show (`RecordsModel.values`). With 10,000 records, reading three of them and a stance in one go with the list took 188 ms instead of 62. A cell that isn't filled in yet looks blank, so don't take blank to mean empty: read the database.
-- **Sorting 10,000 rows by a slow comparison takes longer than reading them.** In the first try, web addresses with the word-by-word comparison took 148 ms and JSON functions took 170 to 235. Look at `RecordRepository+Queries` and run the speed tests before adding a sort.
+- **The current stance is worked out only in `CurrentStance`.** Lists, filters, stance columns, the detail column and the Spectrum all ask it, so they can't disagree.
+- **The Spectrum is a `RecordsModel.Section`,** so undo, filters, selection and Back work in it as in any list. After a drop, `reloadSpectrum` fixes the rows on screen right away. Without that, the chip jumps back until the list has been read again.
+- **An issue can go away at any time too.** Whatever holds an issue's ID has to follow in `RecordsModel.issuesChanged`.
+- **VoiceOver can't see a SwiftUI `Menu` with a label of its own.** Use a `Picker`.
+- **Sorting 10,000 rows by a slow comparison takes longer than reading them.** In the first try, web addresses with the word-by-word comparison took 148 ms, long text took 153, and JSON functions took 170 to 235. Look at `RecordRepository+Queries` and run the speed tests before adding a sort.
 - **Toggles in a grouped `Form` turn into switches with no name of their own.** Use `.toggleStyle(.checkbox)` in a `LabeledContent`.
 - **A window that's just opening can drop the first `@FocusState` request,** when its fields arrive a moment later. `LadderSettingsView.placeCursor` asks until it takes.
 - **"Today" is `RecordsModel.today`,** the Mac's local day. It moves at midnight, on waking and in a new time zone, and `upToDate(_:)` moves the list's query with it. Don't compare a follow-up with `Date.now`.

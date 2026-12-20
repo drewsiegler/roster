@@ -6,6 +6,7 @@ extension RecordsModel {
     /// What the open list can be filtered by.
     var filterColumns: [(column: FilterEntry.Column, name: String)] {
         var columns: [(column: FilterEntry.Column, name: String)] = []
+        if spectrumIssueID != nil { columns.append((.kind, "Kind")) }
         if !engagementFilters(adversarial: false).isEmpty { columns.append((.engagement, "Engagement")) }
         if canFilterByTag { columns.append((.tag, "Tag")) }
         if canFilterByStance { columns.append((.stance, "Stance")) }
@@ -35,6 +36,8 @@ extension RecordsModel {
 
     func rules(for column: FilterEntry.Column) -> [(value: FilterEntry.Rule, name: String)] {
         switch column {
+        case .kind:
+            return [(.everything, "People and Orgs"), (.kind(.person), RecordKind.person.plural), (.kind(.org), RecordKind.org.plural)]
         case .engagement:
             let levels = engagementFilters(adversarial: false) + engagementFilters(adversarial: true)
             return [(.everything, "Any Engagement")] + levels.map { (.engagement($0.filter), $0.name) }
@@ -56,6 +59,7 @@ extension RecordsModel {
         // The column may have been deleted in Settings.
         guard !isClosed, filterColumns.contains(where: { $0.column == entry.column }) else { return }
         switch entry.column {
+        case .kind: query.kind = if case .kind(let kind) = entry.rule { kind } else { nil }
         case .engagement: query.engagement = if case .engagement(let filter) = entry.rule { filter } else { nil }
         case .tag: query.tagID = if case .tag(let id) = entry.rule { id } else { nil }
         case .stance:

@@ -66,7 +66,7 @@ public struct RecordQuery: Hashable, Sendable {
         if needsLastContact || [.field(.lastContact), .field(.touchedAt)].contains(sort.column) { return true }
         return switch smartList {
         case .goingCold, .recent: true
-        case .followUps, nil: false
+        case .followUps, .spectrum, nil: false
         }
     }
 
@@ -74,5 +74,8 @@ public struct RecordQuery: Hashable, Sendable {
     var readsFields: Bool { !fieldFilters.isEmpty || sort.column.customID != nil }
 
     /// True if stances do.
-    var readsStances: Bool { !stanceFilters.isEmpty || sort.column.issueID != nil }
+    var readsStances: Bool { !issueIDs.isEmpty }
+
+    /// The issues whose stances have to be worked out.
+    var issueIDs: Set<String> { Set(stanceFilters.map(\.issueID) + [sort.column.issueID, smartList?.issueID].compactMap(\.self)) }
 }

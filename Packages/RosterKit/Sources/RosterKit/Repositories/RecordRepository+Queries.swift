@@ -8,12 +8,25 @@ extension RecordRepository {
 
     /// The matching rows now, and again after every change. Ends when Roster locks.
     public func observeRows(_ query: RecordQuery) -> AsyncThrowingStream<[RecordRow], any Error> {
+        database.observe(tables(for: query)) { try Self.fetchRows($0, query) }
+    }
+
+    /// How many are in each column of an issue's Spectrum, now and after every change. Nil is Unknown, and empty columns
+    /// are left out.
+    public func observeStanceCounts(on issueID: String, today: String) -> AsyncThrowingStream<[StanceLevel?: Int], any Error> {
+        let query = RecordQuery(smartList: .spectrum(issueID: issueID, today: today))
+        return database.observe(tables(for: query)) { Dictionary(grouping: try Self.fetchRows($0, query), by: \.stance).mapValues(\.count) }
+    }
+
+    /// Where a change could change the list.
+    private func tables(for query: RecordQuery) -> [String] {
         var tables = ["record", "recordTag", "tag"]
         if !query.searchText.isEmpty { tables += ["searchEntry", "fieldValue", "interaction", "interactionParticipant"] }
         if query.readsLog { tables += ["interaction", "interactionParticipant"] }
         if query.readsFields { tables += ["fieldValue", "fieldDefinition"] }
         if query.readsStances { tables += ["stance"] }
-        return database.observe(tables) { try Self.fetchRows($0, query) }
+        if case .spectrum = query.smartList { tables += ["link"] }
+        return tables
     }
 
     /// Nil if the record is gone.
@@ -41,13 +54,19 @@ extension RecordRepository {
         let fields = query.readsFields ? try FieldRepository.fetchFields(db) : []
         // By issue ID, and then by record ID.
         var stances: [String: [String: StanceLevel]] = [:]
-        for id in Set(query.stanceFilters.map(\.issueID) + [query.sort.column.issueID].compactMap(\.self)) { stances[id] = try CurrentStance.all(db, on: id) }
-        let (sql, arguments) = statement(for: query, lastContact, fields, stances)
+        for id in query.issueIDs { stances[id] = try CurrentStance.all(db, on: id) }
+        var linked: Set<String> = [], here: [String: StanceLevel] = [:]
+        if case .spectrum(let id, let today) = query.smartList {
+            linked = try idsLinked(to: id, today: today, db)
+            here = stances[id] ?? [:]
+        }
+        let (sql, arguments) = statement(for: query, lastContact, fields, stances, linked)
         var rows: [RecordRow] = []
         let cursor = try Row.fetchCursor(db, sql: sql, arguments: arguments)
         while let row = try cursor.next() {
             var record = RecordRow(row: row)
             record.lastContactAt = lastContact[record.id]
+            record.stance = here[record.id]
             rows.append(record)
         }
         try RecordRow.addTags(to: &rows, db)
@@ -79,8 +98,10 @@ extension RecordRepository {
     /// - Parameters:
     ///   - lastContact: By record ID. Only needed for lists that depend on it, like the other two.
     ///   - stances: By issue ID, and then by record ID.
+    ///   - linked: Who belongs in a Spectrum even without a stance.
     private static func statement(
-        for query: RecordQuery, _ lastContact: [String: String], _ fields: [CustomField], _ stances: [String: [String: StanceLevel]]
+        for query: RecordQuery, _ lastContact: [String: String], _ fields: [CustomField], _ stances: [String: [String: StanceLevel]],
+        _ linked: Set<String>
     ) -> (sql: String, arguments: StatementArguments) {
         var conditions: [String] = []
         var arguments: StatementArguments = [:]
@@ -161,6 +182,9 @@ extension RecordRepository {
         case .recent(let since):
             conditions.append("(record.updatedAt >= :since OR record.id IN (SELECT value FROM json_each(:contacted)))")
             arguments += ["since": since, "contacted": contacted(since: since)]
+        case .spectrum(let id, _):
+            conditions.append("record.kind IN ('person', 'org') AND record.id IN (SELECT value FROM json_each(:members))")
+            arguments += ["members": json(Array(linked.union((stances[id] ?? [:]).keys)))]
         case nil: break
         }
         if query.smartList != nil { conditions.append("record.archivedAt IS NULL") }

@@ -29,7 +29,7 @@ struct MenuTests {
         let view = try await items("View")
         let kinds = ["People", "Orgs", "Campaigns", "Events", "Places", "Issues"]
         #expect(kinds.map { shortcut($0, in: view) } == ["⌘1", "⌘2", "⌘3", "⌘4", "⌘5", "⌘6"])
-        for list in ["Follow-ups", "Going Cold", "Recently Touched", "Archive"] { #expect(view.contains { $0.title == list }, "\(list)") }
+        for list in ["Follow-ups", "Going Cold", "Recently Touched", "Archive", "Spectrum"] { #expect(view.contains { $0.title == list }, "\(list)") }
         #expect(shortcut("Back", in: view) == "⌘[" && shortcut("Forward", in: view) == "⌘]")
         #expect(shortcut("Jump to Record…", in: view) == "⌘K")
         for filter in ["Filter…", "Overdue Follow-up", "Include Archived"] { #expect(view.contains { $0.title == filter }, "\(filter)") }
@@ -55,7 +55,7 @@ struct MenuTests {
     }
 
     @Test func recordMenusAreOffWhileLocked() async throws {
-        let titles = ["New Record", "New Record of Any Kind…", "People", "Issues", "Archive"]
+        let titles = ["New Record", "New Record of Any Kind…", "People", "Issues", "Archive", "Spectrum"]
         for item in try await items("Records") where !item.isSeparatorItem { #expect(!item.isEnabled, "\(item.title)") }
         let found = try await (items("File") + items("View")).filter { titles.contains($0.title) }
         #expect(found.count == titles.count)

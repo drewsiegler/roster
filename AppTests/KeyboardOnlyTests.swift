@@ -18,7 +18,7 @@ struct KeyboardOnlyTests {
         let records = RecordsModel(database: vault.database)
         let window = KeyWindow(contentViewController: NSHostingController(
             rootView: RecordListView(records: records).frame(width: 900, height: 400)))
-        window.isReleasedWhenClosed = false
+        window.closeCleanly()
         window.makeKeyAndOrderFront(nil)
         defer { window.close() }
 

@@ -14,10 +14,12 @@ extension RecordsModel {
 
     var canSetStance: Bool { !targets.isEmpty && targets.allSatisfy(\.kind.hasStances) }
 
-    /// - Parameter issueID: The issue it starts with. Nil for the one that was last used.
+    /// - Parameter issueID: The issue it starts with. Nil for the one whose Spectrum is open, or else the one that was
+    ///   last used.
     func askForStance(on issueID: String? = nil) {
         guard !isClosed, canSetStance else { return }
         saveDrafts()
+        let issueID = issueID ?? spectrumIssueID
         let issues = issues.filter { !$0.isArchived || $0.id == issueID }
         let start = issueID ?? lastIssueID ?? (issues.count == 1 ? issues[0].id : nil)
         let repository = stanceRepository
@@ -48,6 +50,7 @@ extension RecordsModel {
 
     /// Records a stance dated today.
     func setStance(_ level: StanceLevel, on issueID: String, for ids: [String]) {
+        guard !isClosed else { return }
         change(Self.stanceChange) { try stanceRepository.set(level, on: issueID, for: ids, day: today) }
         lastIssueID = issueID
     }

@@ -22,7 +22,7 @@ struct DetailViewTests {
         records = RecordsModel(database: vault.database)
         window = KeyWindow(contentViewController: NSHostingController(
             rootView: DetailView(records: records).frame(width: 340, height: 900)))
-        window.isReleasedWhenClosed = false
+        window.closeCleanly()
         window.makeKeyAndOrderFront(nil)
     }
 

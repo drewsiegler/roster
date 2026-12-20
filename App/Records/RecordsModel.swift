@@ -6,9 +6,9 @@ import RosterKit
 @MainActor
 @Observable
 final class RecordsModel {
-    /// One line of the sidebar.
+    /// One line of the sidebar, or an issue's Spectrum, which is opened from the issue.
     enum Section: Hashable {
-        case kind(RecordKind), followUps, goingCold, recent, archive, tag(String)
+        case kind(RecordKind), followUps, goingCold, recent, archive, tag(String), spectrum(String)
 
         /// Lists that share a sort order and columns. Every tag shares one.
         var list: String {
@@ -19,6 +19,7 @@ final class RecordsModel {
             case .recent: "recent"
             case .archive: "archive"
             case .tag: "tag"
+            case .spectrum: "spectrum"
             }
         }
     }
@@ -61,6 +62,8 @@ final class RecordsModel {
     private(set) var stanceLevels: [String: [String: StanceLevel]] = [:]
     /// The open record's, newest first.
     private(set) var stances: [Stance] = []
+    /// How many people and orgs stand where on the open issue. Nil is Unknown. Nothing until they've been counted.
+    private(set) var stanceCounts: [StanceLevel?: Int]?
     /// The issue a stance was last set on.
     @ObservationIgnored var lastIssueID: String?
     /// The current list's columns and sort order.
@@ -141,6 +144,8 @@ final class RecordsModel {
     @ObservationIgnored private var linksTask: Task<Void, Never>?
     /// For the open record's stances.
     @ObservationIgnored private var historyTask: Task<Void, Never>?
+    /// For the open issue's counts.
+    @ObservationIgnored private var countsTask: Task<Void, Never>?
     @ObservationIgnored private var notesTask: Task<Void, Never>?
     @ObservationIgnored private var valuesTask: Task<Void, Never>?
     /// The IDs of Drew's columns that `values` has.
@@ -204,7 +209,7 @@ final class RecordsModel {
         keepLogDraft()
         ladders.close()
         isClosed = true
-        for task in [searchTask, rowsTask, detailTask, linksTask, historyTask, notesTask, valuesTask, stancesTask, layoutTask, overdueTask].compactMap(\.self) + otherTasks { task.cancel() }
+        for task in [searchTask, rowsTask, detailTask, linksTask, historyTask, countsTask, notesTask, valuesTask, stancesTask, layoutTask, overdueTask].compactMap(\.self) + otherTasks { task.cancel() }
         undoManager = nil
         drafts = [:]
         newRecord = nil
@@ -231,6 +236,7 @@ final class RecordsModel {
         issues = []
         stances = []
         stanceLevels = [:]
+        stanceCounts = nil
         lastIssueID = nil
         columnSettings.forget()
         problem = nil
@@ -268,7 +274,7 @@ final class RecordsModel {
     private var plainQuery: RecordQuery {
         var plain = switch section {
         case .kind(let kind): RecordQuery(kind: kind)
-        case .followUps, .goingCold, .recent: RecordQuery()
+        case .followUps, .goingCold, .recent, .spectrum: RecordQuery()
         case .archive: RecordQuery(scope: .archivedOnly)
         case .tag(let id): RecordQuery(tagID: id)
         }
@@ -291,6 +297,7 @@ final class RecordsModel {
         case .followUps: .followUps(today: today)
         case .goingCold: .goingCold(minimumRank: coldLevel?.rank ?? goingCold.minimumRank, since: start(goingCold.days))
         case .recent: .recent(since: start(Self.recentDays))
+        case .spectrum(let id): .spectrum(issueID: id, today: today)
         case .kind, .archive, .tag: nil
         }
     }
@@ -353,6 +360,7 @@ final class RecordsModel {
         if day != today {
             today = day
             countOverdue()
+            countStances()
         }
         query = upToDate(query)
     }
@@ -366,13 +374,13 @@ final class RecordsModel {
 
     /// How many filters are on, not counting the search.
     var filterCount: Int {
-        [query.tagID != plainQuery.tagID, query.engagement != nil, isOnlyOverdue, query.scope != plainQuery.scope].count(where: \.self)
+        [query.kind != plainQuery.kind, query.tagID != plainQuery.tagID, query.engagement != nil, isOnlyOverdue, query.scope != plainQuery.scope].count(where: \.self)
             + query.fieldFilters.count + query.stanceFilters.count
     }
 
     /// True if a filter may be why nothing is showing.
     var hidesMatches: Bool {
-        !query.searchText.isEmpty || query.tagID != plainQuery.tagID || query.engagement != nil || isOnlyOverdue
+        !query.searchText.isEmpty || query.kind != plainQuery.kind || query.tagID != plainQuery.tagID || query.engagement != nil || isOnlyOverdue
             || !query.fieldFilters.isEmpty || !query.stanceFilters.isEmpty
     }
 
@@ -430,12 +438,20 @@ final class RecordsModel {
         historyTask?.cancel()
         reloadDetail()
         notesToUndo = detail.map { ($0.id, $0.notes) }
+        countStances()
         guard let detail else { return }
         // The stream only says that something changed. Reading again means an older value can't overwrite a newer one.
         // This one also hears about the log.
         detailTask = follow(records.observeRecord(id: detail.id)) { model, _ in model.reloadDetail() }
         linksTask = follow(linkRepository.observeLinks(of: detail.id)) { model, _ in model.reloadDetail() }
         historyTask = follow(stanceRepository.observeHistory(of: detail.id)) { model, _ in model.reloadDetail() }
+    }
+
+    private func countStances() {
+        countsTask?.cancel()
+        stanceCounts = nil
+        guard let detail, detail.kind == .issue else { return }
+        countsTask = follow(records.observeStanceCounts(on: detail.id, today: today)) { $0.stanceCounts = $1 }
     }
 
     private func reloadDetail() {
@@ -548,6 +564,7 @@ final class RecordsModel {
     private func issuesChanged(_ issues: [RecordMatch]) {
         let ids = Set(issues.map(\.id)), isOneGone = self.issues.contains { !ids.contains($0.id) }
         self.issues = issues
+        if let id = spectrumIssueID, !ids.contains(id) { section = .kind(.issue) }
         if isOneGone { columnsChanged() }
     }
 
@@ -692,8 +709,25 @@ final class RecordsModel {
         undone = []
         // What's typed came first, so it has to be undone last.
         saveDrafts()
-        attempt(Problem.saving) { registerUndo(name, for: try work()) }
+        attempt(Problem.saving) {
+            let opposite = try work()
+            registerUndo(name, for: opposite)
+            if opposite is StanceChange { reloadSpectrum() }
+        }
         reloadDetail()
+    }
+
+    /// The list is read again a moment later, and until then a chip would jump back to where it was dragged from.
+    private func reloadSpectrum() {
+        guard let id = spectrumIssueID, rowsSection == section else { return }
+        attempt(Problem.reading) {
+            let current = try stanceRepository.current(on: id)
+            rows = rows.map { row in
+                var row = row
+                row.stance = current[row.id]
+                return row
+            }
+        }
     }
 
     private func registerUndo(_ name: String, for change: any UndoableChange) {
@@ -715,6 +749,7 @@ final class RecordsModel {
         attempt(Problem.saving) {
             let opposite = try work(database)
             registerUndo(name, for: opposite)
+            if opposite is StanceChange { reloadSpectrum() }
             reloadDetail()
             notesToUndo = detail.map { ($0.id, $0.notes) }
             // These change several records at once, and Drew may be looking at one of them.

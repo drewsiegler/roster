@@ -40,22 +40,6 @@ public struct StanceRepository: Sendable {
         }
     }
 
-    /// - Parameters:
-    ///   - kind: Only people, or only orgs.
-    ///   - tagID: Only records with this tag.
-    ///   - today: Links that ended before this day don't count.
-    public func spectrum(of issueID: String, kind: RecordKind? = nil, tagID: String? = nil, today: String) throws -> Spectrum {
-        try database.pool.read { try Self.fetchSpectrum($0, of: issueID, kind: kind, tagID: tagID, today: today) }
-    }
-
-    public func observeSpectrum(
-        of issueID: String, kind: RecordKind? = nil, tagID: String? = nil, today: String
-    ) -> AsyncThrowingStream<Spectrum, any Error> {
-        database.observe(["stance", "link", "record", "recordTag", "tag"]) {
-            try Self.fetchSpectrum($0, of: issueID, kind: kind, tagID: tagID, today: today)
-        }
-    }
-
     // MARK: Changing
 
     /// Adds a stance for each record that didn't have it on that day. With a note, it's added either way.
@@ -141,49 +125,6 @@ public struct StanceRepository: Sendable {
                 Stance(id: row[start], recordID: recordID, issue: RecordMatch(row: row), level: $0, note: row[start + 2], recordedOn: row[start + 3], createdAt: row[start + 4])
             }
         }
-    }
-
-    private static func fetchSpectrum(_ db: Database, of issueID: String, kind: RecordKind?, tagID: String?, today: String) throws -> Spectrum {
-        let current = try CurrentStance.all(db, on: issueID)
-        // People and orgs are on either end of a link. Campaigns and events are always the ones that are about something.
-        let linked = try String.fetchSet(
-            db, sql: """
-                WITH now AS MATERIALIZED (SELECT fromId, toId, typeId FROM link WHERE isCurrent = 1 AND (endedOn IS NULL OR endedOn >= :today)),
-                about AS MATERIALIZED (SELECT :issue AS id UNION SELECT fromId FROM now WHERE toId = :issue AND typeId = :about)
-                SELECT fromId FROM now WHERE toId IN about UNION SELECT toId FROM now WHERE fromId IN about
-                """, arguments: ["issue": issueID, "today": today, "about": BuiltInLinkType.about.id])
-
-        var conditions = ["record.kind IN ('person', 'org')", "record.archivedAt IS NULL", "record.id IN (SELECT value FROM json_each(:ids))"]
-        var arguments: StatementArguments = ["ids": RecordRepository.json(Array(linked.union(current.keys)))]
-        if let kind {
-            conditions.append("record.kind = :kind")
-            arguments += ["kind": kind]
-        }
-        if let tagID {
-            conditions.append("record.id IN (SELECT recordId FROM recordTag WHERE tagId = :tag)")
-            arguments += ["tag": tagID]
-        }
-        var found = try Row.fetchAll(
-            db, sql: "SELECT record.id, record.kind, record.name, NULL, 0 FROM record WHERE \(conditions.joined(separator: " AND ")) ORDER BY \(byName)",
-            arguments: arguments).map { RecordMatch(row: $0) }
-        try addDetails(to: &found, db)
-
-        var spectrum = Spectrum()
-        for match in found {
-            if let level = current[match.id] { spectrum.members[level, default: []].append(match) } else { spectrum.unknown.append(match) }
-        }
-        return spectrum
-    }
-
-    /// Only the ones that share a name need something to tell them apart. For everyone, it would take longer than the rest.
-    private static func addDetails(to matches: inout [RecordMatch], _ db: Database) throws {
-        let same = Dictionary(grouping: matches.indices) { matches[$0].name.readsAs }.values.filter { $0.count > 1 }.joined()
-        guard !same.isEmpty else { return }
-        let rows = try Row.fetchAll(
-            db, sql: "SELECT \(RecordMatch.columns(of: "record")) FROM record WHERE id IN (SELECT value FROM json_each(?))",
-            arguments: [RecordRepository.json(same.map { matches[$0].id })])
-        let details = Dictionary(uniqueKeysWithValues: rows.map { RecordMatch(row: $0) }.map { ($0.id, $0.detail) })
-        for index in same { matches[index].detail = details[matches[index].id] ?? nil }
     }
 
     /// Leaves out records that are gone.

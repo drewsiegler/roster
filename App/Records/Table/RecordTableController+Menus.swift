@@ -30,6 +30,7 @@ extension RecordTableController: NSMenuDelegate {
             menu.addItem(item)
         }
         if records.canSetStance { add("Set Stance…") { records.askForStance() } }
+        if records.canOpenSpectrum { add("Open Spectrum") { records.openSpectrum() } }
         menu.addItem(.separator())
         if records.canArchive { add("Archive") { records.archiveTargets() } }
         if records.canRestore { add("Restore") { records.restoreTargets() } }

@@ -11,7 +11,7 @@ extension RecordsModel {
         set { query.overdueOn = newValue ? today : nil }
     }
 
-    var canShowOnlyOverdue: Bool { section != .archive }
+    var canShowOnlyOverdue: Bool { section != .archive && spectrumIssueID == nil }
 
     /// The lists Roster keeps by itself never have anything from the Archive.
     var canIncludeArchived: Bool { section != .archive && query.smartList == nil }

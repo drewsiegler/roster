@@ -19,7 +19,7 @@ struct FilterBarTests {
         for name in ["Alpha", "Beta"] { _ = try vault.records.create(.person, name: name) }
         records = RecordsModel(database: vault.database)
         window = KeyWindow(contentViewController: NSHostingController(rootView: RecordListView(records: records).frame(width: 900, height: 400)))
-        window.isReleasedWhenClosed = false
+        window.closeCleanly()
         window.makeKeyAndOrderFront(nil)
         let records = records
         #expect(try await eventually { records.rows.count == 2 })

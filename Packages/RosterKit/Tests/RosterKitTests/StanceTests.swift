@@ -210,8 +210,13 @@ struct StanceTests {
 
     // MARK: The Spectrum
 
-    private func spectrum(kind: RecordKind? = nil, tag: String? = nil) throws -> Spectrum {
-        try stances.spectrum(of: rent, kind: kind, tagID: tag, today: today)
+    /// Names by where they stand, in the list's order. Nil is Unknown.
+    private func spectrum(kind: RecordKind? = nil, tag: String? = nil, search: String = "") throws -> [StanceLevel?: [String]] {
+        Dictionary(grouping: try test.records.rows(query(kind: kind, tag: tag, search: search)), by: \.stance).mapValues { $0.map(\.name) }
+    }
+
+    private func query(kind: RecordKind? = nil, tag: String? = nil, search: String = "") -> RecordQuery {
+        RecordQuery(kind: kind, searchText: search, tagID: tag, smartList: .spectrum(issueID: rent, today: today))
     }
 
     private func link(_ from: String, _ type: BuiltInLinkType, _ to: String, _ details: LinkDetails = LinkDetails()) throws {
@@ -222,17 +227,17 @@ struct StanceTests {
         try stances.set(.ally, on: rent, for: [ada, org])
         try stances.set(.activeOpponent, on: rent, for: [ben])
         try stances.set(.ally, on: transit, for: [ben])
-        var found = try spectrum()
-        #expect(found.members.mapValues { $0.map(\.name) } == [.ally: ["Ada", "Example Org"], .activeOpponent: ["Ben"]])
-        #expect(found.unknown == [])
-        #expect(try spectrum(kind: .org).members.mapValues { $0.map(\.name) } == [.ally: ["Example Org"]])
+        #expect(try spectrum() == [.ally: ["Ada", "Example Org"], .activeOpponent: ["Ben"]])
+        #expect(try spectrum(kind: .org) == [.ally: ["Example Org"]])
         try test.tags.add(["tenant"], to: [ben])
         let tag = try #require(try test.strings("SELECT id FROM tag").first)
-        #expect(try spectrum(tag: tag).members.mapValues { $0.map(\.name) } == [.activeOpponent: ["Ben"]])
-        #expect(try spectrum(kind: .org, tag: tag).members.isEmpty)
+        #expect(try spectrum(tag: tag) == [.activeOpponent: ["Ben"]])
+        #expect(try spectrum(kind: .org, tag: tag) == [:])
+        #expect(try spectrum(search: "exam") == [.ally: ["Example Org"]])
         try test.records.archive([ben])
-        found = try spectrum()
-        #expect(found.members.keys.sorted() == [.ally])
+        #expect(try spectrum() == [.ally: ["Ada", "Example Org"]])
+        // Nothing else fills it in.
+        #expect(try test.records.rows(RecordQuery()).allSatisfy { $0.stance == nil })
     }
 
     @Test func unknownIsWhoeverIsLinkedWithoutAStance() throws {
@@ -240,7 +245,7 @@ struct StanceTests {
         let direct = try test.records.create(.person, name: "Direct").id, past = try test.records.create(.person, name: "Past").id
         try link(campaign, .about, rent)
         try link(event, .about, rent)
-        #expect(try spectrum().unknown == [])
+        #expect(try spectrum() == [:])
         try link(ada, .attended, event)
         try link(org, .involvedIn, campaign)
         // The other way round: the campaign targets them.
@@ -249,12 +254,12 @@ struct StanceTests {
         try link(past, .relatedTo, rent, LinkDetails(endedOn: "2020-01-01"))
         // Both ways in, and once in the tray.
         try link(ada, .relatedTo, rent)
-        #expect(try spectrum().unknown.map(\.name) == ["Ada", "Ben", "Direct", "Example Org"])
-        #expect(try spectrum(kind: .org).unknown.map(\.name) == ["Example Org"])
+        #expect(try spectrum() == [nil: ["Ada", "Ben", "Direct", "Example Org"]])
+        #expect(try spectrum(kind: .org) == [nil: ["Example Org"]])
         try stances.set(.neutral, on: rent, for: [ada])
-        #expect(try spectrum().unknown.map(\.name) == ["Ben", "Direct", "Example Org"])
+        #expect(try spectrum() == [.neutral: ["Ada"], nil: ["Ben", "Direct", "Example Org"]])
         try test.records.archive([ben])
-        #expect(try spectrum().unknown.map(\.name) == ["Direct", "Example Org"])
+        #expect(try spectrum() == [.neutral: ["Ada"], nil: ["Direct", "Example Org"]])
     }
 
     @Test func linksToOtherThingsDoNotCount() throws {
@@ -265,31 +270,46 @@ struct StanceTests {
         try link(ada, .involvedIn, campaign)
         try link(ben, .involvedIn, other)
         try link(ada, .knows, ben)
-        #expect(try spectrum().unknown == [])
+        #expect(try spectrum() == [:])
     }
 
     /// Two people with one name need something to tell them apart. Nobody else does.
     @Test func sameNamesGetASecondLine() throws {
-        let other = try test.records.create(.person, name: "ada").id
+        let other = try test.records.create(.person, name: "ada").id, third = try test.records.create(.person, name: "Ada").id
+        let fourth = try test.records.create(.org, name: "Ada").id
         _ = try test.records.setText("ada@example.org", of: .email, for: [ada])
         _ = try test.records.setText("ben@example.org", of: .email, for: [ben])
-        try stances.set(.ally, on: rent, for: [ada, ben])
-        try stances.set(.opponent, on: rent, for: [other])
-        let found = try spectrum()
-        #expect(found.members[.ally]?.map(\.detail) == ["ada@example.org", nil])
-        #expect(found.members[.opponent]?.map(\.detail) == [nil])
+        _ = try test.records.setText("Tenants union", of: .category, for: [fourth])
+        try test.tags.add(["tenant", "Renter"], to: [other])
+        let rows = try test.records.rows(RecordQuery())
+        #expect(rows.secondLines == [ada: "ada@example.org", other: "Renter, tenant", fourth: "Tenants union"])
+        #expect(rows.contains { $0.id == third })
+        #expect(rows.filter { $0.kind == .issue }.secondLines == [:])
     }
 
     @Test func theSpectrumHearsAboutEverything() async throws {
-        var seen = stances.observeSpectrum(of: rent, today: today).makeAsyncIterator()
-        #expect(try await seen.next() == Spectrum())
+        var seen = test.records.observeRows(query()).makeAsyncIterator()
+        #expect(try await seen.next() == [])
         try link(ada, .relatedTo, rent)
-        #expect(try await seen.next()?.unknown.map(\.name) == ["Ada"])
+        var rows = try #require(try await seen.next())
+        #expect(rows.map(\.name) == ["Ada"] && rows[0].stance == nil)
         try stances.set(.ally, on: rent, for: [ada])
-        let next = try await seen.next()
-        #expect(next?.members[.ally]?.map(\.name) == ["Ada"] && next?.unknown == [])
+        rows = try #require(try await seen.next())
+        #expect(rows.map(\.name) == ["Ada"] && rows[0].stance == .ally)
         _ = try test.records.setText("Ada B", of: .name, for: [ada])
-        #expect(try await seen.next()?.members[.ally]?.map(\.name) == ["Ada B"])
+        #expect(try await seen.next()?.map(\.name) == ["Ada B"])
+    }
+
+    /// The issue's own counts come from the same list, so they can't say something else.
+    @Test func theCountsKeepUp() async throws {
+        var seen = test.records.observeStanceCounts(on: rent, today: today).makeAsyncIterator()
+        #expect(try await seen.next() == [:])
+        try link(ada, .relatedTo, rent)
+        #expect(try await seen.next() == [nil: 1])
+        try stances.set(.ally, on: rent, for: [ada, ben, org])
+        #expect(try await seen.next() == [.ally: 3])
+        try test.records.archive([ben])
+        #expect(try await seen.next() == [.ally: 2])
     }
 
     @Test func everyReaderAgrees() throws {
@@ -298,8 +318,8 @@ struct StanceTests {
         let issue = try #require(try stances.issues().first { $0.name.hasPrefix("Sample") }).id
         let current = try stances.current(on: issue)
         #expect(current.count > 30 && Set(current.values) == Set(StanceLevel.allCases))
-        let found = try stances.spectrum(of: issue, today: Timestamp.day(from: .now))
-        #expect(found.members.mapValues { Set($0.map(\.id)) } == Dictionary(grouping: current.keys) { current[$0]! }.mapValues(Set.init))
+        let found = try test.records.rows(RecordQuery(smartList: .spectrum(issueID: issue, today: Timestamp.day(from: .now))))
+        #expect(Dictionary(uniqueKeysWithValues: found.compactMap { row in row.stance.map { (row.id, $0) } }) == current)
         for level in StanceLevel.allCases {
             let rows = try test.records.rows(RecordQuery(stanceFilters: [StanceFilter(issueID: issue, levels: [level])]))
             #expect(Set(rows.map(\.id)) == Set(current.filter { $0.value == level }.keys))

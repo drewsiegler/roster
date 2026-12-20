@@ -12,6 +12,8 @@ extension RecordsModel.Section {
         case .recent: return [.name, .kind, .touchedAt, .lastContact, .tags]
         case .archive: return [.name, .kind, .category, .tags, .updatedAt, .archivedAt]
         case .tag: return [.name, .kind, .category, .tags, .updatedAt]
+        // It has no table.
+        case .spectrum: return [.name]
         }
     }
 
@@ -21,6 +23,7 @@ extension RecordsModel.Section {
         case .followUps: shownAtFirst + [.engagement, .tags, .email, .phone, .createdAt]
         case .goingCold: shownAtFirst + [.followUpNote, .tags, .pronouns, .createdAt]
         case .recent: shownAtFirst + [.engagement, .followUpOn, .email, .phone, .createdAt]
+        case .spectrum: shownAtFirst
         case .archive, .tag: shownAtFirst + [.engagement, .lastContact, .followUpOn, .email, .phone, .createdAt]
         }
     }
@@ -33,7 +36,7 @@ extension RecordsModel.Section {
         // Whoever has waited longest is first.
         case .goingCold: RecordSort(field: .lastContact)
         case .recent: RecordSort(field: .touchedAt, ascending: false)
-        case .kind, .archive, .tag: RecordSort()
+        case .kind, .archive, .tag, .spectrum: RecordSort()
         }
     }
 

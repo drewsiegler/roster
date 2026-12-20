@@ -3,6 +3,15 @@ import SwiftUI
 import Testing
 @testable import Roster
 
+extension NSWindow {
+    /// For every window a test opens. The fade as a window closes never ends in an app that isn't in front, and each one
+    /// keeps a thread. After 64 of them, macOS can't open a file panel.
+    func closeCleanly() {
+        isReleasedWhenClosed = false
+        animationBehavior = .none
+    }
+}
+
 /// A real window with a SwiftUI view in it. The test app is never in front, so keys are sent straight to the window, and
 /// buttons are pressed the way VoiceOver presses them.
 @MainActor
@@ -21,7 +30,7 @@ final class TestWindow {
 
     init(_ view: some View) {
         window = KeyWindow(contentViewController: NSHostingController(rootView: view))
-        window.isReleasedWhenClosed = false
+        window.closeCleanly()
         // Otherwise SwiftUI doesn't say what's in the window.
         NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: NSNumber(value: true), with: "AXEnhancedUserInterface")
         window.makeKeyAndOrderFront(nil)
@@ -32,12 +41,14 @@ final class TestWindow {
     // MARK: Keys
 
     enum Key {
-        case up, down, enter, optionReturn, escape, tab, delete, space, commandN, commandZ, commandBracket, commandReturn, commandD, commandR, moveUp, moveDown
+        case up, down, left, right, shiftDown, enter, optionReturn, escape, tab, delete, space, commandN, commandZ, commandBracket, commandReturn, commandD, commandR, moveUp, moveDown
 
         var code: UInt16 {
             switch self {
             case .up, .moveUp: 126
-            case .down, .moveDown: 125
+            case .down, .moveDown, .shiftDown: 125
+            case .left: 123
+            case .right: 124
             case .enter, .optionReturn, .commandReturn: 36
             case .commandD: 2
             case .commandR: 15
@@ -54,7 +65,9 @@ final class TestWindow {
         var characters: String {
             switch self {
             case .up, .moveUp: "\u{F700}"
-            case .down, .moveDown: "\u{F701}"
+            case .down, .moveDown, .shiftDown: "\u{F701}"
+            case .left: "\u{F702}"
+            case .right: "\u{F703}"
             case .enter, .optionReturn, .commandReturn: "\r"
             case .commandD: "d"
             case .commandR: "r"
@@ -70,7 +83,8 @@ final class TestWindow {
 
         var modifiers: NSEvent.ModifierFlags {
             switch self {
-            case .up, .down: [.function, .numericPad]
+            case .up, .down, .left, .right: [.function, .numericPad]
+            case .shiftDown: [.shift, .function, .numericPad]
             case .moveUp, .moveDown: [.command, .option, .function, .numericPad]
             case .optionReturn: .option
             case .commandN, .commandZ, .commandBracket, .commandReturn, .commandD, .commandR: .command
@@ -126,6 +140,65 @@ final class TestWindow {
         return [field.accessibilityLabel(), field.placeholderString, field.placeholderAttributedString?.string].compactMap(\.self).first { !$0.isEmpty }
     }
 
+    /// Does what a menu item like Select All does: the first thing that can, starting at the cursor.
+    func choose(_ action: Selector) throws {
+        var responder = front.firstResponder
+        while let next = responder, !next.responds(to: action) { responder = next.nextResponder }
+        _ = try #require(responder).perform(action, with: nil)
+    }
+
+    // MARK: The mouse
+
+    /// The middle of something that can be pressed, where the mouse would go.
+    func point(_ name: String) throws -> CGPoint {
+        let element = try #require(button(name), "There's no “\(name)” button in \(texts)")
+        let frame = try #require((element.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue)
+        return front.convertPoint(fromScreen: CGPoint(x: frame.midX, y: frame.midY))
+    }
+
+    func mouse(_ type: NSEvent.EventType, at point: CGPoint, _ modifiers: NSEvent.ModifierFlags = []) throws {
+        if type == .leftMouseDown { takeClicks(at: point) }
+        let event = try #require(NSEvent.mouseEvent(
+            with: type, location: point, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: front.windowNumber,
+            context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1))
+        front.sendEvent(event)
+    }
+
+    /// Views ignore a click that would bring their window to the front, and the test app is never in front.
+    private func takeClicks(at point: CGPoint) {
+        let yes: @convention(block) (AnyObject, NSEvent?) -> Bool = { _, _ in true }
+        var view = front.contentView?.superview?.hitTest(point)
+        while let next = view {
+            class_replaceMethod(Swift.type(of: next), #selector(NSView.acceptsFirstMouse(for:)), imp_implementationWithBlock(yes), "B@:@")
+            view = next.superview
+        }
+    }
+
+    /// Presses the mouse on something and lets go.
+    func clickMouse(on name: String, _ modifiers: NSEvent.ModifierFlags = []) async throws {
+        let point = try point(name)
+        try mouse(.leftMouseDown, at: point, modifiers)
+        try mouse(.leftMouseUp, at: point, modifiers)
+        // SwiftUI may wait to see if it's a double click.
+        try await Task.sleep(for: .milliseconds(50))
+    }
+
+    /// Presses the mouse on something and moves it, without letting go.
+    func startDragging(_ name: String, to end: CGPoint) async throws {
+        let start = try point(name)
+        try mouse(.leftMouseDown, at: start)
+        for step in 1...8 {
+            let part = CGFloat(step) / 8
+            try mouse(.leftMouseDragged, at: CGPoint(x: start.x + (end.x - start.x) * part, y: start.y + (end.y - start.y) * part))
+            try await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    func drag(_ name: String, to end: CGPoint) async throws {
+        try await startDragging(name, to: end)
+        try mouse(.leftMouseUp, at: end)
+    }
+
     // MARK: What's showing
 
     /// SwiftUI's accessibility elements only answer when they're asked by name.
@@ -151,6 +224,12 @@ final class TestWindow {
     /// What something is set to, like a pop-up menu.
     func value(_ name: String) -> String? {
         elements(front.contentView).first { self.name($0) == name }.flatMap { ask($0, "accessibilityValue") as? String }
+    }
+
+    /// Where something is in the window.
+    func frame(of name: String) -> CGRect? {
+        elements(front.contentView).first { self.name($0).hasPrefix(name) }
+            .flatMap { ($0.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue }.map(front.convertFromScreen)
     }
 
     func shows(_ text: String) -> Bool { texts.contains { $0.contains(text) } }

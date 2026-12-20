@@ -39,7 +39,7 @@ struct SheetTests {
     /// Asks from a window like Roster's, and returns the sheet.
     private func sheet(_ ask: () -> Void) async throws -> NSWindow {
         let window = KeyWindow(contentViewController: NSHostingController(rootView: Host(records: records)))
-        window.isReleasedWhenClosed = false
+        window.closeCleanly()
         window.makeKeyAndOrderFront(nil)
         ask()
         #expect(try await eventually { window.attachedSheet != nil })

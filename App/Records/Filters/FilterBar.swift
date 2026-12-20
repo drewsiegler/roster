@@ -52,6 +52,14 @@ struct FilterBar: View {
     }
 
     @ViewBuilder private var filters: some View {
+        if records.spectrumIssueID != nil {
+            Picker("Kind", selection: $records.query.kind) {
+                Text("People and Orgs").tag(RecordKind?.none)
+                Divider()
+                ForEach([RecordKind.person, .org], id: \.self) { Text($0.plural).tag(RecordKind?.some($0)) }
+            }
+            .labelsHidden()
+        }
         if records.canFilterByTag {
             Picker("Tag", selection: $records.query.tagID) {
                 Text("Any Tag").tag(String?.none)

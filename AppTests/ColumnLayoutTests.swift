@@ -97,7 +97,7 @@ struct ColumnLayoutTests {
         for name in ["Beta", "Alpha"] { try vault.records.setText("\(name)@example.org", of: .email, for: [vault.records.create(.person, name: name).id]) }
         let records = RecordsModel(database: vault.database)
         let window = NSWindow(contentViewController: NSHostingController(rootView: RecordTable(records: records).frame(width: 900, height: 300)))
-        window.isReleasedWhenClosed = false
+        window.closeCleanly()
         func find(_ view: NSView?) -> RecordTableView? { view as? RecordTableView ?? view?.subviews.lazy.compactMap(find).first }
         #expect(try await eventually { find(window.contentView)?.numberOfRows == 3 })
         return (records, try #require(find(window.contentView)?.delegate as? RecordTableController), window)

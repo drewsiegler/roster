@@ -24,6 +24,8 @@ public struct RecordRow: Identifiable, Hashable, Sendable {
     public var updatedAt: String
     /// In alphabetical order.
     public var tags: [Tag]
+    /// Where they stand on the issue, in its Spectrum. Nil means Unknown there, and every other list leaves it out.
+    public var stance: StanceLevel?
 
     /// When it was last changed or contacted, whichever is later.
     public var touchedAt: String { max(updatedAt, lastContactAt ?? "") }

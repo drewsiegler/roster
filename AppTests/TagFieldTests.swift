@@ -27,7 +27,7 @@ struct TagFieldTests {
 
     private func open(_ view: some View) -> NSWindow {
         let window = KeyWindow(contentViewController: NSHostingController(rootView: view.frame(width: 500, height: 600)))
-        window.isReleasedWhenClosed = false
+        window.closeCleanly()
         window.makeKeyAndOrderFront(nil)
         return window
     }

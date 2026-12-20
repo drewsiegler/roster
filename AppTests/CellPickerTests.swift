@@ -17,7 +17,7 @@ struct CellPickerTests {
         records = RecordsModel(database: vault.database)
         controller.records = records
         window = NSWindow(contentRect: .init(x: 0, y: 0, width: 900, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        window.closeCleanly()
         window.contentView = controller.scrollView
     }
 

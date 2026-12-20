@@ -6,7 +6,7 @@ import Testing
 struct ScreenShareProtectionTests {
     private func makeWindow() -> NSWindow {
         let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 50, height: 50), styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        window.closeCleanly()
         return window
     }
 
@@ -34,7 +34,7 @@ struct ScreenShareProtectionTests {
 
     @Test func turningItOffAndOnChangesEveryWindow() {
         let window = RecordingWindow(contentRect: .init(x: 0, y: 0, width: 50, height: 50), styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        window.closeCleanly()
         let protection = ScreenShareProtection(isOn: true)
         protection.isOn = false
         #expect(window.sharingType == .readOnly)

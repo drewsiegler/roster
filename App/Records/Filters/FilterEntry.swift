@@ -7,7 +7,7 @@ import RosterKit
 @Observable
 final class FilterEntry {
     enum Column: Hashable {
-        case engagement, tag, stance
+        case kind, engagement, tag, stance
         /// - Parameter: A `CustomField`'s ID.
         case custom(String)
     }
@@ -16,6 +16,7 @@ final class FilterEntry {
         /// No filter.
         case everything
         case isAny, isBlank, isNotBlank
+        case kind(RecordKind)
         case engagement(EngagementFilter)
         case tag(String)
     }
@@ -54,6 +55,7 @@ final class FilterEntry {
         case .stance:
             rule = .isAny
             if let filter = query.stanceFilters.first(where: { $0.issueID == issueID }) { (levels, includesUnknown) = (filter.levels, filter.includesUnknown) }
+        case .kind: rule = query.kind.map(Rule.kind) ?? .everything
         case .engagement: rule = query.engagement.map(Rule.engagement) ?? .everything
         case .tag: rule = query.tagID.map(Rule.tag) ?? .everything
         case .custom(let id):
@@ -76,7 +78,7 @@ final class FilterEntry {
         case .isAny: chosen.isEmpty ? nil : .isAny(id, of: chosen)
         case .isBlank: .isBlank(id)
         case .isNotBlank: .isNotBlank(id)
-        case .everything, .engagement, .tag: nil
+        case .everything, .kind, .engagement, .tag: nil
         }
     }
 

@@ -163,7 +163,7 @@ struct PerformanceTests {
             try test.records.rows(RecordQuery(kind: .person, stanceFilters: [StanceFilter(issueID: issues[0], levels: [.ally, .activeAlly])])).count
         }
         let today = Timestamp.day(from: .now)
-        try check("a spectrum") { try test.stances.spectrum(of: issues[0], today: today).members.values.reduce(0) { $0 + $1.count } }
+        try check("a spectrum") { try test.records.rows(RecordQuery(smartList: .spectrum(issueID: issues[0], today: today))).count }
     }
 
     private func time(_ work: () throws -> Int) throws -> (typical: Int, slowest: Int, result: Int) {
