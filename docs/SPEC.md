@@ -356,7 +356,7 @@ This column is the spreadsheet.
   - Tab moves to the next cell, and Esc cancels.
   - Choice, date and tag cells open pickers.
   - While a cell is being edited, rows stay where they are.
-- **Undo.** ⌘Z undoes edits, engagement, tag and link changes, archiving, log entries and follow-ups. Locking empties the undo history, and so does deleting forever.
+- **Undo.** ⌘Z undoes edits, engagement, tag and link changes, archiving, log entries and follow-ups. In text, deleting is a step of its own, so ⌘Z after it brings back what was deleted. Locking empties the undo history, and so does deleting forever.
 - **Filter bar** above the table:
   - text search (FTS)
   - tag

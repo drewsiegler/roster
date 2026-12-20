@@ -11,6 +11,7 @@ final class UndoneTextReporter: NSObject {
 
     override init() {
         super.init()
+        DeletionUndo.keepSeparate
         for name in [Notification.Name.NSUndoManagerWillUndoChange, .NSUndoManagerWillRedoChange] {
             NotificationCenter.default.addObserver(self, selector: #selector(textMayChange), name: name, object: nil)
         }

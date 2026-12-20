@@ -92,6 +92,21 @@ final class TestWindow {
         if isForText { window.firstResponder?.keyDown(with: event) } else if !window.performKeyEquivalent(with: event) { window.sendEvent(event) }
     }
 
+    /// Presses a key where the cursor is, and ends the undo step. In an app that's really running, the event loop does
+    /// that after every event. In the tests nothing does, so everything since the window opened would be one step.
+    func pressKey(_ key: Key) throws {
+        try press(key, isForText: true)
+        UndoManager.perform(NSSelectorFromString("_endTopLevelGroupings"))
+    }
+
+    /// Types one key at a time, each its own event.
+    func typeKeys(_ text: String) throws {
+        for character in text {
+            try type(String(character))
+            UndoManager.perform(NSSelectorFromString("_endTopLevelGroupings"))
+        }
+    }
+
     /// Types where the cursor is.
     func type(_ text: String) throws {
         let editor = try #require(front.firstResponder as? NSTextView)
