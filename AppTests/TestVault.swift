@@ -30,6 +30,11 @@ final class TestVault {
         _ = try links.link(ids, to: .record(other), as: label, details)
     }
 
+    /// Makes records last changed on another day.
+    func age(_ ids: [String], to date: Date) throws {
+        _ = try RecordRepository(database, now: { date }).setText("sample-\(UUID().uuidString)@example.org", of: .email, for: ids)
+    }
+
     func hideLinkType(_ id: String) throws { try links.setHidden(true, type: id) }
 
     /// Closes the database and opens it again, the way locking and unlocking do.

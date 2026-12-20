@@ -95,7 +95,7 @@ final class AppModel {
     }
 
     private func openRecords() {
-        if case .unlocked(let database) = vault.state { records = RecordsModel(database: database) }
+        if case .unlocked(let database) = vault.state { records = RecordsModel(database: database, goingCold: settings.goingCold) }
         // The time spent locked shouldn't count toward the next idle lock.
         lockMonitor?.restart()
     }
@@ -108,6 +108,11 @@ final class AppModel {
     func finishOnboarding(confirmation: String) throws {
         try vault.finishOnboarding(confirmation: confirmation)
         openRecords()
+    }
+
+    func setGoingCold(_ goingCold: GoingCold) {
+        settings.goingCold = goingCold
+        records?.goingCold = goingCold
     }
 
     func setIdleMinutes(_ minutes: Int) {

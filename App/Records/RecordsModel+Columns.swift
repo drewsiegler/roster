@@ -8,6 +8,8 @@ extension RecordsModel.Section {
             let hidden = RecordField.hiddenAtFirst(for: kind)
             return RecordField.fields(for: kind).filter { !hidden.contains($0) }
         case .followUps: return [.name, .kind, .followUpOn, .followUpNote, .lastContact]
+        case .goingCold: return [.name, .engagement, .lastContact, .followUpOn, .email, .phone]
+        case .recent: return [.name, .kind, .touchedAt, .lastContact, .tags]
         case .archive: return [.name, .kind, .category, .tags, .updatedAt, .archivedAt]
         case .tag: return [.name, .kind, .category, .tags, .updatedAt]
         }
@@ -17,12 +19,20 @@ extension RecordsModel.Section {
         switch self {
         case .kind(let kind): RecordField.fields(for: kind)
         case .followUps: shownAtFirst + [.engagement, .tags, .email, .phone, .createdAt]
+        case .goingCold: shownAtFirst + [.followUpNote, .tags, .pronouns, .createdAt]
+        case .recent: shownAtFirst + [.engagement, .followUpOn, .email, .phone, .createdAt]
         case .archive, .tag: shownAtFirst + [.engagement, .lastContact, .followUpOn, .email, .phone, .createdAt]
         }
     }
 
     private var sortAtFirst: RecordSort {
-        self == .followUps ? RecordSort(field: .followUpOn) : RecordSort()
+        switch self {
+        case .followUps: RecordSort(field: .followUpOn)
+        // Whoever has waited longest is first.
+        case .goingCold: RecordSort(field: .lastContact)
+        case .recent: RecordSort(field: .touchedAt, ascending: false)
+        case .kind, .archive, .tag: RecordSort()
+        }
     }
 
     /// Drew's layout, made to fit the columns there are now. Columns that were added later go last, hidden.

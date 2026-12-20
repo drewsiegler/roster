@@ -55,9 +55,8 @@ struct RosterCommands: Commands {
                     .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
             }
             .disabled(!canAct)
-            Group {
-                Button("Follow-ups") { model.records?.section = .followUps }
-                Button("Archive") { model.records?.section = .archive }
+            ForEach(RecordsModel.Section.smart + [.archive], id: \.self) { section in
+                Button(section.title) { model.records?.section = section }
             }
             .disabled(!canAct)
             Divider()

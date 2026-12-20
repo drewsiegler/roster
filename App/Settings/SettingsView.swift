@@ -7,6 +7,7 @@ struct SettingsView: View {
         if model.isUnlocked {
             TabView {
                 Tab("Security", systemImage: "lock") { SecuritySettingsView() }
+                Tab("Lists", systemImage: "list.bullet") { ListSettingsView() }
                 Tab("Link Types", systemImage: "link") { LinkTypeSettingsView() }
                 Tab("Backups", systemImage: "externaldrive") { BackupSettingsView() }
             }

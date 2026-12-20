@@ -8,17 +8,16 @@ struct SidebarView: View {
         List(selection: section) {
             Section("Records") {
                 ForEach(RecordKind.allCases, id: \.self) { kind in
-                    Label(kind.plural, systemImage: kind.symbol)
-                        .badge(records.counts[kind] ?? 0)
-                        .tag(RecordsModel.Section.kind(kind))
+                    row(.kind(kind)).badge(records.counts[kind] ?? 0)
                 }
             }
             Section("Lists") {
-                Label("Follow-ups", systemImage: "bell")
+                row(.followUps)
                     .badge(records.overdueCount)
                     .help(records.overdueCount == 0 ? "None are overdue" : "\(records.overdueCount.formatted()) overdue")
-                    .tag(RecordsModel.Section.followUps)
-                Label("Archive", systemImage: "archivebox").tag(RecordsModel.Section.archive)
+                row(.goingCold)
+                row(.recent)
+                row(.archive)
             }
             if !records.tags.isEmpty {
                 Section("Tags") {
@@ -35,6 +34,10 @@ struct SidebarView: View {
             }
         }
         .listStyle(.sidebar)
+    }
+
+    private func row(_ section: RecordsModel.Section) -> some View {
+        Label(section.title, systemImage: section.symbol).tag(section)
     }
 
     /// Something is always chosen, so clicking the empty space changes nothing.

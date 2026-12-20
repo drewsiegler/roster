@@ -61,7 +61,7 @@ struct FilterBar: View {
             Toggle("Overdue Follow-up", isOn: $records.isOnlyOverdue)
         }
         // The lists Roster keeps by itself never have any.
-        if records.section != .archive, records.section != .followUps {
+        if records.section != .archive, records.query.smartList == nil {
             Toggle("Include Archived", isOn: Binding {
                 records.query.scope == .includingArchived
             } set: {

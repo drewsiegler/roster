@@ -17,7 +17,7 @@ struct RecordsView: View {
                 RecordListView(records: records)
             }
                 .navigationSplitViewColumnWidth(min: 320, ideal: 720)
-                .navigationTitle(title)
+                .navigationTitle(records.section.title)
                 .toolbar {
                     Button("New Record", systemImage: "plus") { records.newRecord() }
                         .help("New Record (⌘N)")
@@ -33,16 +33,6 @@ struct RecordsView: View {
         .alert("Something went wrong", isPresented: hasProblem, presenting: records.problem) { _ in
             Button("OK") {}
         } message: { Text($0) }
-    }
-
-    /// Never a tag's name. The title also shows in the Window menu, which screen-share protection can't hide.
-    private var title: String {
-        switch records.section {
-        case .kind(let kind): kind.plural
-        case .followUps: "Follow-ups"
-        case .archive: "Archive"
-        case .tag: "Tagged Records"
-        }
     }
 
     private var hasProblem: Binding<Bool> {

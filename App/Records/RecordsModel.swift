@@ -8,13 +8,15 @@ import RosterKit
 final class RecordsModel {
     /// One line of the sidebar.
     enum Section: Hashable {
-        case kind(RecordKind), followUps, archive, tag(String)
+        case kind(RecordKind), followUps, goingCold, recent, archive, tag(String)
 
         /// Lists that share a sort order and columns. Every tag shares one.
         var list: String {
             switch self {
             case .kind(let kind): kind.rawValue
             case .followUps: "followUps"
+            case .goingCold: "goingCold"
+            case .recent: "recent"
             case .archive: "archive"
             case .tag: "tag"
             }
@@ -57,6 +59,10 @@ final class RecordsModel {
     private(set) var activity: [Interaction] = []
     /// The day it is here, like `2026-12-19`.
     private(set) var today: String
+    /// Who shows up in Going Cold, from Settings.
+    var goingCold: GoingCold {
+        didSet { if goingCold != oldValue { query = upToDate(query) } }
+    }
     var history = History()
     /// A record that was just added, until the table starts editing its name.
     var recordToName: String?
@@ -117,10 +123,15 @@ final class RecordsModel {
     @ObservationIgnored private let now: () -> Date
 
     /// - Parameters:
+    ///   - goingCold: From Settings.
     ///   - center: Says when a new day starts. Tests pass their own.
     ///   - now: Tests pass their own.
-    init(database: AppDatabase, center: NotificationCenter = .default, now: @escaping () -> Date = { .now }) {
+    init(
+        database: AppDatabase, goingCold: GoingCold = GoingCold(), center: NotificationCenter = .default,
+        now: @escaping () -> Date = { .now }
+    ) {
         self.database = database
+        self.goingCold = goingCold
         self.now = now
         today = Timestamp.day(from: now())
         records = RecordRepository(database)
@@ -131,10 +142,10 @@ final class RecordsModel {
         tagRepository = TagRepository(database)
         layouts = LayoutRepository(database)
         loadLayout()
-        query = plainQuery
         attempt(Problem.reading) {
             for kind in [RecordKind.person, .org] { levels[kind] = try records.engagementLevels(for: kind) }
         }
+        query = plainQuery
         observeRows()
         countOverdue()
         otherTasks = [
@@ -211,7 +222,7 @@ final class RecordsModel {
     private var plainQuery: RecordQuery {
         var plain = switch section {
         case .kind(let kind): RecordQuery(kind: kind)
-        case .followUps: RecordQuery()
+        case .followUps, .goingCold, .recent: RecordQuery()
         case .archive: RecordQuery(scope: .archivedOnly)
         case .tag(let id): RecordQuery(tagID: id)
         }
@@ -222,17 +233,39 @@ final class RecordsModel {
     /// The same list and filters, for today and the columns that show now.
     func upToDate(_ query: RecordQuery) -> RecordQuery {
         var query = query
-        query.smartList = section == .followUps ? .followUps(today: today) : nil
+        query.smartList = smartList
         if query.overdueOn != nil { query.overdueOn = today }
         query.needsLastContact = layout.columns.contains { $0.field == .lastContact && $0.isVisible }
         return query
     }
 
+    private var smartList: SmartList? {
+        func start(_ days: Int) -> String { Timestamp.startOfDay(days, daysBefore: Timestamp.date(fromDay: today) ?? now()) }
+        return switch section {
+        case .followUps: .followUps(today: today)
+        case .goingCold: .goingCold(minimumRank: coldLevel?.rank ?? goingCold.minimumRank, since: start(goingCold.days))
+        case .recent: .recent(since: start(Self.recentDays))
+        case .kind, .archive, .tag: nil
+        }
+    }
+
+    /// How far back Recently Touched goes.
+    static let recentDays = 14
+
+    /// The lowest level that can go cold. If the one in Settings is gone, it's the next one up, or the top one.
+    var coldLevel: EngagementLevel? {
+        let levels = levels[.person] ?? []
+        return levels.first { $0.rank >= goingCold.minimumRank } ?? levels.last
+    }
+
+    /// Catches up with a new day, or with a new time zone, where a day starts at another time.
     private func checkDay() {
+        guard !isClosed else { return }
         let day = Timestamp.day(from: now())
-        guard !isClosed, day != today else { return }
-        today = day
-        countOverdue()
+        if day != today {
+            today = day
+            countOverdue()
+        }
         query = upToDate(query)
     }
 

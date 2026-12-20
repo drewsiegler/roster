@@ -16,6 +16,8 @@ final class AppSettings {
         static let hidesFromScreenSharing = "hidesFromScreenSharing"
         static let backupsToKeep = "backupsToKeep"
         static let lastBackupFailure = "lastBackupFailure"
+        static let coldLevel = "goingColdLevel"
+        static let coldDays = "goingColdDays"
     }
 
     var idleMinutes: Int {
@@ -36,6 +38,13 @@ final class AppSettings {
         didSet { defaults.set(lastBackupFailure?.rawValue, forKey: Key.lastBackupFailure) }
     }
 
+    var goingCold: GoingCold {
+        didSet {
+            defaults.set(goingCold.minimumRank, forKey: Key.coldLevel)
+            defaults.set(goingCold.days, forKey: Key.coldDays)
+        }
+    }
+
     @ObservationIgnored private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -45,6 +54,10 @@ final class AppSettings {
         hidesFromScreenSharing = defaults.object(forKey: Key.hidesFromScreenSharing) as? Bool ?? true
         let savedBackups = defaults.integer(forKey: Key.backupsToKeep)
         backupsToKeep = Self.backupChoices.contains(savedBackups) ? savedBackups : Self.defaultBackups
+        goingCold = GoingCold()
+        let savedLevel = defaults.integer(forKey: Key.coldLevel), savedDays = defaults.integer(forKey: Key.coldDays)
+        if savedLevel > 0 { goingCold.minimumRank = savedLevel }
+        if GoingCold.dayChoices.contains(savedDays) { goingCold.days = savedDays }
         lastBackupFailure = defaults.string(forKey: Key.lastBackupFailure).map { BackupFailure(rawValue: $0) ?? .other }
     }
 }
