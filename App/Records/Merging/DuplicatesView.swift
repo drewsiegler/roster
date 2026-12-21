@@ -24,7 +24,7 @@ struct DuplicatesView: View {
                     HStack {
                         Text(group.names.joined(separator: ", ")).lineLimit(1).truncationMode(.tail)
                         Spacer()
-                        Text(reason(group.reason)).foregroundStyle(.secondary)
+                        Text(group.reason.title).foregroundStyle(.secondary)
                     }
                 }
                 .frame(minHeight: 240)
@@ -47,14 +47,5 @@ struct DuplicatesView: View {
     private var summary: String {
         let count = list.groups.count
         return "\(count.formatted()) \(count == 1 ? "group" : "groups") that may be the same. Nothing changes until you merge them."
-    }
-
-    private func reason(_ reason: DuplicateGroup.Reason) -> String {
-        switch reason {
-        case .email: "Same email"
-        case .phone: "Same phone"
-        case .name: "Same name"
-        case .similarName: "Similar name"
-        }
     }
 }

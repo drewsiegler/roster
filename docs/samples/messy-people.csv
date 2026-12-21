@@ -1,0 +1,11 @@
+﻿First Name,Last Name,E-mail Address,Mobile Phone,Organization,Job Title,Tags,Notes
+Jordan,Example,jordan@example.org,555-010-0101,Example Tenants Union,co-chair,"housing, volunteers","Met at the rent rally,
+wants a ride to the next one"
+Avery,Sample,avery@example.org,,Example Tenants Union; Sample Food Co-op,,food,
+"Sam ""Sammy""",Placeholder,sam@example.org,(555) 010-0102,Sample Food Co-op,driver,,Speaks Spanish
+Riley,Demo,,555-010-0103,,,"volunteers",
+J.,Example,JORDAN@example.org,,,,,Same email as Jordan Example
+Casey,Testperson,casey@example.org,,Example Neighbors Network,,,"Line one
+line two
+line three"
+,,,,,,,This row has no name or email and is left out

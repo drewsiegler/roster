@@ -30,10 +30,11 @@ extension RecordsModel {
     static let notTheSameChange = "Not the Same"
 
     /// Among the kind of the list that's showing, or people.
-    func askToFindDuplicates() {
+    /// - Parameter kind: The kind showing, if it's nil.
+    func askToFindDuplicates(of kind: RecordKind? = nil) {
         guard !isClosed else { return }
         saveDrafts()
-        let kind: RecordKind = if case .kind(let kind) = section { kind } else { .person }
+        let kind: RecordKind = if let kind { kind } else if case .kind(let kind) = section { kind } else { .person }
         let merges = merges
         attempt(Problem.reading) { sheet = .duplicates(try DuplicatesList(kind: kind) { try merges.duplicates(of: $0) }) }
     }

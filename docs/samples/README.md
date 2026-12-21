@@ -1,0 +1,13 @@
+# Sample files for trying imports
+
+Every name, email, phone number and org here is made up. Emails use `example.org`, and phone numbers are in the 555-01xx range that's never given out.
+
+Import them only into the **Debug** copy of Roster, never the real one.
+
+| File | What it tries |
+|---|---|
+| `messy-people.csv` | The acceptance file: a byte order mark, Windows line endings, quotes, line breaks inside cells, an Organization column with two orgs in one cell, tags, a row with the same email as another, and a row with no name |
+| `google-contacts.csv` | Google Contacts' own headings, with a second email, an address split into parts, and Google's labels |
+| `orgs-with-semicolons.csv` | Orgs, with semicolons between cells as European Excel writes them, Windows-1252 text, two ways of writing a date, and a checkbox column |
+| `five-thousand-people.csv` | 5,000 people in 40 orgs, to watch the progress bar and try Stop |
+| `problems/` | Files Roster turns away, each with a message that says what to do |

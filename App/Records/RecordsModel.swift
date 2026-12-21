@@ -123,6 +123,9 @@ final class RecordsModel {
     @ObservationIgnored let fieldRepository: FieldRepository
     @ObservationIgnored let stanceRepository: StanceRepository
     @ObservationIgnored let merges: MergeRepository
+    @ObservationIgnored let imports: ImportRepository
+    /// Makes today's backup before an import. `AppModel` sets it.
+    @ObservationIgnored var backUp: () throws -> Void = {}
     /// For Settings.
     @ObservationIgnored let columnSettings = ColumnsModel()
     @ObservationIgnored let linkTypes: LinkTypesModel
@@ -178,6 +181,7 @@ final class RecordsModel {
         fieldRepository = FieldRepository(database)
         stanceRepository = StanceRepository(database)
         merges = MergeRepository(database)
+        imports = ImportRepository(database)
         linkTypes = LinkTypesModel(linkRepository)
         ladders = LaddersModel(LadderRepository(database))
         tagRepository = TagRepository(database)
@@ -764,6 +768,14 @@ final class RecordsModel {
         reloadDetail()
     }
 
+    /// What `change` does after its work, for a change that was made off the main thread.
+    func registerChange(_ name: String, _ change: any UndoableChange) {
+        guard !isClosed else { return }
+        undone = []
+        registerUndo(name, for: change)
+        reloadDetail()
+    }
+
     /// The list is read again a moment later, and until then a chip would jump back to where it was dragged from.
     private func reloadSpectrum() {
         guard let id = spectrumIssueID, rowsSection == section else { return }
@@ -797,6 +809,8 @@ final class RecordsModel {
             let opposite = try work(database)
             registerUndo(name, for: opposite)
             if opposite is StanceChange { reloadSpectrum() }
+            // An import makes columns.
+            if let rows = opposite as? RowsChange { catchUp(withColumns: rows.fieldIDs) }
             reloadDetail()
             notesToUndo = detail.map { ($0.id, $0.notes) }
             // These change several records at once, and Drew may be looking at one of them.

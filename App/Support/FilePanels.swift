@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 
 /// Open and save panels that close when Roster locks.
 @MainActor
@@ -6,6 +7,7 @@ final class FilePanels {
     /// Replaced in tests, which can't click a panel.
     lazy var chooseFile: (_ folder: URL) async -> URL? = { [unowned self] in await openFile(startingIn: $0) }
     lazy var chooseDestination: (_ name: String) async -> URL? = { [unowned self] in await saveFile(named: $0) }
+    lazy var chooseSpreadsheet: () async -> URL? = { [unowned self] in await openSpreadsheet() }
 
     private(set) var panel: NSSavePanel?
 
@@ -19,6 +21,15 @@ final class FilePanels {
         panel.directoryURL = folder
         panel.message = "Choose a Roster backup."
         panel.prompt = "Choose"
+        return await show(panel)
+    }
+
+    /// Excel and Numbers files can be chosen too, so Roster can say how to save them as CSV.
+    private func openSpreadsheet() async -> URL? {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.commaSeparatedText, .tabSeparatedText, .plainText, .spreadsheet]
+        panel.message = "Choose a spreadsheet saved as CSV."
+        panel.prompt = "Import"
         return await show(panel)
     }
 

@@ -62,6 +62,7 @@ App/                     macOS app target: SwiftUI views, lock/onboarding UI, Ap
     Spectrum/            An issue's Spectrum. SpectrumBoard has the rules for the mouse and the arrow keys
     Filters/             The filter bar, the Filter sheet, and the chips
     Merging/             Merge… and Find Duplicates…
+    Importing/           File → Import CSV…: reading the file, matching the columns, the preview and saving
     Finder/              Finding a record by name as Drew types. The Link sheet and ⌘K use it
     Detail/              The selected record
     Sheets/              Questions the window asks (RecordsModel.Sheet)
@@ -76,7 +77,7 @@ Packages/RosterKit/      All non-UI logic. No SwiftUI or AppKit imports.
     Models/              GRDB record structs
     Repositories/        Read/write APIs the app uses
     Vault/               Key generation, KeyStore protocol, recovery-key encoding
-    ImportExport/        BackupFile (write and check one), BackupStore (the folder). Later CSV, vCard and JSON
+    ImportExport/        BackupFile (write and check one), BackupStore (the folder), DelimitedText (reading CSV), and the import's guessing, preview and fitting. Later vCard and JSON
   Tests/RosterKitTests/
 Vendor/GRDB.swift/       Vendored GRDB with SQLCipher enabled. Change it only as Vendor/README.md describes.
 scripts/                 build.sh, test.sh, check-entitlements.sh, install.sh, and common.sh that they share
@@ -226,4 +227,8 @@ How they work:
 - **vCard parsing.** `CNContactVCardSerialization` asked for no permission, but it silently stopped at a damaged card, dropping everyone after it, and it has no categories. So Roster has its own reader in RosterKit. It needs to handle folded lines, escaped commas and semicolons, and quoted-printable values.
 - **Only Drew merges.** Nothing merges records by itself: an import only adds them, and Find Duplicates… only makes a list.
 - **A new table that points to a record has to be handled by a merge.** `MergeWork` moves every row that points at the merged records, and `RowsChange.Table` lists the tables undo knows. Add a new one to both, or a merge leaves its rows behind on the record in the Archive.
+- **An import saves off the main thread, in one `pool.write`.** From inside it, `Task.isCancelled` can't see the task that started it, so `ImportModel` checks a `StopFlag` between rows. Locking and Stop set it, and nothing is saved.
+- **Undoing a big import rebuilds the search index** instead of deleting words one record at a time (`RowsChange.bulk`). Deleting them one by one took 18.9 seconds for 5,000 rows. Only the speed test notices if that's lost, because the result is the same.
+- **`RowsChange` covers tags and Drew's columns too,** so undoing an import takes away the tags and columns it made. `RecordsModel.catchUp(withColumns:)` follows columns that undo or redo add or take away.
+- **A sheet that changes from one step to the next hooks Return up to the new step's button a moment after the button shows.** A test waits for the button, then 150 ms (`ImportSheetTests.settle`). A `List` that appears with a new step takes the keyboard late too, so `ImportPreviewView.placeCursor` asks until it has it.
 - **Find Duplicates… has to stay under a tenth of a second for 10,000 people.** Sorting them all by name in SQL took 40 ms, and checking each person against every group took 300. Run the speed tests after changing `DuplicateFinder`.

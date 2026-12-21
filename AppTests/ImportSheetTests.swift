@@ -1,0 +1,354 @@
+import AppKit
+import RosterKit
+import SwiftUI
+import Testing
+@testable import Roster
+
+/// File → Import CSV…: matching the columns, checking the rows, and saving. An import only adds records.
+@MainActor
+struct ImportSheetTests {
+    private let vault: TestVault
+    private let records: RecordsModel
+
+    init() throws {
+        vault = try TestVault()
+        records = RecordsModel(database: vault.database)
+    }
+
+    private struct Host: View {
+        @Bindable var records: RecordsModel
+
+        var body: some View {
+            RecordTable(records: records).frame(width: 600, height: 300)
+                .sheet(item: $records.sheet) { SheetView(sheet: $0, records: records) }
+        }
+    }
+
+    private var importing: ImportModel? { if case .importing(let model) = records.sheet { model } else { nil } }
+
+    private func file(_ name: String, _ text: String) throws -> URL { try file(name, Data(text.utf8)) }
+
+    private func file(_ name: String, _ data: Data) throws -> URL {
+        let url = vault.folder.appending(path: name)
+        try data.write(to: url)
+        return url
+    }
+
+    private func people() throws -> [String] { try vault.records.rows(RecordQuery(kind: .person)).map(\.name).sorted() }
+
+    private func undoManager() -> UndoManager {
+        let manager = UndoManager()
+        manager.groupsByEvent = false
+        records.undoManager = manager
+        return manager
+    }
+
+    /// Opens the file, and goes on to the rows.
+    private func previewing(_ text: String) async throws -> ImportModel {
+        await records.startImport([try file("people.csv", text)])
+        let model = try #require(importing)
+        await model.showPreview()
+        #expect(model.step == .previewing)
+        return model
+    }
+
+    /// Return reaches a step's button a moment after the button shows.
+    private func settle() async throws { try await Task.sleep(for: .milliseconds(150)) }
+
+    private func save(_ model: ImportModel) async {
+        records.runImport(model)
+        await model.work?.value
+    }
+
+    /// The acceptance file: a byte order mark, quotes, line breaks inside cells and an Organization column.
+    private static let messy = "\u{FEFF}" + #"""
+        First Name,Last Name,E-mail Address,Organization,Notes
+        Jordan,Lee,jordan@example.org,Tenants United,"Met at the rally,
+        wants a ride"
+        "Sam ""Sammy""",Roe,sam@example.org,Tenants United; Food Not Bombs,
+        Ana,Diaz,,Food Not Bombs,Speaks Spanish
+        """#
+
+    @Test func theMessyFileImportsAsPeopleLinkedToOrgs() async throws {
+        await records.startImport([try file("people.csv", Self.messy)])
+        let model = try #require(importing)
+        #expect(model.kind == .person)
+        #expect(model.headings == ["First Name", "Last Name", "E-mail Address", "Organization", "Notes"])
+        #expect(model.samples == ["Jordan", "Lee", "jordan@example.org", "Tenants United", "Met at the rally,\nwants a ride"])
+        #expect(model.rowCount == 3)
+        await model.showPreview()
+        #expect(model.preview.toCreate == 3)
+        await save(model)
+        #expect(model.step == .done && model.added == 3)
+        #expect(try people() == ["Ana Diaz", "Jordan Lee", "Sam \"Sammy\" Roe"])
+        #expect(Set(try vault.records.rows(RecordQuery(kind: .org)).map(\.name)) == ["Tenants United", "Food Not Bombs"])
+        let rows = try vault.records.rows(RecordQuery(kind: .person))
+        let sam = try #require(rows.first { $0.name.hasPrefix("Sam") })
+        #expect(Set(try vault.links.links(of: sam.id).map(\.other.name)) == ["Tenants United", "Food Not Bombs"])
+        let jordanRow = try #require(rows.first { $0.name == "Jordan Lee" })
+        let jordan = try #require(try vault.records.record(id: jordanRow.id))
+        #expect(jordan.email == "jordan@example.org")
+        #expect(jordan.notes == "Met at the rally,\nwants a ride")
+    }
+
+    @Test(arguments: [
+        ("book.xlsx", Data([0x50, 0x4B, 0x03, 0x04, 0, 0]), "That’s an Excel file. Save it as CSV first"),
+        ("book.numbers", Data("x".utf8), "That’s a Numbers file. Export it as CSV first"),
+        ("cards.vcf", Data("BEGIN:VCARD\n".utf8), "Roster can’t import contact cards yet."),
+        ("empty.csv", Data(), "That file is empty."),
+        ("photo.csv", Data([0x89, 0x50, 0x4E, 0x47, 0, 0]), "That file isn’t a spreadsheet saved as CSV."),
+        ("quote.csv", Data("Name\n\"Jordan\nLee".utf8), "A quote that opens on line 2 never closes"),
+        ("headings.csv", Data("Name,Email\n".utf8), "That file has headings but no rows under them."),
+    ] as [(String, Data, String)])
+    func aFileThatCantBeImportedSaysWhatToDo(_ name: String, _ data: Data, _ message: String) async throws {
+        await records.startImport([try file(name, data)])
+        #expect(records.sheet == nil)
+        #expect(records.problem?.hasPrefix(message) == true, "\(records.problem ?? "nothing")")
+    }
+
+    @Test func aFileOverFiftyMegabytesIsntRead() async throws {
+        let url = try file("huge.csv", "Name\n")
+        let handle = try FileHandle(forWritingTo: url)
+        try handle.truncate(atOffset: UInt64(DelimitedText.largestFile + 1))
+        try handle.close()
+        await records.startImport([url])
+        #expect(records.problem?.hasPrefix("That file is too big.") == true)
+    }
+
+    @Test func severalFilesAtOnceAreTurnedAway() async throws {
+        await records.startImport([try file("a.csv", "Name\nJordan Lee"), try file("b.csv", "Name\nSam Roe")])
+        #expect(records.sheet == nil)
+        #expect(records.problem == "Roster imports one spreadsheet at a time. Import them one by one.")
+    }
+
+    @Test func aFileDroppedWhileTheWindowAsksSomethingElseIsIgnored() async throws {
+        records.askToFindDuplicates()
+        let sheet = records.sheet
+        await records.startImport([try file("p.csv", "Name\nJordan Lee")])
+        #expect(records.sheet == sheet && records.problem == nil)
+    }
+
+    /// Closing the other sheet while the file is read doesn't let the dropped file in after all.
+    @Test func aFileDroppedWhileTheWindowAsksSomethingElseStaysIgnoredWhenThatCloses() async throws {
+        records.askToFindDuplicates()
+        let url = try file("p.csv", "Name,Email\n" + (0..<49_000).map { "Person \($0),p\($0)@example.org" }.joined(separator: "\n"))
+        let reading = Task { await records.startImport([url]) }
+        try await Task.sleep(for: .milliseconds(20))
+        records.sheet = nil
+        await reading.value
+        #expect(records.sheet == nil)
+    }
+
+    @Test func choosingAnotherKindGuessesTheColumnsAgain() async throws {
+        await records.startImport([try file("o.csv", "Organization,Website\nTenants United,https://t.example.org\n")])
+        let model = try #require(importing)
+        let member = try #require(try vault.links.types().first { $0.id == BuiltInLinkType.memberOf.id }).label(isForward: true)
+        #expect(model.targets == [.linked(.org, member), .field(.website)])
+        #expect(model.choices.contains { $0.value == .firstName })
+        model.kind = .org
+        #expect(model.targets == [.field(.name), .field(.website)])
+        #expect(model.choices.contains { $0.value == .field(.category) })
+        #expect(!model.choices.contains { $0.value == .firstName })
+    }
+
+    /// The rows shown have to follow the columns as they are when Next is pressed.
+    @Test func changingAColumnWhileItComparesShowsNoRowsAndSaysItsComparing() async throws {
+        let text = "Name,Email\n" + (0..<40_000).map { "Person \($0),person\($0)@example.org" }.joined(separator: "\n")
+        let window = TestWindow(Host(records: records))
+        defer { window.close() }
+        await records.startImport([try file("big.csv", text)])
+        let model = try #require(importing)
+        let comparing = Task { await model.showPreview() }
+        #expect(try await eventually { model.isWorking })
+        // A big file takes a few seconds, so it says what it's doing.
+        #expect(try await eventually { window.shows("Comparing the rows…") })
+        model.targets[1] = .ignore
+        await comparing.value
+        #expect(model.step == .matching)
+        await model.showPreview()
+        #expect(model.step == .previewing)
+    }
+
+    @Test func oneRowIsSpokenOfAsOne() async throws {
+        _ = try vault.records.create(.person, name: "Jordan Lee")
+        let window = TestWindow(Host(records: records))
+        defer { window.close() }
+        let model = try await previewing("Name,Email,Tags\nJordan Lee,,\n,,housing\nSam Roe,,\n")
+        #expect(model.summary.contains("1 looks like someone in Roster or earlier in the file, and it’s listed first."), "\(model.summary)")
+        #expect(model.summary.contains("1 with no name or email is left out."), "\(model.summary)")
+        await save(model)
+        #expect(try await eventually { window.shows("1 of them looks like someone in Roster or earlier in the file.") })
+        #expect(!window.texts.contains { $0.contains("….") })
+    }
+
+    @Test func itStartsAsTheKindOfRecordShowing() async throws {
+        records.section = .kind(.org)
+        await records.startImport([try file("o.csv", "Name\nTenants United\n")])
+        #expect(importing?.kind == .org)
+    }
+
+    @Test func itAsksForTheNamesBeforeShowingTheRows() async throws {
+        await records.startImport([try file("p.csv", "Name,Phone\nJordan Lee,555-010-0100\n")])
+        let model = try #require(importing)
+        model.targets = [.ignore, .field(.phone)]
+        await model.showPreview()
+        #expect(model.step == .matching)
+        #expect(model.complaint == "Choose which column has the names.")
+    }
+
+    @Test func rowsCanBeSkippedOneByOneOrAllThatLookLikeSomeone() async throws {
+        let jordan = try vault.records.create(.person, name: "Jordan Lee")
+        try vault.records.setText("jordan@example.org", of: .email, for: [jordan.id])
+        let model = try await previewing("Name,Email\nSam Roe,\nJ. Lee,jordan@example.org\nAna Diaz,\n")
+        #expect(model.preview.rows.map(\.record.name) == ["J. Lee", "Sam Roe", "Ana Diaz"])
+        #expect(model.lookalikeText(of: model.preview.rows[0]) == "Looks like Jordan Lee (same email)")
+        model.selection = [model.preview.rows[1].id]
+        model.toggleSelected()
+        #expect(model.preview.rows.map(\.isSkipped) == [false, true, false])
+        model.toggleSelected()
+        #expect(model.preview.rows.map(\.isSkipped) == [false, false, false])
+        model.skipLookalikes()
+        #expect(model.preview.rows.map(\.isSkipped) == [true, false, false])
+        await save(model)
+        #expect(model.added == 2 && model.addedLookalikes == 0)
+        #expect(try people() == ["Ana Diaz", "Jordan Lee", "Sam Roe"])
+    }
+
+    @Test func anOrgNameThatTwoRecordsHaveAsksWhich() async throws {
+        _ = try vault.records.create(.org, name: "Tenants United")
+        let second = try vault.records.create(.org, name: "Tenants United")
+        let model = try await previewing("Name,Organization\nJordan Lee,Tenants United\n")
+        let name = try #require(model.ambiguousNames.first)
+        #expect(model.ambiguousNames.count == 1)
+        model.preview.chosen[name] = second.id
+        await save(model)
+        let jordan = try #require(try vault.records.rows(RecordQuery(kind: .person)).first)
+        #expect(try vault.links.links(of: jordan.id).map(\.other.id) == [second.id])
+    }
+
+    @Test func findDuplicatesAtTheEndListsWhatLooksAlike() async throws {
+        _ = try vault.records.create(.org, name: "Tenants United")
+        await records.startImport([try file("orgs.csv", "Name\nTENANTS UNITED\nFood Not Bombs\n")])
+        let model = try #require(importing)
+        #expect(model.kind == .person)
+        model.kind = .org
+        await model.showPreview()
+        await save(model)
+        #expect(model.added == 2 && model.addedLookalikes == 1)
+        records.findDuplicates(after: model)
+        guard case .duplicates(let list) = records.sheet else { return #expect(Bool(false), "Find Duplicates didn't open") }
+        #expect(list.kind == .org && list.groups.count == 1)
+    }
+
+    @Test func aBackupThatFailsStopsTheImport() async throws {
+        struct Full: Error {}
+        records.backUp = { throw Full() }
+        let model = try await previewing("Name\nJordan Lee\n")
+        await save(model)
+        #expect(model.step == .previewing)
+        #expect(model.complaint == "Roster couldn’t make a backup first, so nothing was imported. Check that your Mac has free space, then try again.")
+        #expect(try people().isEmpty)
+    }
+
+    @Test func theWindowKeepsRespondingWhileItSaves() async throws {
+        let rows = (0..<5_000).map { "Person \($0),p\($0)@example.org,Org \($0 % 50)" }
+        let model = try await previewing("Name,Email,Organization\n" + rows.joined(separator: "\n"))
+        records.runImport(model)
+        #expect(model.step == .importing)
+        var longest = Duration.zero, last = ContinuousClock.now, seen: Set<Double> = []
+        while model.step == .importing {
+            try await Task.sleep(for: .milliseconds(5))
+            longest = max(longest, ContinuousClock.now - last)
+            last = .now
+            seen.insert(model.progress)
+        }
+        #expect(model.step == .done && model.added == 5_000)
+        #expect(longest < .milliseconds(250), "\(longest)")
+        #expect(seen.count > 2)
+    }
+
+    @Test(arguments: [ImportModel.Step.matching, .previewing])
+    func lockingClosesItAndForgetsTheFile(_ step: ImportModel.Step) async throws {
+        await records.startImport([try file("p.csv", "Name\nJordan Lee\n")])
+        let model = try #require(importing)
+        if step == .previewing { await model.showPreview() }
+        records.close()
+        #expect(records.sheet == nil)
+        #expect(model.rowCount == 0 && model.headings.isEmpty && model.samples.isEmpty && model.targets.isEmpty && model.preview.rows.isEmpty)
+    }
+
+    @Test func lockingWhileTheFileIsReadOpensNothing() async throws {
+        // Big enough to take a while to read.
+        let url = try file("p.csv", "Name,Email\n" + (0..<49_000).map { "Person \($0),p\($0)@example.org" }.joined(separator: "\n"))
+        let reading = Task { await records.startImport([url]) }
+        try await Task.sleep(for: .milliseconds(20))
+        records.close()
+        await reading.value
+        #expect(records.sheet == nil)
+    }
+
+    @Test func lockingWhileItSavesSavesNothing() async throws {
+        let rows = (0..<5_000).map { "Person \($0)" }
+        let model = try await previewing("Name\n" + rows.joined(separator: "\n"))
+        records.runImport(model)
+        #expect(try await eventually { model.progress > 0 })
+        records.close()
+        await model.work?.value
+        #expect(try people().isEmpty)
+    }
+
+    @Test func stoppingWhileItSavesSavesNothingAndCanStartAgain() async throws {
+        let rows = (0..<5_000).map { "Person \($0)" }
+        let model = try await previewing("Name\n" + rows.joined(separator: "\n"))
+        records.runImport(model)
+        #expect(try await eventually { model.progress > 0 })
+        model.stopSaving()
+        await model.work?.value
+        #expect(model.step == .previewing && model.complaint == nil)
+        #expect(try people().isEmpty)
+        await save(model)
+        #expect(model.step == .done)
+        #expect(try people().count == 5_000)
+    }
+
+    @Test func undoTakesAwayWhatItMadeForGoodAndRedoBringsItBack() async throws {
+        let undo = undoManager()
+        let model = try await previewing("Name,Organization,Shift\nJordan Lee,Tenants United,Day\n")
+        await save(model)
+        #expect(undo.undoActionName == "Import")
+        let jordan = try #require(try vault.records.rows(RecordQuery(kind: .person)).first)
+        let shift = try #require(records.fields(of: .person).first)
+        #expect(shift.name == "Shift" && records.isShown(shift))
+        undo.undo()
+        #expect(try vault.records.record(id: jordan.id) == nil)
+        #expect(try vault.records.rows(RecordQuery(kind: .org)).isEmpty)
+        #expect(records.fields(of: .person).isEmpty)
+        undo.redo()
+        #expect(try people() == ["Jordan Lee"])
+        #expect(records.fields(of: .person).map(\.name) == ["Shift"])
+        #expect(records.fields(of: .person).allSatisfy(records.isShown))
+    }
+
+    @Test func itCanBeDoneWithTheKeyboardAlone() async throws {
+        let window = TestWindow(Host(records: records))
+        defer { window.close() }
+        await records.startImport([try file("p.csv", "Name,Email\nJordan Lee,jordan@example.org\nSam Roe,\n")])
+        #expect(try await eventually { window.shows("Match the Columns") && window.isEnabled("Next") })
+        try await settle()
+        try window.press(.enter)
+        #expect(try await eventually { window.shows("Check the Rows") && window.isEnabled("Import 2 People") })
+        let model = try #require(importing)
+        // The list asks for the keyboard as it appears.
+        #expect(try await eventually { window.front.firstResponder is NSTableView })
+        try window.press(.space)
+        #expect(try await eventually { model.preview.rows.map(\.isSkipped) == [true, false] && window.isEnabled("Import 1 Person") })
+        try await settle()
+        try window.press(.enter)
+        #expect(try await eventually { window.shows("Added 1 person.") && window.isEnabled("Done") })
+        #expect(window.shows("The file you imported isn’t encrypted."))
+        try await settle()
+        try window.press(.enter)
+        #expect(try await eventually { records.sheet == nil })
+        #expect(try people() == ["Sam Roe"])
+    }
+}

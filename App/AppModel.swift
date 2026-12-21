@@ -80,6 +80,12 @@ final class AppModel {
         try vault.backUpNow()
     }
 
+    /// File → Import CSV…
+    func importByAsking() async {
+        guard canAskInMainWindow, let url = await panels.chooseSpreadsheet() else { return }
+        await records?.startImport([url])
+    }
+
     func exportBackup(to url: URL) async throws {
         records?.saveDrafts()
         try await vault.exportBackup(to: url)
@@ -97,6 +103,7 @@ final class AppModel {
     private func openRecords() {
         if case .unlocked(let database) = vault.state { records = RecordsModel(database: database, goingCold: settings.goingCold) }
         records?.onGoingColdChange = { [weak self] in self?.setGoingCold($0) }
+        records?.backUp = { [weak self] in try self?.backUpNow() }
         // The time spent locked shouldn't count toward the next idle lock.
         lockMonitor?.restart()
     }

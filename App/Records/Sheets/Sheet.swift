@@ -30,6 +30,7 @@ extension RecordsModel {
         case filter(FilterEntry)
         case merge(MergeEntry)
         case duplicates(DuplicatesList)
+        case importing(ImportModel)
 
         var id: String {
             switch self {
@@ -57,6 +58,7 @@ extension RecordsModel {
             case .filter: "filter"
             case .merge: "merge"
             case .duplicates: "duplicates"
+            case .importing: "import"
             }
         }
     }
@@ -76,6 +78,7 @@ extension RecordsModel.Sheet {
         case .filter(let entry): entry.forget()
         case .merge(let entry): entry.forget()
         case .duplicates(let list): list.forget()
+        case .importing(let model): model.forget()
         default: break
         }
     }
@@ -127,6 +130,7 @@ struct SheetView: View {
         case .filter(let entry): FilterView(records: records, entry: entry)
         case .merge(let entry): MergeView(records: records, entry: entry)
         case .duplicates(let list): DuplicatesView(records: records, list: list)
+        case .importing(let model): ImportView(records: records, model: model)
         }
     }
 }

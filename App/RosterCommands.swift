@@ -30,6 +30,12 @@ struct RosterCommands: Commands {
                 .disabled(!canAct)
         }
         CommandGroup(replacing: .importExport) {
+            Button("Import CSV…") {
+                openWindow(id: "main")
+                Task { await model.importByAsking() }
+            }
+            .disabled(!canAct)
+            Divider()
             Button("Export Encrypted Backup…") {
                 Task { if case .failed(let problem) = await model.exportByAsking() { model.records?.problem = problem } }
             }

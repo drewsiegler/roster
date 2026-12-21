@@ -1,0 +1,4 @@
+Name,Given Name,Family Name,Nickname,E-mail 1 - Type,E-mail 1 - Value,E-mail 2 - Type,E-mail 2 - Value,Phone 1 - Type,Phone 1 - Value,Organization 1 - Name,Organization 1 - Title,Address 1 - Formatted,Address 1 - Street,Address 1 - City,Labels,Notes
+Jordan Example,Jordan,Example,,* Home,jordan@example.org,Work,jordan@work.example.org,Mobile,555-010-0101,Example Tenants Union,co-chair,"1 Sample St, Springfield",1 Sample St,Springfield,* myContacts ::: Housing,From Google
+Morgan Sample,Morgan,Sample,Mo,* Home,morgan@example.org,,,Mobile,555-010-0104,Sample Food Co-op,,,,,* myContacts ::: Food,
+Taylor Demo,Taylor,Demo,,* Home,taylor@example.org,,,,,,,,,,* myContacts,"Wants updates by text"

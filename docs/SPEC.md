@@ -568,24 +568,30 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
 ## 7. Getting data in and out
 
 **CSV import** (File → Import CSV…, or drop a `.csv` file on the window)
-- Handles exports from Excel, Numbers and Google Sheets: UTF-8 with or without a BOM, quoted fields, line breaks inside fields, and comma or semicolon separators.
+- Handles exports from Excel, Numbers and Google Sheets: UTF-8 with or without a BOM, UTF-16 and Windows-1252; quoted fields and line breaks inside fields; commas, semicolons or tabs between cells, and Excel's `sep=` line. Up to 50,000 rows or 50 MB at a time.
+- A file Roster can't read says what to do instead: an Excel or Numbers file is saved as CSV first, a quote that never closes names its line, and several files at once are imported one by one.
 - Steps:
-  1. Choose the record kind.
-  2. Map each column to one of:
-     - a built-in field
+  1. Choose the record kind. It starts as the kind showing.
+  2. Map each column. Roster guesses from the heading, and from the values when the heading says nothing. A column can become:
+     - a built-in field, or for people a first or last name (joined into the name, with "Last, First" as the sort name)
+     - the notes
      - an existing custom field
-     - a new custom field
-     - tags (comma-separated)
-     - **a linked record**, which finds or creates records of a chosen kind and links them with a chosen link type (for example, an "Organization" column becomes orgs linked as "member of")
+     - a new custom field, typed from its values, with the choices the file has
+     - tags (commas or semicolons between them)
+     - **a linked record**, which finds or creates records of a chosen kind and links them with a chosen link type (for example, an "Organization" column becomes orgs linked as "member of"), and a role column for those links
      - ignore
-  3. Preview, with duplicate detection: email match first, then an exact name match within the kind. A row that looks like an existing record offers Create or Skip. An import only adds records: it never merges or changes one that's there. Drew merges afterwards, with Find Duplicates… (§5).
-  4. Import, all in one transaction.
+  3. Preview, with duplicate detection: email match first, then phone, then an exact name match within the kind, then a similar name. A row can look like a record in Roster or an earlier row of the file, and the rows that do are listed first. Each row is Create or Skip, and Skip All That Look Alike skips them all at once. An import only adds records: it never merges or changes one that's there, and never makes two rows one. Drew merges afterwards, with Find Duplicates… (§5).
+     - A linked name that two records have asks which one. The oldest is chosen until Drew picks.
+     - "Tag everyone" gives every new record a tag.
+     - A value that doesn't fit its column (a date that isn't one, a level the ladder doesn't have) goes in the notes with its heading, so nothing in the file is lost.
+  4. Import, after today's backup. If the backup fails, nothing is imported. It's all one transaction, saved while the window keeps working, with a progress bar. Stop, or locking Roster, saves nothing.
+  5. The end says how many records were added and how many of them look like someone, offers Find Duplicates…, and says the file itself isn't encrypted.
+- ⌘Z right after an import deletes the records it made, for good and not into the Archive, along with the tags, columns and linked records it made. Redo brings them back.
 
 **Exports**
 - CSV of the current table view, respecting its columns and filter.
 - JSON of the whole database.
 - vCard (nice-to-have, M8; see below).
-- ⌘Z right after an import deletes the records it made, for good and not into the Archive.
 - Every export is plaintext, so each one needs Touch ID and shows a warning (§3).
 
 **vCard import** *(M6)* **and export** *(nice-to-have, M8)*

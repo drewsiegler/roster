@@ -32,6 +32,12 @@ struct RecordsView: View {
         }
         .showsProblems(of: records, if: records.sheet == nil)
         .background(WindowUndo(records: records))
+        // A spreadsheet dropped anywhere on the window is imported.
+        .dropDestination(for: URL.self) { urls, _ in
+            guard model.canAskInMainWindow else { return false }
+            Task { await records.startImport(urls) }
+            return true
+        }
     }
 
     @ViewBuilder private var warnings: some View {
