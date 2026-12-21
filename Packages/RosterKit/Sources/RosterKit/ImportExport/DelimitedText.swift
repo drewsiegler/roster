@@ -9,6 +9,7 @@ public enum DelimitedText {
     }
 
     public static let largestFile = 50 * 1024 * 1024
+    /// Not counting the headings.
     public static let mostRows = 50_000
 
     /// Every row has as many cells as the longest one. Blank rows are left out, and each cell is trimmed.
@@ -85,7 +86,7 @@ private struct Reader {
             cell.removeAll(keepingCapacity: true)
             if row.contains(where: { !$0.isEmpty }) {
                 rows.append(row)
-                if rows.count > DelimitedText.mostRows { throw .tooBig }
+                if rows.count > DelimitedText.mostRows + 1 { throw .tooBig }
             }
             row.removeAll(keepingCapacity: true)
         }

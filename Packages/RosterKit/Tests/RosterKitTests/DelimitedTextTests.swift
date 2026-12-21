@@ -94,9 +94,10 @@ struct DelimitedTextTests {
         #expect(error(Data(repeating: UInt8(ascii: "a"), count: 50 * 1024 * 1024 + 1)) == .tooBig)
     }
 
+    /// The headings and 50,000 rows under them, as the Import sheet counts them.
     @Test func aFileOverFiftyThousandRows() throws {
-        let rows = Array(repeating: "a,b", count: 50_000)
-        #expect(try DelimitedText.rows(in: Data(rows.joined(separator: "\n").utf8)).count == 50_000)
+        let rows = ["Name,Email"] + Array(repeating: "a,b", count: 50_000)
+        #expect(try DelimitedText.rows(in: Data(rows.joined(separator: "\n").utf8)).count == 50_001)
         #expect(error(Data((rows + ["c,d"]).joined(separator: "\n").utf8)) == .tooBig)
     }
 
