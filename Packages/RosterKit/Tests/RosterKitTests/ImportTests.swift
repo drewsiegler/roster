@@ -282,7 +282,10 @@ struct ImportTests {
         #expect(jordan[byName["Joined"]!.id] == "2026-01-05")
         #expect(jordan[byName["Story"]!.id] == "Long\nstory")
         let sam = try person("Sam Roe")
-        #expect(try test.fields.values(ofRecord: sam.id)[byName["Dues"]!.id] == nil)
+        let samValues = try test.fields.values(ofRecord: sam.id)
+        #expect(samValues[byName["Dues"]!.id] == nil)
+        // "no" is a box that isn't ticked, not one that doesn't fit.
+        #expect(samValues[byName["Signed"]!.id] == nil)
         #expect(sam.notes == "Dues: soon")
     }
 
@@ -292,6 +295,14 @@ struct ImportTests {
         #expect(preview.newColumns.map(\.name) == ["Email 2", "Ward 2", "Ward 3"])
         try test.imports.run(preview)
         #expect(try test.fields.fields().map(\.name) == ["Ward", "Email 2", "Ward 2", "Ward 3"])
+    }
+
+    @Test func undoSaysWhichColumnsTheImportMade() throws {
+        let undo = try importing("Name,Shift\nJordan Lee,Day", .person, [.field(.name), .newColumn(.text)])
+        let shift = try #require(try test.fields.fields().first { $0.name == "Shift" })
+        #expect(undo.fieldIDs == [shift.id])
+        #expect(try undo.applied(to: test.database).fieldIDs == [shift.id])
+        #expect(try importing("Name\nSam Roe").fieldIDs.isEmpty)
     }
 
     @Test func valuesThatDontFitGoInTheNotes() throws {
@@ -375,7 +386,7 @@ struct ImportTests {
             #expect(try test.strings("SELECT id FROM searchIndex_data WHERE instr(block, CAST('\(word.dropFirst(3))' AS BLOB))") == [], "\(word)")
         }
 
-        try redo.applied(to: test.database)
+        _ = try redo.applied(to: test.database)
         #expect(try test.count("record") == 42)
         #expect(try test.records.rows(RecordQuery(searchText: "ghtyrf")).count == 40)
         #expect(try test.fields.fields().map(\.name) == ["Shift", "Story"])

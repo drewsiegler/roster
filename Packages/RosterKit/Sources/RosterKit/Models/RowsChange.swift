@@ -61,6 +61,11 @@ public struct RowsChange: UndoableChange {
         Set((Array(adding.keys) + removing + editing.keys).filter { $0.table == .record }.map { $0.values[0] })
     }
 
+    /// Drew's columns that it adds, takes out or edits.
+    public var fieldIDs: Set<String> {
+        Set((Array(adding.keys) + removing + editing.keys).filter { $0.table == .fieldDefinition }.map { $0.values[0] })
+    }
+
     public func applied(to database: AppDatabase) throws -> RowsChange { try database.pool.write(apply) }
 
     /// Deleting more records or values than this writes the search index again, which is quicker than taking the words

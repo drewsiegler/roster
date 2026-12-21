@@ -54,6 +54,8 @@ public struct ImportPreview: Equatable, Sendable {
         }
     }
 
+    public init() {}
+
     /// The ones that look like someone come first, then the rest, each in the file's order.
     public var rows: [Row] = []
     /// Rows with neither a name nor an email.
