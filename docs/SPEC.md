@@ -578,7 +578,7 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
      - an existing custom field
      - a new custom field, typed from its values, with the choices the file has
      - tags (commas or semicolons between them)
-     - **a linked record**, which finds or creates records of a chosen kind and links them with a chosen link type (for example, an "Organization" column becomes orgs linked as "member of"), and a role column for those links
+     - **a linked record**, which finds or creates records of a chosen kind and links them with a chosen link type (for example, an "Organization" column becomes orgs linked as "member of"), and a role column for those links. A name that's in Roster links to that record; otherwise a name that's a row of the same file links to that row. Nothing links to itself.
      - ignore
   3. Preview, with duplicate detection: email match first, then phone, then an exact name match within the kind, then a similar name. A row can look like a record in Roster or an earlier row of the file, and the rows that do are listed first. Each row is Create or Skip, and Skip All That Look Alike skips them all at once. An import only adds records: it never merges or changes one that's there, and never makes two rows one. Drew merges afterwards, with Find Duplicates… (§5).
      - A linked name that two records have asks which one. The oldest is chosen until Drew picks.
@@ -597,22 +597,24 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
 **vCard import** *(M6)* **and export** *(nice-to-have, M8)*
 
 *Import* (File → Import vCards…, or drop `.vcf` files on the window)
-- Roster reads vCards itself. Apple's reader stops at the first damaged card without saying so and drops the categories. A damaged card is skipped and counted, and never stops the others.
-- Reads `.vcf` files holding one contact or many, in vCard 3.0 or 4.0.
+- Roster reads vCards itself. Apple's reader stops at the first damaged card without saying so and drops the categories. A damaged card (one that starts and never ends) is skipped and counted, and never stops the others.
+- Reads one or more `.vcf` files at once, each holding one contact or many, in vCard 2.1, 3.0 or 4.0: folded lines, escaped commas and semicolons, quoted-printable text, and UTF-8, UTF-16 or an older character set. Up to 50,000 cards or 500 MB at a time. Photos are skipped as they're read. Cards and spreadsheets are imported separately.
 - An export from Contacts.app works (select contacts, then File → Export → Export vCard…). That means Roster never needs permission to read Drew's address book.
+- The first step says how many cards there are and how many are damaged, and asks which link type joins people to their company. It starts as "works at", and offers the link types from people to orgs that aren't hidden.
 - Field mapping:
 
   | vCard | Roster |
   |---|---|
-  | FN / N | `name`; `sortName` as "Family, Given" |
-  | first EMAIL, TEL, URL, ADR | `email`, `phone`, `website`, `address` |
-  | extra EMAIL / TEL values | added to notes under "Other contact info" |
-  | ORG (+ TITLE) | an org record, found or created, linked with a link type chosen in the import sheet (default "works at"); TITLE becomes the link's role |
-  | CATEGORIES | tags |
+  | FN / N | `name` (from N's parts, or the email, when there's no FN); `sortName` as "Family, Given" |
+  | the preferred EMAIL, TEL, URL, ADR | `email`, `phone`, `website`, `address` |
+  | the others | added to notes under "Other contact info" |
+  | ORG (+ TITLE) | an org record, found or created, linked with the chosen link type; TITLE becomes the role of the link to the first org. If every link type from people to orgs is hidden, "Company:" and "Title:" go in the notes instead |
+  | a company's own card (KIND:org, "show as company" in Contacts, or a card with only an org name) | an org named after the company. A person's name on it goes in the notes as "Contact:" |
+  | CATEGORIES | tags, except Google's own "myContacts" and "starred" |
   | NOTE | added to notes |
   | PHOTO, BDAY, everything else | ignored |
 
-- Preview and duplicate handling work the same as CSV: match on email, then exact name, with Create or Skip for each row.
+- Preview, duplicate handling, saving, Stop, locking and ⌘Z work the same as CSV, with the same look-alike rules and Create or Skip for each card.
 
 *Export* (File → Export vCards…, for the selected people or the current People view)
 - Writes one `.vcf` file in vCard 3.0, which works best with Contacts and phones.

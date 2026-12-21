@@ -8,6 +8,7 @@ final class FilePanels {
     lazy var chooseFile: (_ folder: URL) async -> URL? = { [unowned self] in await openFile(startingIn: $0) }
     lazy var chooseDestination: (_ name: String) async -> URL? = { [unowned self] in await saveFile(named: $0) }
     lazy var chooseSpreadsheet: () async -> URL? = { [unowned self] in await openSpreadsheet() }
+    lazy var chooseCards: () async -> [URL] = { [unowned self] in await openCards() }
 
     private(set) var panel: NSSavePanel?
 
@@ -31,6 +32,16 @@ final class FilePanels {
         panel.message = "Choose a spreadsheet saved as CSV."
         panel.prompt = "Import"
         return await show(panel)
+    }
+
+    private func openCards() async -> [URL] {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.vCard]
+        panel.allowsMultipleSelection = true
+        panel.message = "Choose contact cards. In Contacts, select people, then choose File → Export → Export vCard…."
+        panel.prompt = "Import"
+        guard await show(panel) != nil else { return [] }
+        return panel.urls
     }
 
     private func saveFile(named name: String) async -> URL? {

@@ -197,6 +197,23 @@ struct PerformanceTests {
         #expect(typical < 1_000)
     }
 
+    /// 5,000 cards as Contacts writes them, one in ten with a photo of about 100 KB.
+    @Test func readingFiveThousandCardsTakesUnderASecond() throws {
+        let photo = Array(repeating: String(repeating: "QUJD", count: 18), count: 1_400).joined(separator: "\r\n ")
+        let text = (1...5_000).map { number in
+            "BEGIN:VCARD\r\nVERSION:3.0\r\nN:Person \(number);Sample;;;\r\nFN:Sample Person \(number)\r\nORG:Org \(number % 50);\r\nTITLE:Organizer\r\n"
+                + "item1.EMAIL;type=INTERNET;type=pref:sample\(number)@example.org\r\nTEL;type=CELL;type=VOICE;type=pref:555-010-\(number % 100)\r\n"
+                + "item2.ADR;type=HOME:;;\(number) Sample St;Springfield;CA;95000;USA\r\nNOTE:Met at the rent meeting\\, spring.\\nCares about repairs.\r\n"
+                + "CATEGORIES:housing,volunteers\r\n" + (number.isMultiple(of: 10) ? "PHOTO;ENCODING=b;TYPE=JPEG:\(photo)\r\n" : "") + "END:VCARD\r\n"
+        }.joined()
+        let data = Data(text.utf8)
+        let label = LinkLabel(typeID: BuiltInLinkType.worksAt.id, isForward: true, text: "works at")
+        let (typical, slowest, count) = try time { try ContactCards.records(in: [data], orgLabel: label).records.count }
+        print("SPEED read 5,000 cards (\(data.count / 1_048_576) MB): typical \(typical) ms, slowest \(slowest) ms")
+        #expect(count == 5_000)
+        #expect(typical < 1_000)
+    }
+
     /// 5,000 rows with an org, tags, a level and notes, into a database with 10,000 records.
     @Test func importingFiveThousandRowsTakesUnderThreeSeconds() throws {
         let test = try TestDatabase()

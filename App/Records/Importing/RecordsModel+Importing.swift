@@ -2,20 +2,25 @@ import Foundation
 import RosterKit
 
 extension RecordsModel {
-    /// Reads a spreadsheet Drew chose or dropped on the window, and opens the Import sheet. A file that can't be imported
-    /// says why, and what to do.
+    /// Reads a spreadsheet or contact cards Drew chose or dropped on the window, and opens the Import sheet. A file that
+    /// can't be imported says why, and what to do.
     func startImport(_ urls: [URL]) async {
         guard !isClosed, sheet == nil else { return }
         saveDrafts()
-        let result = await ImportFile.rows(of: urls)
+        let orgLabel = (try? linkRepository.types()).flatMap(ImportModel.orgLabel)
+        let result = await ImportFile.contents(of: urls, orgLabel: orgLabel)
         // Roster may have locked, or another sheet opened, while the file was read.
         guard !isClosed, sheet == nil else { return }
         switch result {
         case .failure(let problem): self.problem = problem.message
-        case .success(let rows):
+        case .success(.rows(let rows)):
             let kind: RecordKind = if case .kind(let kind) = section { kind } else { .person }
             attempt(Problem.reading) {
                 sheet = .importing(ImportModel(kind: kind, rows: rows, imports: imports, fields: fields, types: try linkRepository.types()))
+            }
+        case .success(.cards(let cards, let files)):
+            attempt(Problem.reading) {
+                sheet = .importing(ImportModel(cards: cards, files: files, orgLabel: orgLabel, imports: imports, fields: fields, types: try linkRepository.types()))
             }
         }
     }
@@ -37,10 +42,10 @@ extension RecordsModel {
         }
     }
 
-    /// Looks among the kind of records that were imported.
+    /// Looks among the kind of records most of the look-alikes are.
     func findDuplicates(after model: ImportModel) {
         guard sheet == .importing(model) else { return }
-        askToFindDuplicates(of: model.kind)
+        askToFindDuplicates(of: model.lookalikeKind)
     }
 
     /// Catches up with columns an import made, or that undo took away or brought back, and shows the ones that are there.

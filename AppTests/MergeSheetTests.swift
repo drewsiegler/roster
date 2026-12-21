@@ -99,13 +99,15 @@ struct MergeSheetTests {
         records.askToMerge()
         let entry = try #require(entry)
         let conflict = try #require(entry.preview?.conflicts.first)
-        #expect(entry.merge.kept == a && entry.choice(for: conflict) == a)
-        entry.choose(b, for: conflict)
-        #expect(entry.choice(for: conflict) == b)
-        entry.kept = b
-        #expect(entry.choice(for: conflict) == b && entry.merge.choices.isEmpty)
-        entry.kept = a
-        #expect(entry.choice(for: conflict) == a)
+        // Both have as much filled in, and they can be made in the same millisecond, so either may be suggested.
+        let suggested = entry.merge.kept, other = suggested == a ? b : a
+        #expect(entry.choice(for: conflict) == suggested)
+        entry.choose(other, for: conflict)
+        #expect(entry.choice(for: conflict) == other)
+        entry.kept = other
+        #expect(entry.choice(for: conflict) == other && entry.merge.choices.isEmpty)
+        entry.kept = suggested
+        #expect(entry.choice(for: conflict) == suggested)
     }
 
     @Test func returnMergesAndUndoBringsThemBack() async throws {

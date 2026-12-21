@@ -4,7 +4,8 @@ import SwiftUI
 import Testing
 @testable import Roster
 
-/// File → Import CSV…: matching the columns, checking the rows, and saving. An import only adds records.
+/// File → Import CSV… and Import vCards…: matching the columns or choosing how to link companies, checking the rows,
+/// and saving. An import only adds records.
 @MainActor
 struct ImportSheetTests {
     private let vault: TestVault
@@ -94,7 +95,9 @@ struct ImportSheetTests {
     @Test(arguments: [
         ("book.xlsx", Data([0x50, 0x4B, 0x03, 0x04, 0, 0]), "That’s an Excel file. Save it as CSV first"),
         ("book.numbers", Data("x".utf8), "That’s a Numbers file. Export it as CSV first"),
-        ("cards.vcf", Data("BEGIN:VCARD\n".utf8), "Roster can’t import contact cards yet."),
+        ("cards.vcf", Data("Name,Email\nJordan Lee,\n".utf8), "That file isn’t contact cards."),
+        ("cards.vcf", Data(), "That file is empty."),
+        ("cards.vcf", Data("BEGIN:VCARD\nFN:Jordan Lee\n".utf8), "None of the cards can be read."),
         ("empty.csv", Data(), "That file is empty."),
         ("photo.csv", Data([0x89, 0x50, 0x4E, 0x47, 0, 0]), "That file isn’t a spreadsheet saved as CSV."),
         ("quote.csv", Data("Name\n\"Jordan\nLee".utf8), "A quote that opens on line 2 never closes"),
@@ -119,6 +122,23 @@ struct ImportSheetTests {
         await records.startImport([try file("a.csv", "Name\nJordan Lee"), try file("b.csv", "Name\nSam Roe")])
         #expect(records.sheet == nil)
         #expect(records.problem == "Roster imports one spreadsheet at a time. Import them one by one.")
+    }
+
+    @Test func cardsAndSpreadsheetsAreImportedSeparately() async throws {
+        await records.startImport([try file("a.vcf", Self.cards), try file("b.csv", "Name\nSam Roe")])
+        #expect(records.sheet == nil)
+        #expect(records.problem == "Import contact cards and spreadsheets separately.")
+    }
+
+    @Test func cardsOverFiveHundredMegabytesArentRead() async throws {
+        let url = try file("huge.vcf", Self.cards)
+        let handle = try FileHandle(forWritingTo: url)
+        try handle.truncate(atOffset: UInt64(ContactCards.largestFiles + 1))
+        try handle.close()
+        // It can't be opened, so the message can only be this one if Roster never tried to read it.
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: url.path)
+        await records.startImport([url])
+        #expect(records.problem?.hasPrefix("Those cards are too big to import at once.") == true, "\(records.problem ?? "nothing")")
     }
 
     @Test func aFileDroppedWhileTheWindowAsksSomethingElseIsIgnored() async throws {
@@ -327,6 +347,146 @@ struct ImportSheetTests {
         #expect(try people() == ["Jordan Lee"])
         #expect(records.fields(of: .person).map(\.name) == ["Shift"])
         #expect(records.fields(of: .person).allSatisfy(records.isShown))
+    }
+
+    // MARK: Contact cards
+
+    /// A person at a company, the company's own card, and a person with no company. All made up.
+    private static let cards = """
+        BEGIN:VCARD
+        VERSION:3.0
+        N:Example;Jordan;;;
+        FN:Jordan Example
+        ORG:Example Tenants Union;
+        TITLE:Co-chair
+        EMAIL;type=INTERNET;type=pref:jordan@example.org
+        END:VCARD
+        BEGIN:VCARD
+        VERSION:3.0
+        N:;;;;
+        FN:Example Tenants Union
+        ORG:Example Tenants Union;
+        X-ABShowAs:COMPANY
+        END:VCARD
+        BEGIN:VCARD
+        VERSION:3.0
+        FN:Sam Roe
+        CATEGORIES:housing
+        END:VCARD
+
+        """
+
+    private func orgs() throws -> [String] { try vault.records.rows(RecordQuery(kind: .org)).map(\.name).sorted() }
+
+    @Test func contactCardsImportAsPeopleLinkedToTheirCompanies() async throws {
+        await records.startImport([try file("people.vcf", Self.cards)])
+        let model = try #require(importing)
+        #expect(model.isCards && model.step == .matching)
+        #expect(model.rowCount == 3 && model.damaged == 0)
+        #expect(model.orgLabel?.typeID == BuiltInLinkType.worksAt.id && model.orgLabel?.isForward == true)
+        #expect(model.orgLabels.contains { $0.typeID == BuiltInLinkType.memberOf.id })
+        await model.showPreview()
+        #expect(model.step == .previewing && model.preview.toCreate == 3)
+        #expect(model.summary.hasPrefix("3 cards."))
+        await save(model)
+        #expect(model.step == .done)
+        #expect(model.addedText == "Added 2 people and 1 org.")
+        #expect(try people() == ["Jordan Example", "Sam Roe"])
+        #expect(try orgs() == ["Example Tenants Union"])
+        let jordan = try #require(try vault.records.rows(RecordQuery(kind: .person)).first { $0.name == "Jordan Example" })
+        let links = try vault.links.links(of: jordan.id)
+        #expect(links.map(\.other.name) == ["Example Tenants Union"] && links.map(\.details.role) == ["Co-chair"])
+    }
+
+    @Test func theCompanyLinkIsTheOneChosen() async throws {
+        await records.startImport([try file("people.vcf", Self.cards)])
+        let model = try #require(importing)
+        let member = try #require(model.orgLabels.first { $0.typeID == BuiltInLinkType.memberOf.id })
+        model.orgLabel = member
+        await model.showPreview()
+        await save(model)
+        let jordan = try #require(try vault.records.rows(RecordQuery(kind: .person)).first { $0.name == "Jordan Example" })
+        #expect(try vault.links.links(of: jordan.id).map(\.label.typeID) == [BuiltInLinkType.memberOf.id])
+    }
+
+    @Test func severalFilesOfCardsImportTogetherAndDamagedOnesAreCounted() async throws {
+        let damaged = "BEGIN:VCARD\nFN:Cut Off\nBEGIN:VCARD\nFN:Ana Diaz\nEND:VCARD\n"
+        await records.startImport([try file("a.vcf", Self.cards), try file("b.vcf", damaged)])
+        let model = try #require(importing)
+        #expect(model.rowCount == 4 && model.damaged == 1)
+        #expect(model.cardsText == "The files have 4 cards. 1 card is damaged, so it’s left out. Nothing is saved until you import.")
+        await model.showPreview()
+        await save(model)
+        #expect(try people() == ["Ana Diaz", "Jordan Example", "Sam Roe"])
+        #expect(model.addedText == "Added 3 people and 1 org.")
+        #expect(model.unencryptedText == "The files you imported aren’t encrypted.")
+    }
+
+    /// The cards shown have to be linked the way the picker says when Next is pressed.
+    @Test func changingTheCompanyLinkWhileItComparesShowsNoCards() async throws {
+        let text = (0..<40_000).map { "BEGIN:VCARD\nFN:Person \($0)\nEMAIL:person\($0)@example.org\nORG:Org \($0 % 40)\nEND:VCARD\n" }.joined()
+        await records.startImport([try file("big.vcf", text)])
+        let model = try #require(importing)
+        let member = try #require(model.orgLabels.first { $0.typeID == BuiltInLinkType.memberOf.id })
+        let comparing = Task { await model.showPreview() }
+        #expect(try await eventually { model.isWorking })
+        model.orgLabel = member
+        await comparing.value
+        #expect(model.step == .matching)
+        await model.showPreview()
+        #expect(model.step == .previewing)
+        #expect(model.preview.rows.first?.record.links.map(\.label) == [member])
+    }
+
+    @Test func findDuplicatesAfterCardsLooksAmongPeople() async throws {
+        _ = try vault.records.create(.person, name: "Sam Roe")
+        await records.startImport([try file("people.vcf", Self.cards)])
+        let model = try #require(importing)
+        await model.showPreview()
+        await save(model)
+        #expect(model.addedLookalikes == 1)
+        records.findDuplicates(after: model)
+        guard case .duplicates(let list) = records.sheet else { return #expect(Bool(false), "Find Duplicates didn't open") }
+        #expect(list.kind == .person && list.groups.count == 1)
+    }
+
+    /// The company's own card looks like the org that's there, and nobody else looks like anyone.
+    @Test func findDuplicatesAfterCardsLooksAmongOrgsWhenThoseLookAlike() async throws {
+        _ = try vault.records.create(.org, name: "Example Tenants Union")
+        await records.startImport([try file("people.vcf", Self.cards)])
+        let model = try #require(importing)
+        await model.showPreview()
+        await save(model)
+        #expect(model.addedLookalikes == 1)
+        records.findDuplicates(after: model)
+        guard case .duplicates(let list) = records.sheet else { return #expect(Bool(false), "Find Duplicates didn't open") }
+        #expect(list.kind == .org && list.groups.count == 1)
+    }
+
+    @Test func lockingClosesItAndForgetsTheCards() async throws {
+        await records.startImport([try file("people.vcf", Self.cards)])
+        let model = try #require(importing)
+        await model.showPreview()
+        records.close()
+        #expect(records.sheet == nil)
+        #expect(model.rowCount == 0 && model.preview.rows.isEmpty)
+    }
+
+    @Test func cardsCanBeImportedWithTheKeyboardAlone() async throws {
+        let window = TestWindow(Host(records: records))
+        defer { window.close() }
+        await records.startImport([try file("people.vcf", Self.cards)])
+        #expect(try await eventually { window.shows("Import Contact Cards") && window.isEnabled("Next") })
+        try await settle()
+        try window.press(.enter)
+        #expect(try await eventually { window.shows("Check the Cards") && window.isEnabled("Import 3 Cards") })
+        try await settle()
+        try window.press(.enter)
+        #expect(try await eventually { window.shows("Added 2 people and 1 org.") && window.isEnabled("Done") })
+        #expect(window.shows("The file you imported isn’t encrypted."))
+        try await settle()
+        try window.press(.enter)
+        #expect(try await eventually { records.sheet == nil })
     }
 
     @Test func itCanBeDoneWithTheKeyboardAlone() async throws {

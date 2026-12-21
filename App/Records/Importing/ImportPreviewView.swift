@@ -8,7 +8,7 @@ struct ImportPreviewView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Check the Rows").font(.headline)
+            Text(model.isCards ? "Check the Cards" : "Check the Rows").font(.headline)
             Text(model.summary).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             ForEach(model.ambiguousNames, id: \.self) { name in
                 if let matches = model.preview.ambiguous[name], let first = matches.first {

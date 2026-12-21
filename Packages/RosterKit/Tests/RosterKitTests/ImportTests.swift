@@ -204,6 +204,26 @@ struct ImportTests {
 
     // MARK: Importing
 
+    /// A chapter and the org it's a chapter of, in one file of orgs.
+    @Test func aLinkedNameThatIsAlsoARowOfTheFileLinksToThatRow() throws {
+        let chapter = LinkLabel(typeID: BuiltInLinkType.chapterOf.id, isForward: true, text: "chapter of")
+        try importing(
+            "Name,Chapter Of\nExample Tenants Union North,example tenants union\nExample Tenants Union,\nSample Collective,Sample Collective\n",
+            .org, [.field(.name), .linked(.org, chapter)])
+        #expect(try test.strings("SELECT name FROM record ORDER BY name") == ["Example Tenants Union", "Example Tenants Union North", "Sample Collective"])
+        // Not to itself.
+        #expect(try test.count("link") == 1)
+    }
+
+    /// The one in Roster comes first, as for any linked name.
+    @Test func aLinkedNameInRosterAndInTheFileLinksToTheOneInRoster() throws {
+        let union = try test.records.create(.org, name: "Example Tenants Union")
+        let chapter = LinkLabel(typeID: BuiltInLinkType.chapterOf.id, isForward: true, text: "chapter of")
+        try importing("Name,Chapter Of\nExample Tenants Union North,Example Tenants Union\nExample Tenants Union,\n", .org, [.field(.name), .linked(.org, chapter)])
+        let north = try #require(test.strings("SELECT id FROM record WHERE name = 'Example Tenants Union North'").first)
+        #expect(try test.links.links(of: north).map(\.other.id) == [union.id])
+    }
+
     @Test func noRecordThatWasThereChangesAndNoTwoRowsBecomeOne() throws {
         for name in ["Jordan Lee", "Sam Roe"] {
             let id = try test.records.create(.person, name: name).id

@@ -10,4 +10,6 @@ Import them only into the **Debug** copy of Roster, never the real one.
 | `google-contacts.csv` | Google Contacts' own headings, with a second email, an address split into parts, and Google's labels |
 | `orgs-with-semicolons.csv` | Orgs, with semicolons between cells as European Excel writes them, Windows-1252 text, two ways of writing a date, and a checkbox column |
 | `five-thousand-people.csv` | 5,000 people in 40 orgs, to watch the progress bar and try Stop |
-| `problems/` | Files Roster turns away, each with a message that says what to do |
+| `contact-cards.vcf` | Contact cards in versions 2.1, 3.0 and 4.0, as Contacts.app and others write them: a company's own card and two of its people, a photo, quoted-printable text with an accent, a damaged card, and a card with the same email as another |
+| `second-file.vcf` | One more card, to try importing two files at once |
+| `problems/` | Files Roster turns away, each with a message that says what to do. `not-cards.vcf` is a spreadsheet with a card's name |

@@ -1,7 +1,8 @@
 import RosterKit
 import SwiftUI
 
-/// File → Import CSV…: matching the columns, checking the rows, saving, and what happened.
+/// File → Import CSV… and Import vCards…: matching the columns or choosing how to link companies, checking the rows,
+/// saving, and what happened.
 struct ImportView: View {
     let records: RecordsModel
     @Bindable var model: ImportModel
@@ -10,6 +11,7 @@ struct ImportView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             switch model.step {
+            case .matching where model.isCards: CardsStartView(model: model)
             case .matching: ColumnMatchingView(model: model)
             case .previewing: ImportPreviewView(model: model)
             case .importing: saving
@@ -34,17 +36,15 @@ struct ImportView: View {
 
     private var done: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Added \(model.added.formatted()) \(noun(model.added)).").font(.headline)
+            Text(model.addedText).font(.headline)
             if model.addedLookalikes > 0 {
-                Text("\(model.addedLookalikes.formatted()) of them \(model.addedLookalikes == 1 ? "looks" : "look") like someone in Roster or earlier in the file. Nothing was merged. To merge them, click Find Duplicates… below.")
+                Text("\(model.addedLookalikes.formatted()) of them \(model.addedLookalikes == 1 ? "looks" : "look") like someone in Roster or earlier in the \(model.fileCount == 1 ? "file" : "files"). Nothing was merged. To merge them, click Find Duplicates… below.")
             }
-            Text("The file you imported isn’t encrypted. If it has people’s details, delete it or keep it somewhere safe.")
+            Text("\(model.unencryptedText) If \(model.fileCount == 1 ? "it has" : "they have") people’s details, delete \(model.fileCount == 1 ? "it" : "them") or keep \(model.fileCount == 1 ? "it" : "them") somewhere safe.")
             Text("To take the import back, choose Edit → Undo Import.").foregroundStyle(.secondary)
         }
         .fixedSize(horizontal: false, vertical: true)
     }
-
-    private func noun(_ count: Int) -> String { (count == 1 ? model.kind.singular : model.kind.plural).lowercased() }
 
     @ViewBuilder private var buttons: some View {
         HStack {
@@ -52,7 +52,7 @@ struct ImportView: View {
             case .matching:
                 if model.isWorking {
                     ProgressView().controlSize(.small)
-                    Text("Comparing the rows…").foregroundStyle(.secondary)
+                    Text(model.isCards ? "Comparing the cards…" : "Comparing the rows…").foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
@@ -61,7 +61,7 @@ struct ImportView: View {
                 Button("Back") { model.back() }
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Import \(model.preview.toCreate.formatted()) \(noun(model.preview.toCreate).capitalized)") { records.runImport(model) }
+                Button(model.importTitle) { records.runImport(model) }
                     .keyboardShortcut(.defaultAction)
                     .disabled(model.preview.toCreate == 0)
             case .importing:

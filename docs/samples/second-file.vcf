@@ -1,0 +1,10 @@
+BEGIN:VCARD
+VERSION:3.0
+N:Sample;Morgan;;;
+FN:Morgan Sample
+ORG:Sample Food Co-op;
+TITLE:Treasurer
+EMAIL;type=INTERNET;type=pref:morgan@example.org
+TEL;type=CELL:555-010-0104
+CATEGORIES:food
+END:VCARD

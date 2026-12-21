@@ -135,10 +135,18 @@ struct ImportWork {
             return id
         }
 
+        // A linked name that's also a row of the file, like a company's own card, links to that row, unless Roster has
+        // one already. So the records all go in first, then the links.
+        let ids = rows.map { _ in UUID().uuidString }
+        for (row, id) in zip(rows, ids) {
+            let name = ImportPreview.LinkedName(kind: row.record.kind, name: RecordRepository.cleaned(row.record.name) ?? row.record.name)
+            if existing[name] == nil, linked[name] == nil { linked[name] = id }
+        }
+
         let step = max(1, rows.count / 100)
-        for (offset, row) in rows.enumerated() {
-            if offset.isMultiple(of: step) { try progress(Double(offset) / Double(rows.count)) }
-            let record = row.record, fitted = fitting.fit(record), id = UUID().uuidString
+        for (offset, (row, id)) in zip(rows, ids).enumerated() {
+            if offset.isMultiple(of: step) { try progress(0.9 * Double(offset) / Double(rows.count)) }
+            let record = row.record, fitted = fitting.fit(record)
             var values = fitted.columns
             values["id"] = id.databaseValue
             values["kind"] = record.kind.databaseValue
@@ -158,11 +166,14 @@ struct ImportWork {
                 try Self.insert(["recordId": id.databaseValue, "tagId": tagID.databaseValue], into: "recordTag", db)
                 undo.removing.insert(.init(.recordTag, id, tagID))
             }
+        }
+        for (offset, (row, id)) in zip(rows, ids).enumerated() {
+            if offset.isMultiple(of: step) { try progress(0.9 + 0.1 * Double(offset) / Double(rows.count)) }
             var done: Set<String> = []
-            for link in record.links {
+            for link in row.record.links {
                 let other = try recordID(for: link)
                 let (from, to) = link.label.isForward ? (id, other) : (other, id)
-                guard done.insert("\(other) \(link.label.typeID) \(link.label.isForward)").inserted else { continue }
+                guard other != id, done.insert("\(other) \(link.label.typeID) \(link.label.isForward)").inserted else { continue }
                 let linkID = UUID().uuidString
                 try Self.insert([
                     "id": linkID.databaseValue, "fromId": from.databaseValue, "typeId": link.label.typeID.databaseValue, "toId": to.databaseValue,

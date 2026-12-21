@@ -62,7 +62,7 @@ App/                     macOS app target: SwiftUI views, lock/onboarding UI, Ap
     Spectrum/            An issue's Spectrum. SpectrumBoard has the rules for the mouse and the arrow keys
     Filters/             The filter bar, the Filter sheet, and the chips
     Merging/             Merge… and Find Duplicates…
-    Importing/           File → Import CSV…: reading the file, matching the columns, the preview and saving
+    Importing/           File → Import CSV… and Import vCards…: reading the file, matching the columns, the preview and saving
     Finder/              Finding a record by name as Drew types. The Link sheet and ⌘K use it
     Detail/              The selected record
     Sheets/              Questions the window asks (RecordsModel.Sheet)
@@ -77,7 +77,7 @@ Packages/RosterKit/      All non-UI logic. No SwiftUI or AppKit imports.
     Models/              GRDB record structs
     Repositories/        Read/write APIs the app uses
     Vault/               Key generation, KeyStore protocol, recovery-key encoding
-    ImportExport/        BackupFile (write and check one), BackupStore (the folder), DelimitedText (reading CSV), and the import's guessing, preview and fitting. Later vCard and JSON
+    ImportExport/        BackupFile (write and check one), BackupStore (the folder), DelimitedText (reading CSV), ContactCards (reading vCards), and the import's guessing, preview and fitting. Later JSON
   Tests/RosterKitTests/
 Vendor/GRDB.swift/       Vendored GRDB with SQLCipher enabled. Change it only as Vendor/README.md describes.
 scripts/                 build.sh, test.sh, check-entitlements.sh, install.sh, and common.sh that they share
@@ -99,7 +99,7 @@ How they work:
 - Build output goes to `~/Library/Developer/Roster`, outside the repo, because iCloud syncs `~/Documents`.
 - The scripts find Xcode themselves, including on the Lennie drive. To run `swift` or `xcodebuild` directly, set `DEVELOPER_DIR` first.
 - `build.sh` wraps `xcodebuild -project Roster.xcodeproj -scheme Roster -configuration Debug -destination 'platform=macOS' build`, after running `xcodegen generate`. `build.sh Release` makes a Release build. Pipe through `xcbeautify` only if it's already installed.
-- `check-entitlements.sh` runs `codesign -d --entitlements :- <built .app>`. It fails if `app-sandbox` isn't true, if any `com.apple.security.network` key is present, if any entitlement outside the allowed list appears, or if a Release build has `get-task-allow`. It also greps `App/` and `Packages/RosterKit/Sources/` for `URLSession`, `NWConnection`, `import Network` and `CNContactStore`, and fails if the built app's Info.plist contains `CFBundleURLTypes`, if Hardened Runtime is off, if the signature is broken, or if the system `libsqlite3` is linked.
+- `check-entitlements.sh` runs `codesign -d --entitlements :- <built .app>`. It fails if `app-sandbox` isn't true, if any `com.apple.security.network` key is present, if any entitlement outside the allowed list appears, or if a Release build has `get-task-allow`. It also greps `App/` and `Packages/RosterKit/Sources/` for `URLSession`, `NWConnection`, `import Network`, `import Contacts` and `CNContact`, and fails if the built app's Info.plist contains `CFBundleURLTypes`, if Hardened Runtime is off, if the signature is broken, or if the system `libsqlite3` is linked.
 
 ## Architecture rules
 
@@ -224,9 +224,13 @@ How they work:
 - **Built-in link types are found by `BuiltInLinkType.id`,** never by name, because Drew can rename them. Undo titles and menus never include a link type's name, since Drew can type anything there.
 - **The speed tests fail while something else is building.** Check `uptime` first. The scrolling test also shares the Mac with every other app test. If it's the only one that fails, run it alone, and time the last commit's code the same way before blaming a change.
 - **Opening Roster again doesn't restart it.** `open` brings a running copy to the front. Before a hands-on test, ask Drew to quit Roster first, and say what shows that it's the new version.
-- **vCard parsing.** `CNContactVCardSerialization` asked for no permission, but it silently stopped at a damaged card, dropping everyone after it, and it has no categories. So Roster has its own reader in RosterKit. It needs to handle folded lines, escaped commas and semicolons, and quoted-printable values.
+- **vCard parsing.** `CNContactVCardSerialization` asked for no permission, but it silently stopped at a damaged card, dropping everyone after it, and it has no categories. So Roster has its own reader in RosterKit: `CardReader` splits the lines, `CardProperty` decodes one, and `CardRecord` makes the record.
+  - It reads the bytes once and never copies a photo. PHOTO, LOGO, SOUND and KEY are skipped as they're read, so 5,000 cards with photos (51 MB) take about a quarter of a second. Run the speed tests after changing `CardReader`.
+  - A line that starts with a space or tab goes on from the one before. In quoted-printable, so does the next line after one that ends in `=`.
+  - A card is damaged when a new one starts before it ends, or the file ends first. A damaged card is counted and the rest go on.
 - **Only Drew merges.** Nothing merges records by itself: an import only adds them, and Find Duplicates… only makes a list.
 - **A new table that points to a record has to be handled by a merge.** `MergeWork` moves every row that points at the merged records, and `RowsChange.Table` lists the tables undo knows. Add a new one to both, or a merge leaves its rows behind on the record in the Archive.
+- **An import puts in every record before any link,** so a linked name can find a row of the same file. A name in Roster still comes first.
 - **An import saves off the main thread, in one `pool.write`.** From inside it, `Task.isCancelled` can't see the task that started it, so `ImportModel` checks a `StopFlag` between rows. Locking and Stop set it, and nothing is saved.
 - **Undoing a big import rebuilds the search index** instead of deleting words one record at a time (`RowsChange.bulk`). Deleting them one by one took 18.9 seconds for 5,000 rows. Only the speed test notices if that's lost, because the result is the same.
 - **`RowsChange` covers tags and Drew's columns too,** so undoing an import takes away the tags and columns it made. `RecordsModel.catchUp(withColumns:)` follows columns that undo or redo add or take away.

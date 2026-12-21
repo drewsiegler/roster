@@ -25,6 +25,7 @@ struct MenuTests {
         #expect(shortcut("New Record of Any Kind…", in: file) == "⇧⌘N")
         #expect(file.contains { $0.title == "New" && $0.submenu != nil })
         #expect(file.contains { $0.title == "Import CSV…" && !$0.isEnabled })
+        #expect(file.contains { $0.title == "Import vCards…" && !$0.isEnabled })
         #expect(file.contains { $0.title == "Export Encrypted Backup…" && !$0.isEnabled })
         #expect(file.contains { $0.title == "Restore from Backup…" && !$0.isEnabled })
         let view = try await items("View")

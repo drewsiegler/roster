@@ -86,6 +86,14 @@ final class AppModel {
         await records?.startImport([url])
     }
 
+    /// File → Import vCards…
+    func importCardsByAsking() async {
+        guard canAskInMainWindow else { return }
+        let urls = await panels.chooseCards()
+        guard !urls.isEmpty else { return }
+        await records?.startImport(urls)
+    }
+
     func exportBackup(to url: URL) async throws {
         records?.saveDrafts()
         try await vault.exportBackup(to: url)

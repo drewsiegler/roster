@@ -1,0 +1,66 @@
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//Apple Inc.//macOS 27.4//EN
+N:Example;Jordan;;;
+FN:Jordan Example
+ORG:Example Tenants Union;
+TITLE:Co-chair
+item1.EMAIL;type=INTERNET;type=pref:jordan@example.org
+item2.EMAIL;type=INTERNET:jordan@work.example.org
+TEL;type=CELL;type=VOICE;type=pref:555-010-0101
+TEL;type=HOME;type=VOICE:555-010-0102
+item3.ADR;type=HOME;type=pref:;;1 Sample St\nApt 2;Springfield;CA;95000;USA
+item3.X-ABADR:us
+NOTE:Met at the rent rally\, wants a ride\nto the next one.
+CATEGORIES:housing,volunteers
+BDAY:1990-01-02
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//Apple Inc.//macOS 27.4//EN
+N:;;;;
+FN:Example Tenants Union
+ORG:Example Tenants Union;
+X-ABShowAs:COMPANY
+item1.EMAIL;type=INTERNET;type=pref:info@tenants.example.org
+item2.URL;type=pref:https://tenants.example.org
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//Apple Inc.//macOS 27.4//EN
+N:Sample;Avery;;;
+FN:Avery Sample
+ORG:Sample Food Co-op;
+TITLE:Driver
+EMAIL;type=INTERNET;type=pref:avery@example.org
+PHOTO;ENCODING=b;TYPE=JPEG:/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8U
+ HRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgy
+END:VCARD
+BEGIN:VCARD
+VERSION:2.1
+N;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:Placeholder;Ren=C3=A9e;;;
+FN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:Ren=C3=A9e Placeholder
+TEL;CELL:555-010-0105
+NOTE;ENCODING=QUOTED-PRINTABLE:Speaks Spanish and French.=0D=0AWritten in the old card format, with a lo=
+ng line.
+END:VCARD
+BEGIN:VCARD
+VERSION:4.0
+KIND:individual
+FN:Casey Testperson
+N:Testperson;Casey;;;
+EMAIL;TYPE=home;PREF=1:casey@example.org
+TEL;VALUE=uri;TYPE="voice,cell":tel:+1-555-010-0106
+ORG:Example Neighbors Network
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:Damaged Card
+EMAIL:damaged@example.org
+BEGIN:VCARD
+VERSION:3.0
+N:Example;J.;;;
+FN:J. Example
+EMAIL;type=INTERNET:JORDAN@example.org
+NOTE:Same email as Jordan Example\, from another phone.
+END:VCARD

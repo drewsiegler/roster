@@ -35,6 +35,11 @@ struct RosterCommands: Commands {
                 Task { await model.importByAsking() }
             }
             .disabled(!canAct)
+            Button("Import vCards…") {
+                openWindow(id: "main")
+                Task { await model.importCardsByAsking() }
+            }
+            .disabled(!canAct)
             Divider()
             Button("Export Encrypted Backup…") {
                 Task { if case .failed(let problem) = await model.exportByAsking() { model.records?.problem = problem } }

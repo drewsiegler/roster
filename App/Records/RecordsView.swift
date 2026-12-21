@@ -32,7 +32,7 @@ struct RecordsView: View {
         }
         .showsProblems(of: records, if: records.sheet == nil)
         .background(WindowUndo(records: records))
-        // A spreadsheet dropped anywhere on the window is imported.
+        // A spreadsheet or contact cards dropped anywhere on the window are imported.
         .dropDestination(for: URL.self) { urls, _ in
             guard model.canAskInMainWindow else { return false }
             Task { await records.startImport(urls) }

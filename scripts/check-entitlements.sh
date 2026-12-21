@@ -61,7 +61,7 @@ while IFS= read -r binary; do
 done < <(find "$app/Contents" -type f -perm +111)
 
 # No networking or address book code
-if matches="$(grep -rnE 'URLSession|NWConnection|import Network|CNContactStore' \
+if matches="$(grep -rnE 'URLSession|NWConnection|import Network|import Contacts|CNContact' \
   "$ROOT/App" "$ROOT/Packages/RosterKit/Sources")"; then
   fail "Source code uses something that isn't allowed:"
   echo "$matches"

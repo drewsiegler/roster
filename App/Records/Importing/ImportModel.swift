@@ -2,7 +2,8 @@ import Foundation
 import Observation
 import RosterKit
 
-/// One import, from matching the columns to the end. It holds the file's rows, so it forgets them when it closes.
+/// One import, from matching the columns or choosing how to link companies, to the end. It holds the file's rows or
+/// cards, so it forgets them when it closes.
 @MainActor
 @Observable
 final class ImportModel {
@@ -30,8 +31,22 @@ final class ImportModel {
     var complaint: String?
     private(set) var isWorking = false
 
+    /// Contact cards, which need no matching: each card says what it is.
+    let isCards: Bool
+    private(set) var fileCount = 1
+    /// Cards that can't be read, which are left out.
+    private(set) var damaged = 0
+    /// How people on the cards are linked to their companies. None if every way is hidden.
+    var orgLabel: LinkLabel?
+    let orgLabels: [LinkLabel]
+    /// What was added, by kind, in the order of `RecordKind`.
+    private(set) var addedByKind: [(kind: RecordKind, count: Int)] = []
+    /// The kind most of the added look-alikes are, for Find Duplicates.
+    private(set) var lookalikeKind = RecordKind.person
+
     /// Without the headings.
     @ObservationIgnored private var rows: [[String]]
+    @ObservationIgnored private var cards: [ImportedRecord] = []
     @ObservationIgnored private let imports: ImportRepository
     @ObservationIgnored private let fields: [CustomField]
     @ObservationIgnored private let types: [LinkType]
@@ -49,11 +64,48 @@ final class ImportModel {
         self.imports = imports
         self.fields = fields
         self.types = types
+        isCards = false
+        orgLabels = []
         guess()
     }
 
+    /// - Parameter orgLabel: What the cards were read with.
+    init(cards: ContactCards.Cards, files: Int, orgLabel: LinkLabel?, imports: ImportRepository, fields: [CustomField], types: [LinkType]) {
+        kind = .person
+        headings = []
+        samples = []
+        rows = []
+        self.cards = cards.records
+        damaged = cards.damaged
+        fileCount = files
+        self.orgLabel = orgLabel
+        self.imports = imports
+        self.fields = fields
+        self.types = types
+        isCards = true
+        orgLabels = LinkType.labels(in: types, from: [.person], to: .org)
+    }
+
+    /// "Works at", or else the first way there is.
+    static func orgLabel(in types: [LinkType]) -> LinkLabel? {
+        let labels = LinkType.labels(in: types, from: [.person], to: .org)
+        return labels.first { $0.typeID == BuiltInLinkType.worksAt.id && $0.isForward } ?? labels.first
+    }
+
     /// Not counting the headings.
-    var rowCount: Int { rows.count }
+    var rowCount: Int { isCards ? cards.count : rows.count }
+
+    private var file: String { fileCount == 1 ? "file" : "files" }
+
+    /// What the first step says about the cards.
+    var cardsText: String {
+        var parts = ["The \(file) \(fileCount == 1 ? "has" : "have") \(rowCount.formatted()) \(rowCount == 1 ? "card" : "cards")."]
+        if damaged > 0 {
+            parts.append(damaged == 1 ? "1 card is damaged, so it’s left out." : "\(damaged.formatted()) cards are damaged, so they’re left out.")
+        }
+        parts.append("Nothing is saved until you import.")
+        return parts.joined(separator: " ")
+    }
 
     /// What each column can become, for this kind of record.
     var choices: [(value: ImportTarget, name: String)] { ImportTarget.choices(for: kind, fields: fields, types: types) }
@@ -74,23 +126,24 @@ final class ImportModel {
     func showPreview() async {
         guard step == .matching, !isWorking else { return }
         let names: Set<ImportTarget> = [.field(.name), .firstName, .lastName, .field(.email)]
-        guard targets.contains(where: names.contains) else {
+        guard isCards || targets.contains(where: names.contains) else {
             complaint = "Choose which column has the names."
             return
         }
         complaint = nil
         isWorking = true
         defer { isWorking = false }
-        let columns = ImportColumns(kind: kind, headings: headings, targets: targets)
-        let result = await Self.preview(imports, columns, rows)
-        // Locking forgets the rows while this waits. The rows shown have to follow the columns as they are now.
-        guard !rows.isEmpty, ImportColumns(kind: kind, headings: headings, targets: targets) == columns else { return }
+        let columns = ImportColumns(kind: kind, headings: headings, targets: targets), label = orgLabel
+        let result = isCards ? await Self.preview(imports, cards, label) : await Self.preview(imports, columns, rows)
+        // Locking forgets the rows while this waits. The rows shown have to follow the choices as they are now.
+        let isCurrent = isCards ? !cards.isEmpty && orgLabel == label : !rows.isEmpty && ImportColumns(kind: kind, headings: headings, targets: targets) == columns
+        guard isCurrent else { return }
         guard let preview = try? result.get() else {
-            complaint = "Roster couldn’t compare the rows with your records. Close this and try again."
+            complaint = "Roster couldn’t compare the \(isCards ? "cards" : "rows") with your records. Close this and try again."
             return
         }
         guard !preview.rows.isEmpty else {
-            complaint = "None of the rows has a name or an email. Choose which column has the names."
+            complaint = isCards ? "None of the cards has a name or an email." : "None of the rows has a name or an email. Choose which column has the names."
             return
         }
         self.preview = preview
@@ -100,6 +153,17 @@ final class ImportModel {
 
     @concurrent private static func preview(_ imports: ImportRepository, _ columns: ImportColumns, _ rows: [[String]]) async -> Result<ImportPreview, any Error> {
         Result { try imports.preview(columns.records(from: rows), newColumns: columns.newColumns) }
+    }
+
+    /// With every company linked the way Drew chose.
+    @concurrent private static func preview(_ imports: ImportRepository, _ cards: [ImportedRecord], _ label: LinkLabel?) async -> Result<ImportPreview, any Error> {
+        var cards = cards
+        if let label {
+            for index in cards.indices where !cards[index].links.isEmpty {
+                for link in cards[index].links.indices { cards[index].links[link].label = label }
+            }
+        }
+        return Result { try imports.preview(cards) }
     }
 
     func back() {
@@ -129,15 +193,16 @@ final class ImportModel {
     func lookalikeText(of row: ImportPreview.Row) -> String? {
         guard let like = row.looksLike else { return nil }
         let reason = like.reason.title.lowercased()
-        return like.isInFile ? "Looks like \(like.name), earlier in the file (\(reason))" : "Looks like \(like.name) (\(reason))"
+        return like.isInFile ? "Looks like \(like.name), earlier in the \(file) (\(reason))" : "Looks like \(like.name) (\(reason))"
     }
 
     /// What the preview found, in a few sentences.
     var summary: String {
-        var parts = ["\(preview.rows.count.formatted()) \(preview.rows.count == 1 ? "row" : "rows")."]
+        let noun = isCards ? (preview.rows.count == 1 ? "card" : "cards") : (preview.rows.count == 1 ? "row" : "rows")
+        var parts = ["\(preview.rows.count.formatted()) \(noun)."]
         if preview.lookalikes > 0 {
             let (verb, pronoun) = preview.lookalikes == 1 ? ("looks", "it’s") : ("look", "they’re")
-            parts.append("\(preview.lookalikes.formatted()) \(verb) like someone in Roster or earlier in the file, and \(pronoun) listed first. Nothing is merged: you can merge them afterwards.")
+            parts.append("\(preview.lookalikes.formatted()) \(verb) like someone in Roster or earlier in the \(file), and \(pronoun) listed first. Nothing is merged: you can merge them afterwards.")
         }
         if preview.skipped > 0 { parts.append("\(preview.skipped.formatted()) with no name or email \(preview.skipped == 1 ? "is" : "are") left out.") }
         if preview.unfitting > 0 {
@@ -170,7 +235,11 @@ final class ImportModel {
             switch result {
             case .success(let undo):
                 added = preview.toCreate
-                addedLookalikes = preview.rows.count { !$0.isSkipped && $0.looksLike != nil }
+                let saved = preview.rows.filter { !$0.isSkipped }, alike = saved.filter { $0.looksLike != nil }
+                addedLookalikes = alike.count
+                addedByKind = RecordKind.allCases.map { kind in (kind, saved.count { $0.record.kind == kind }) }.filter { $0.count > 0 }
+                let most = RecordKind.allCases.map { kind in alike.count { $0.record.kind == kind } }.max() ?? 0
+                lookalikeKind = most == 0 ? kind : RecordKind.allCases.first { kind in alike.count { $0.record.kind == kind } == most } ?? kind
                 step = .done
                 finish(undo)
             case .failure(let error):
@@ -191,6 +260,24 @@ final class ImportModel {
         }
     }
 
+    /// What the Import button says.
+    var importTitle: String {
+        let count = preview.toCreate
+        let noun = isCards ? (count == 1 ? "Card" : "Cards") : (count == 1 ? kind.singular : kind.plural)
+        return "Import \(count.formatted()) \(noun)"
+    }
+
+    /// What was added, like "Added 2 people and 1 org."
+    var addedText: String {
+        let parts = addedByKind.map { "\($0.count.formatted()) \(($0.count == 1 ? $0.kind.singular : $0.kind.plural).lowercased())" }
+        let list = parts.count < 3 ? parts.joined(separator: " and ") : parts.dropLast().joined(separator: ", ") + " and " + (parts.last ?? "")
+        return "Added \(list.isEmpty ? "nothing" : list)."
+    }
+
+    var unencryptedText: String {
+        fileCount == 1 ? "The file you imported isn’t encrypted." : "The files you imported aren’t encrypted."
+    }
+
     /// Stops saving, which saves nothing.
     func stopSaving() { stop.set() }
 
@@ -198,6 +285,7 @@ final class ImportModel {
     func forget() {
         stop.set()
         rows = []
+        cards = []
         headings = []
         samples = []
         targets = []

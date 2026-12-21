@@ -51,7 +51,7 @@ public enum DelimitedText {
     }
 
     /// Text that's mostly plain letters has a zero in every other byte in UTF-16.
-    private static func sixteenBitWithoutMark(_ data: Data) -> String.Encoding? {
+    static func sixteenBitWithoutMark(_ data: Data) -> String.Encoding? {
         let bytes = Array(data.prefix(512))
         let pairs = bytes.count / 2
         guard pairs >= 2 else { return nil }
