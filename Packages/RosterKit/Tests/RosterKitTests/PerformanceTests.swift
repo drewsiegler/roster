@@ -187,6 +187,16 @@ struct PerformanceTests {
         #expect(typical < Self.limit && count > 500)
     }
 
+    /// 50,000 rows of 8 cells, some with quotes, commas and line breaks in them.
+    @Test func readingFiftyThousandRowsTakesUnderASecond() throws {
+        let row = "Sample Person,sample@example.org,555-010-0100,\"Sample Union, Local 5\",\"line one\nline two\",Tenant list,2026-01-02,José"
+        let data = Data(Array(repeating: row, count: 50_000).joined(separator: "\r\n").utf8)
+        let (typical, slowest, count) = try time { try DelimitedText.rows(in: data).count }
+        print("SPEED read 50,000 rows: typical \(typical) ms, slowest \(slowest) ms")
+        #expect(count == 50_000)
+        #expect(typical < 1_000)
+    }
+
     private func time(_ work: () throws -> Int) throws -> (typical: Int, slowest: Int, result: Int) {
         var times: [Duration] = []
         var result = 0
