@@ -54,7 +54,7 @@ public struct FieldRepository: Sendable {
         }
     }
 
-    private static func options(_ field: CustomField) throws -> String? {
+    static func options(_ field: CustomField) throws -> String? {
         field.type.hasChoices ? String(decoding: try JSONEncoder().encode(field.choices), as: UTF8.self) : nil
     }
 

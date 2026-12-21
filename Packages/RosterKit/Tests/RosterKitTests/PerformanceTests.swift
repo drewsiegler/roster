@@ -197,6 +197,28 @@ struct PerformanceTests {
         #expect(typical < 1_000)
     }
 
+    /// 5,000 rows with an org, tags, a level and notes, into a database with 10,000 records.
+    @Test func importingFiveThousandRowsTakesUnderThreeSeconds() throws {
+        let test = try TestDatabase()
+        try SampleData.generate(count: 10_000, into: test.database)
+        let headings = ["Name", "Email", "Organization", "Tags", "Engagement", "Notes", "Shift"]
+        let rows = (1...5_000).map { ["Imported Person \($0)", "imported\($0)@example.org", "Org \($0 % 50)", "housing, list", "Volunteer", "Note \($0)", $0.isMultiple(of: 2) ? "Day" : "Night"] }
+        let start = ContinuousClock.now
+        let columns = ImportColumns(kind: .person, headings: headings, targets: try test.imports.guess(headings, rows: rows, for: .person))
+        let preview = try test.imports.preview(columns.records(from: rows), newColumns: columns.newColumns)
+        let previewed = ContinuousClock.now
+        let undo = try test.imports.run(preview)
+        let imported = ContinuousClock.now
+        _ = try undo.applied(to: test.database)
+        let undone = ContinuousClock.now
+        func ms(_ duration: Duration) -> Int { Int(duration / .milliseconds(1)) }
+        print("SPEED import 5,000 rows: preview \(ms(previewed - start)) ms, import \(ms(imported - previewed)) ms, undo \(ms(undone - imported)) ms")
+        #expect(preview.toCreate == 5_000 && preview.unfitting == 0)
+        #expect(imported - start < .seconds(3))
+        #expect(undone - imported < .seconds(3))
+        #expect(try test.count("record") == 10_000)
+    }
+
     private func time(_ work: () throws -> Int) throws -> (typical: Int, slowest: Int, result: Int) {
         var times: [Duration] = []
         var result = 0

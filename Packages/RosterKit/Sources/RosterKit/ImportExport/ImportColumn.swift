@@ -1,0 +1,104 @@
+/// What a column of a spreadsheet becomes.
+public enum ImportTarget: Hashable, Sendable {
+    case ignore
+    /// One of Roster's own fields. Several address columns are joined. A second email, phone or website goes under
+    /// "Other contact info" in the notes, and a second of anything else goes in the notes with its heading.
+    case field(RecordField)
+    case notes
+    case firstName, lastName
+    /// One of Drew's columns, by ID.
+    case custom(String)
+    /// A new column of Drew's, named after the heading.
+    case newColumn(FieldType)
+    /// Names with commas or semicolons between them.
+    case tags
+    /// Records of that kind, found by name or made, with semicolons between the names.
+    case linked(RecordKind, LinkLabel)
+    /// The role in the records that the first linked column names.
+    case role
+}
+
+/// A spreadsheet's columns, and what each one becomes.
+public struct ImportColumns: Equatable, Sendable {
+    public var kind: RecordKind
+    public var headings: [String]
+    public var targets: [ImportTarget]
+
+    public init(kind: RecordKind, headings: [String], targets: [ImportTarget]) {
+        self.kind = kind
+        self.headings = headings
+        self.targets = targets
+    }
+
+    /// What each column is called, with a name for one that has no heading.
+    var names: [String] {
+        headings.enumerated().map { index, heading in RecordRepository.cleaned(heading) ?? "Column \(index + 1)" }
+    }
+
+    /// The new columns, in the file's order. Their choices and final names come from the preview.
+    public var newColumns: [ImportPreview.NewColumn] {
+        var columns: [ImportPreview.NewColumn] = []
+        for (index, target) in targets.enumerated() {
+            guard case .newColumn(let type) = target else { continue }
+            columns.append(.init(key: String(index), name: names[index], kind: kind, type: type))
+        }
+        return columns
+    }
+
+    /// - Parameter rows: Without the headings.
+    public func records(from rows: [[String]]) -> [ImportedRecord] { rows.map(record) }
+
+    private func record(_ cells: [String]) -> ImportedRecord {
+        var record = ImportedRecord(kind: kind, name: "")
+        var first: [String] = [], last: [String] = [], addresses: [String] = [], notes: [(heading: String, text: String)] = []
+        var role: String?, roleLinks: Range<Int>?
+        for (index, target) in targets.enumerated() {
+            let text = index < cells.count ? cells[index].trimmingCharacters(in: .whitespacesAndNewlines) : ""
+            guard !text.isEmpty else { continue }
+            switch target {
+            case .ignore: break
+            case .field(.address): addresses.append(text)
+            case .field(let field) where record.values[.field(field)] == nil: record.values[.field(field)] = text
+            case .field(let field) where [.email, .phone, .website].contains(field): record.extraContacts.append(.init(field: field, value: text))
+            case .custom(let id) where record.values[.custom(id)] == nil: record.values[.custom(id)] = text
+            case .field, .custom, .notes: notes.append((names[index], text))
+            case .firstName: first.append(text)
+            case .lastName: last.append(text)
+            case .newColumn: record.newValues[String(index)] = text
+            case .tags: record.tags += Self.tagNames(in: text)
+            case .linked(let kind, let label):
+                let start = record.links.count
+                for name in Self.linkedNames(in: text) { record.links.append(.init(name: name, kind: kind, label: label)) }
+                if roleLinks == nil { roleLinks = start..<record.links.count }
+            case .role: role = role ?? text
+            }
+        }
+        if let role, let roleLinks { for index in roleLinks { record.links[index].role = role } }
+        if !addresses.isEmpty { record.values[.field(.address)] = addresses.joined(separator: ", ") }
+        // One notes column goes in as it is. With more, each says which column it came from.
+        record.notes = notes.count == 1 ? [notes[0].text] : notes.map { "\($0.heading): \($0.text)" }
+
+        let full = (first + last).joined(separator: " ")
+        record.name = record.values.removeValue(forKey: .field(.name)) ?? (full.isEmpty ? record.values[.field(.email)] ?? "" : full)
+        if kind == .person, record.values[.field(.sortName)] == nil, !first.isEmpty, !last.isEmpty {
+            record.values[.field(.sortName)] = last.joined(separator: " ") + ", " + first.joined(separator: " ")
+        }
+        return record
+    }
+
+    /// Commas or semicolons between them, or Google's `:::`. Google's own groups, like `* starred`, are left out.
+    static func tagNames(in text: String) -> [String] {
+        let commas = text.replacing(":::", with: ",").map { $0 == ";" || $0.isNewline ? "," : $0 }
+        return Tag.names(in: String(commas)).filter { !$0.hasPrefix("* ") }
+    }
+
+    /// Semicolons or line breaks between them, because a name can have a comma.
+    static func linkedNames(in text: String) -> [String] {
+        var names: [String] = []
+        for part in text.split(whereSeparator: { $0 == ";" || $0.isNewline }) {
+            guard let name = RecordRepository.cleaned(String(part)), !names.contains(where: { $0.readsAs == name.readsAs }) else { continue }
+            names.append(name)
+        }
+        return names
+    }
+}

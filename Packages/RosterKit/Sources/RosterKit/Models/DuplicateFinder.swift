@@ -114,11 +114,11 @@ struct DuplicateFinder {
         return plain.split(separator: " ").map(String.init)
     }
 
-    private static func emails(_ candidate: Candidate) -> [String] {
+    static func emails(_ candidate: Candidate) -> [String] {
         ([candidate.email].compactMap(\.self) + listed(.email, in: candidate.notes)).map { $0.lowercased() }
     }
 
-    private static func phones(_ candidate: Candidate) -> [String] {
+    static func phones(_ candidate: Candidate) -> [String] {
         ([candidate.phone].compactMap(\.self) + listed(.phone, in: candidate.notes)).compactMap(SameValue.phone)
     }
 

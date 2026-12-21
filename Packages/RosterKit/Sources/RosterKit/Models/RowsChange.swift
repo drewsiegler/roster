@@ -5,11 +5,11 @@ import GRDB
 public struct RowsChange: UndoableChange {
     /// In the order their rows can go in. They come out the other way around.
     enum Table: String, CaseIterable, Sendable {
-        case record, recordTag, fieldValue, link, interactionParticipant, stance, wikiLink, draft, notDuplicate
+        case tag, fieldDefinition, record, recordTag, fieldValue, link, interactionParticipant, stance, wikiLink, draft, notDuplicate
 
         var keys: [String] {
             switch self {
-            case .record, .link, .stance, .wikiLink: ["id"]
+            case .tag, .fieldDefinition, .record, .link, .stance, .wikiLink: ["id"]
             case .recordTag: ["recordId", "tagId"]
             case .fieldValue: ["recordId", "fieldId"]
             case .interactionParticipant: ["interactionId", "recordId"]
@@ -21,7 +21,7 @@ public struct RowsChange: UndoableChange {
         /// The columns that hold another table's ID.
         var parents: [String: String] {
             switch self {
-            case .record, .draft: [:]
+            case .tag, .fieldDefinition, .record, .draft: [:]
             case .recordTag: ["recordId": "record", "tagId": "tag"]
             case .fieldValue: ["recordId": "record", "fieldId": "fieldDefinition"]
             case .link: ["fromId": "record", "toId": "record", "typeId": "linkType"]
@@ -63,11 +63,22 @@ public struct RowsChange: UndoableChange {
 
     public func applied(to database: AppDatabase) throws -> RowsChange { try database.pool.write(apply) }
 
+    /// Deleting more records or values than this writes the search index again, which is quicker than taking the words
+    /// out one at a time. Undoing an import of 5,000 people would take almost a minute otherwise.
+    static let bulk = 20
+
     /// - Returns: The opposite of what it did.
     func apply(_ db: Database) throws -> RowsChange {
         var undo = RowsChange()
-        for table in Table.allCases.reversed() {
-            for key in removing where key.table == table { try Self.remove(key, db, undo: &undo) }
+        func removeAll() throws {
+            for table in Table.allCases.reversed() {
+                for key in removing where key.table == table { try Self.remove(key, db, undo: &undo) }
+            }
+        }
+        if removing.count(where: { $0.table == .record || $0.table == .fieldValue }) > Self.bulk {
+            try SearchIndex.deleteInBulk(db, removeAll)
+        } else {
+            try removeAll()
         }
         let fields = try FieldRepository.fetchFields(db)
         for table in Table.allCases {
