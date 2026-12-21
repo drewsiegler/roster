@@ -224,6 +224,15 @@ struct ImportTests {
         #expect(try test.links.links(of: north).map(\.other.id) == [union.id])
     }
 
+    /// An export puts an apostrophe before a cell a spreadsheet would run. Importing takes it off again.
+    @Test func anApostropheBeforeAFormulaComesOff() throws {
+        _ = try importing("Name,Phone,Notes\n'=Jordan,'+1 555 010 0101,'@noted\nSam,'plain,'-2+3\n", .person, [.field(.name), .field(.phone), .notes])
+        #expect(try person("=Jordan").phone == "+1 555 010 0101")
+        #expect(try person("=Jordan").notes == "@noted")
+        #expect(try person("Sam").phone == "'plain")
+        #expect(try person("Sam").notes == "-2+3")
+    }
+
     @Test func noRecordThatWasThereChangesAndNoTwoRowsBecomeOne() throws {
         for name in ["Jordan Lee", "Sam Roe"] {
             let id = try test.records.create(.person, name: name).id

@@ -53,7 +53,7 @@ public struct ImportColumns: Equatable, Sendable {
         var first: [String] = [], last: [String] = [], addresses: [String] = [], notes: [(heading: String, text: String)] = []
         var role: String?, roleLinks: Range<Int>?
         for (index, target) in targets.enumerated() {
-            let text = index < cells.count ? cells[index].trimmingCharacters(in: .whitespacesAndNewlines) : ""
+            let text = index < cells.count ? DelimitedText.unguarded(cells[index].trimmingCharacters(in: .whitespacesAndNewlines)) : ""
             guard !text.isEmpty else { continue }
             switch target {
             case .ignore: break

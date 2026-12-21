@@ -33,6 +33,8 @@ final class TestDatabase {
     var merges: MergeRepository { MergeRepository(database, now: clock.now) }
     /// Dates as they're written in the US, in California.
     var imports: ImportRepository { ImportRepository(database, now: clock.now, locale: Locale(identifier: "en_US"), zone: Self.california) }
+    var exports: ExportRepository { ExportRepository(database, now: clock.now) }
+    var now: Date { clock.now() }
     static let california = TimeZone(identifier: "America/Los_Angeles")!
 
     func advanceClock() { clock.advance() }

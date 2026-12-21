@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import RosterKit
+import UniformTypeIdentifiers
 
 /// What the main window shows and what Drew is typing in it. It exists only while Roster is unlocked.
 @MainActor
@@ -124,8 +125,13 @@ final class RecordsModel {
     @ObservationIgnored let stanceRepository: StanceRepository
     @ObservationIgnored let merges: MergeRepository
     @ObservationIgnored let imports: ImportRepository
+    @ObservationIgnored let exports: ExportRepository
     /// Makes today's backup before an import. `AppModel` sets it.
     @ObservationIgnored var backUp: () throws -> Void = {}
+    /// Asks for Touch ID before an export, with what macOS shows as the reason. `AppModel` sets it.
+    @ObservationIgnored var confirmPresence: (String) async -> Bool = { _ in false }
+    /// Asks where to save an export, with a name for the file. `AppModel` sets it.
+    @ObservationIgnored var chooseExportFile: (String, UTType) async -> URL? = { _, _ in nil }
     /// For Settings.
     @ObservationIgnored let columnSettings = ColumnsModel()
     @ObservationIgnored let linkTypes: LinkTypesModel
@@ -182,6 +188,7 @@ final class RecordsModel {
         stanceRepository = StanceRepository(database)
         merges = MergeRepository(database)
         imports = ImportRepository(database)
+        exports = ExportRepository(database)
         linkTypes = LinkTypesModel(linkRepository)
         ladders = LaddersModel(LadderRepository(database))
         tagRepository = TagRepository(database)

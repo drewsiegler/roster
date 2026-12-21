@@ -63,6 +63,7 @@ App/                     macOS app target: SwiftUI views, lock/onboarding UI, Ap
     Filters/             The filter bar, the Filter sheet, and the chips
     Merging/             Merge… and Find Duplicates…
     Importing/           File → Import CSV… and Import vCards…: reading the file, matching the columns, the preview and saving
+    Exporting/           File → Export List as CSV… and Export Everything as JSON…: the warning, Touch ID, and writing the file
     Finder/              Finding a record by name as Drew types. The Link sheet and ⌘K use it
     Detail/              The selected record
     Sheets/              Questions the window asks (RecordsModel.Sheet)
@@ -77,7 +78,7 @@ Packages/RosterKit/      All non-UI logic. No SwiftUI or AppKit imports.
     Models/              GRDB record structs
     Repositories/        Read/write APIs the app uses
     Vault/               Key generation, KeyStore protocol, recovery-key encoding
-    ImportExport/        BackupFile (write and check one), BackupStore (the folder), DelimitedText (reading CSV), ContactCards (reading vCards), and the import's guessing, preview and fitting. Later JSON
+    ImportExport/        BackupFile (write and check one), BackupStore (the folder), DelimitedText (reading and writing CSV), ContactCards (reading vCards), EverythingFile (the JSON export), and the import's guessing, preview and fitting
   Tests/RosterKitTests/
 Vendor/GRDB.swift/       Vendored GRDB with SQLCipher enabled. Change it only as Vendor/README.md describes.
 scripts/                 build.sh, test.sh, check-entitlements.sh, install.sh, and common.sh that they share
@@ -235,4 +236,6 @@ How they work:
 - **Undoing a big import rebuilds the search index** instead of deleting words one record at a time (`RowsChange.bulk`). Deleting them one by one took 18.9 seconds for 5,000 rows. Only the speed test notices if that's lost, because the result is the same.
 - **`RowsChange` covers tags and Drew's columns too,** so undoing an import takes away the tags and columns it made. `RecordsModel.catchUp(withColumns:)` follows columns that undo or redo add or take away.
 - **A sheet that changes from one step to the next hooks Return up to the new step's button a moment after the button shows.** A test waits for the button, then 150 ms (`ImportSheetTests.settle`). A `List` that appears with a new step takes the keyboard late too, so `ImportPreviewView.placeCursor` asks until it has it.
+- **An export writes straight into the file Drew chose,** with `Data.write` and no `.atomic`, which would write a temporary copy first. `ExportSheetTests` checks it with a folder that can't change. Touch ID comes before the save panel, and Roster checks it's still unlocked after each step, so locking writes nothing.
+- **An export takes Drew's columns, levels and issues as they are when it writes,** not when the sheet opened. Settings can delete a column while the sheet is open (`ListExport.catchingUp`).
 - **Find Duplicates… has to stay under a tenth of a second for 10,000 people.** Sorting them all by name in SQL took 40 ms, and checking each person against every group took 300. Run the speed tests after changing `DuplicateFinder`.

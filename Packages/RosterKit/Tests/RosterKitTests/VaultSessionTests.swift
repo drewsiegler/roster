@@ -251,6 +251,26 @@ struct VaultSessionTests {
         #expect(store.prompts == ["open", "show", "show"])
     }
 
+    /// Every export is plaintext, so it asks for Touch ID even though Roster is unlocked.
+    @Test func anExportAsksForTouchIDEvenWhenUnlocked() async throws {
+        _ = try setUpVault()
+        let session = makeSession()
+        await #expect(throws: VaultError.notUnlocked) { try await session.confirmPresence(reason: "export") }
+        try await session.unlock(reason: "open")
+        try await session.confirmPresence(reason: "export")
+        #expect(store.prompts == ["open", "export"])
+        store.failLoading(with: .canceled)
+        await #expect(throws: KeyStoreError.canceled) { try await session.confirmPresence(reason: "export") }
+    }
+
+    @Test func lockingWhileAnExportPromptsWins() async throws {
+        _ = try setUpVault()
+        let session = makeSession()
+        try await session.unlock(reason: "")
+        store.whilePrompting { await session.lock() }
+        await #expect(throws: VaultError.notUnlocked) { try await session.confirmPresence(reason: "export") }
+    }
+
     @Test func lockingWhileShowingTheRecoveryKeyPromptsWins() async throws {
         _ = try setUpVault()
         let session = makeSession()

@@ -589,10 +589,15 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
 - ⌘Z right after an import deletes the records it made, for good and not into the Archive, along with the tags, columns and linked records it made. Redo brings them back.
 
 **Exports**
-- CSV of the current table view, respecting its columns and filter.
-- JSON of the whole database.
+- **File → Export List as CSV…** writes the list that's showing: the columns that show, in their order, and the rows as they're filtered and sorted (the Archive too, when Include Archived is on). The Spectrum has no columns, so it has no list to export.
+  - The file is UTF-8 with a byte order mark, commas between cells and Windows line endings, which Excel, Numbers and Google Sheets all read.
+  - Values are written so spreadsheets and Roster's own import read them: days as YYYY-MM-DD, times as YYYY-MM-DD HH:MM in the Mac's time zone, levels, stances and choices by name, several choices with semicolons between them, tags with commas, and a ticked checkbox as Yes.
+  - A cell that a spreadsheet would run as a formula gets an apostrophe in front: one that starts with =, @, a tab, or a + or − that isn't a phone number or a number. Importing takes the apostrophe off again, so an exported list imports back the same.
+- **File → Export Everything as JSON…** writes every row of every table, the Archive too. Drafts, list layouts and the search tables are left out. Roster can't read it back in: the encrypted backup is how to move Roster to another Mac.
 - vCard (nice-to-have, M8; see below).
 - Every export is plaintext, so each one needs Touch ID and shows a warning (§3).
+  - The file goes only where Drew chooses, written straight into it, with no temporary file. The suggested file name has no names in it.
+  - Locking cancels an export, and nothing is written.
 
 **vCard import** *(M6)* **and export** *(nice-to-have, M8)*
 

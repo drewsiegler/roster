@@ -112,6 +112,16 @@ final class AppModel {
         if case .unlocked(let database) = vault.state { records = RecordsModel(database: database, goingCold: settings.goingCold) }
         records?.onGoingColdChange = { [weak self] in self?.setGoingCold($0) }
         records?.backUp = { [weak self] in try self?.backUpNow() }
+        records?.confirmPresence = { [weak self] reason in
+            guard let vault = self?.vault else { return false }
+            do {
+                try await vault.confirmPresence(reason: reason)
+                return true
+            } catch {
+                return false
+            }
+        }
+        records?.chooseExportFile = { [weak self] name, type in await self?.panels.chooseExport(name, type) }
         // The time spent locked shouldn't count toward the next idle lock.
         lockMonitor?.restart()
     }

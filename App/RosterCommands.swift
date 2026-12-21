@@ -41,6 +41,17 @@ struct RosterCommands: Commands {
             }
             .disabled(!canAct)
             Divider()
+            Button("Export List as CSV…") {
+                openWindow(id: "main")
+                model.records?.askToExportList()
+            }
+            .disabled(!canAct || model.records?.canExportList != true)
+            Button("Export Everything as JSON…") {
+                openWindow(id: "main")
+                model.records?.askToExportEverything()
+            }
+            .disabled(!canAct)
+            Divider()
             Button("Export Encrypted Backup…") {
                 Task { if case .failed(let problem) = await model.exportByAsking() { model.records?.problem = problem } }
             }

@@ -187,6 +187,24 @@ struct PerformanceTests {
         #expect(typical < Self.limit && count > 500)
     }
 
+    /// The sample's 10,000 records with their links, log, stances and columns.
+    @Test func exportingEverythingTakesUnderTwoSeconds() throws {
+        let test = try TestDatabase()
+        try SampleData.generate(count: 10_000, into: test.database)
+        let (typical, slowest, size) = try time { try test.exports.everything().count }
+        print("SPEED export everything as JSON: \(size / 1_000_000) MB, typical \(typical) ms, slowest \(slowest) ms")
+        #expect(typical < 2_000)
+    }
+
+    /// The list Drew sees as CSV: 10,000 rows of 8 cells, some with quotes, commas and line breaks in them.
+    @Test func writingTenThousandRowsTakesUnderAQuarterOfASecond() throws {
+        let row = ["Sample Person", "sample@example.org", "+1 555-010-0100", "Sample Union, Local 5", "line one\nline two", "=not a formula", "2026-01-02", "José"]
+        let rows = Array(repeating: row, count: 10_000)
+        let (typical, slowest, size) = try time { DelimitedText.csv(rows).count }
+        print("SPEED write 10,000 rows: \(size / 1_000) KB, typical \(typical) ms, slowest \(slowest) ms")
+        #expect(typical < 250)
+    }
+
     /// 50,000 rows of 8 cells, some with quotes, commas and line breaks in them.
     @Test func readingFiftyThousandRowsTakesUnderASecond() throws {
         let row = "Sample Person,sample@example.org,555-010-0100,\"Sample Union, Local 5\",\"line one\nline two\",Tenant list,2026-01-02,José"

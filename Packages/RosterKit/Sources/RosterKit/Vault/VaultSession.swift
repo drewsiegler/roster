@@ -301,6 +301,16 @@ public final class VaultSession {
         return try RecoveryKey(for: key)
     }
 
+    /// Prompts for Touch ID before an export, even though the app is already unlocked. Throws if it's canceled or
+    /// fails, or if Roster locked meanwhile.
+    public func confirmPresence(reason: String) async throws {
+        guard case .unlocked = state else { throw VaultError.notUnlocked }
+        let lockCountAtStart = lockCount
+        let key = try await keyStore.loadKey(reason: reason)
+        key.wipe()
+        guard lockCount == lockCountAtStart, case .unlocked = state else { throw VaultError.notUnlocked }
+    }
+
     // MARK: Starting over (Debug only)
 
     #if DEBUG

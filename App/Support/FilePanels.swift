@@ -9,6 +9,7 @@ final class FilePanels {
     lazy var chooseDestination: (_ name: String) async -> URL? = { [unowned self] in await saveFile(named: $0) }
     lazy var chooseSpreadsheet: () async -> URL? = { [unowned self] in await openSpreadsheet() }
     lazy var chooseCards: () async -> [URL] = { [unowned self] in await openCards() }
+    lazy var chooseExport: (_ name: String, _ type: UTType) async -> URL? = { [unowned self] in await saveExport(named: $0, type: $1) }
 
     private(set) var panel: NSSavePanel?
 
@@ -48,6 +49,15 @@ final class FilePanels {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = name
         panel.message = "The backup is encrypted. Your recovery key opens it."
+        panel.prompt = "Export"
+        return await show(panel)
+    }
+
+    private func saveExport(named name: String, type: UTType) async -> URL? {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = name
+        panel.allowedContentTypes = [type]
+        panel.message = "This file isn’t encrypted. Anyone who can open it can read it."
         panel.prompt = "Export"
         return await show(panel)
     }
