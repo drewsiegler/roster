@@ -34,6 +34,18 @@ enum EncodedText {
         return String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(encoding))
     }
 
+    /// Nil if the bytes can't be in that encoding.
+    static func text(_ bytes: [UInt8], in encoding: String.Encoding) -> String? {
+        switch encoding {
+        case .utf8: String(validating: bytes, as: UTF8.self)
+        // What says it's plain ASCII, and isn't, is usually UTF-8.
+        case .ascii: String(validating: bytes, as: UTF8.self) ?? text(bytes, in: .isoLatin1)
+        // Windows-1252 has curly quotes and dashes where ISO-8859-1 has nothing, and emails often mix up the two names.
+        case .isoLatin1: String(bytes: bytes, encoding: .windowsCP1252) ?? String(bytes: bytes, encoding: .isoLatin1)
+        default: String(bytes: bytes, encoding: encoding)
+        }
+    }
+
     /// Text with pieces like `=?UTF-8?Q?Caf=C3=A9?=` in it, as in an email's subject and names. A piece that can't be
     /// decoded stays as it is.
     static func decodingWords(in text: String) -> String {
@@ -43,9 +55,8 @@ enum EncodedText {
         func finish() {
             guard let word = open else { return }
             open = nil
-            let isUTF8 = word.charset.lowercased() == "utf-8"
-            result += isUTF8 ? String(decoding: word.bytes, as: UTF8.self)
-                : encoding(word.charset).flatMap { String(bytes: word.bytes, encoding: $0) } ?? word.raw
+            // A name that was cut off in the middle of a letter still says who it is.
+            result += encoding(word.charset).flatMap { self.text(word.bytes, in: $0) ?? ($0 == .utf8 ? String(decoding: word.bytes, as: UTF8.self) : nil) } ?? word.raw
         }
         while let match = rest.firstMatch(of: /=\?([^?*\s]+)(?:\*[^?\s]*)?\?([BbQq])\?([^?]*)\?=/) {
             let before = rest[..<match.range.lowerBound], charset = String(match.1)

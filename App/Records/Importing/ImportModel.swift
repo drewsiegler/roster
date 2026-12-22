@@ -62,7 +62,8 @@ final class ImportModel {
 
     init(kind: RecordKind, rows: [[String]], imports: ImportRepository, fields: [CustomField], types: [LinkType]) {
         self.kind = kind
-        let first = rows.first ?? [], isHeadings = HeadingRow.isLikely(first, fields: fields.filter { $0.kind == kind })
+        // One row is all there is to import, whatever's in it.
+        let first = rows.first ?? [], isHeadings = rows.count > 1 && HeadingRow.isLikely(first, fields: fields.filter { $0.kind == kind })
         firstRow = first
         hasHeadings = isHeadings
         headings = isHeadings ? first : first.map { _ in "" }

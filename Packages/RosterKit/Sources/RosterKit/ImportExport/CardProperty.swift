@@ -68,7 +68,7 @@ struct CardProperty {
     var text: String {
         let bytes = isQuotedPrintable ? EncodedText.quotedPrintable(raw) : Array(raw)
         let text = String(validating: bytes, as: UTF8.self)
-            ?? values(of: "CHARSET").first.flatMap(EncodedText.encoding).flatMap { String(bytes: bytes, encoding: $0) }
+            ?? values(of: "CHARSET").first.flatMap(EncodedText.encoding).flatMap { EncodedText.text(bytes, in: $0) }
             ?? String(bytes: bytes, encoding: .windowsCP1252)
             ?? String(decoding: bytes, as: UTF8.self)
         return text.replacing("\r\n", with: "\n").replacing("\r", with: "\n")

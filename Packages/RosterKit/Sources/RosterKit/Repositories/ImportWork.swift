@@ -8,7 +8,10 @@ struct ImportWork {
 
     // MARK: The preview
 
-    func preview(_ records: [ImportedRecord], newColumns: [ImportPreview.NewColumn], _ db: Database) throws -> ImportPreview {
+    /// - Parameter check: Called for every row. Throw from it to stop.
+    func preview(
+        _ records: [ImportedRecord], newColumns: [ImportPreview.NewColumn], check: () throws -> Void, _ db: Database
+    ) throws -> ImportPreview {
         var preview = ImportPreview()
         preview.newColumns = try Self.named(Self.withChoices(newColumns, from: records), db)
         let fitting = try ImportFitting(db, newFields: preview.newColumns.map { ($0.key, Self.field($0)) }, locale: locale, dates: dates)
@@ -16,8 +19,9 @@ struct ImportWork {
         preview.skipped = records.count - kept.count
 
         var lookalikes = try ImportLookalikes(Set(kept.map(\.element.kind)), file: kept.map(\.element), db)
-        let rows = kept.map { index, record in
-            ImportPreview.Row(id: index, record: record, looksLike: lookalikes.next(record), isSkipped: false, unfitting: fitting.fit(record).unfitting)
+        let rows = try kept.map { index, record in
+            try check()
+            return ImportPreview.Row(id: index, record: record, looksLike: lookalikes.next(record), isSkipped: false, unfitting: fitting.fit(record).unfitting)
         }
         preview.rows = rows.filter { $0.looksLike != nil } + rows.filter { $0.looksLike == nil }
 

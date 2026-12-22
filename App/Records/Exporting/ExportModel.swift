@@ -92,7 +92,7 @@ final class ExportModel {
         case .list:
             "The file will have the \(count.formatted()) \(count == 1 ? "record" : "records") in this list, with the columns that show, in their order."
         case .cards:
-            "The file will have \(count == 1 ? "a contact card for 1 person" : "contact cards for \(count.formatted()) people"), with the name, email, phone, website, address, and current org and role. Tags, engagement, stances, follow-ups, your columns and the log are never in a card." + leftOutText
+            "The file will have \(count == 1 ? "a contact card for 1 person" : "contact cards for \(count.formatted()) people"), with the name, email, phone, website, address, and current org and role. Tags, engagement, stances, follow-ups, your columns and the log are left out." + leftOutText
         case .everything:
             "The file will have every record, the Archive too, with their links, log, stances, tags and your columns. Roster can’t read it back in. To move Roster to another Mac, use File → Export Encrypted Backup… instead."
         }

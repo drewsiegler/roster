@@ -48,6 +48,7 @@ extension RecordsModel {
                 isSaved = true
                 return change
             }
+            entry.isSaved = isSaved
             return isSaved
         } catch {
             entry.complaint = error.text

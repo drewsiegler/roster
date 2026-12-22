@@ -161,6 +161,17 @@ struct StanceSheetTests {
         #expect(try #require(self.entry(in: RecordsModel(database: database))).note == "Signed the le")
     }
 
+    /// Roster can lock after a stance is saved and before its sheet has closed.
+    @Test func whatsSavedDoesntComeBackAsADraft() async throws {
+        let entry = try await open(on: rent)
+        entry.level = .ally
+        entry.note = "Signed the letter"
+        #expect(records.save(entry) && records.sheet != nil)
+        let (later, database) = try locked()
+        #expect(later.sheet == nil)
+        #expect(try DraftRepository(database).loadStance() == nil)
+    }
+
     @Test(arguments: [true, false]) func savingOrCancelingForgetsTheDraft(isSaved: Bool) async throws {
         let entry = try await open(on: rent)
         entry.level = .ally

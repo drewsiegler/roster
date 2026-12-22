@@ -4,6 +4,8 @@ import RosterKit
 extension RecordsModel {
     /// Keeps what's in the sheet, because Roster is about to lock.
     func keepDraft() {
+        // Its sheet just hasn't closed yet.
+        if let sheet, sheet.isSaved { return clearDraft(of: sheet) }
         attempt(Problem.saving) {
             switch sheet {
             case .log(let logging) where logging.isWorthKeeping: try sheetDrafts.save(logging.draft)
@@ -35,6 +37,15 @@ extension RecordsModel {
 }
 
 private extension RecordsModel.Sheet {
+    @MainActor var isSaved: Bool {
+        switch self {
+        case .log(let logging): logging.isSaved
+        case .setStance(let entry): entry.isSaved
+        case .setFollowUp(let entry): entry.isSaved
+        default: false
+        }
+    }
+
     /// The kind of draft it was opened with, if Roster locked before it was saved.
     @MainActor var interruptedDraft: DraftRepository.Kind? {
         switch self {

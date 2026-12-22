@@ -9,8 +9,8 @@ struct HeadingRowTests {
     @Test(arguments: [
         ["Jordan Lee", "jordan@example.org", "Union"], ["Jordan Lee", "(555) 010-0100"], ["Jordan Lee", "+1 555 010 0100", ""],
         ["https://example.org", "Example Org"], ["Rally", "3/4/2026"], ["Jordan Lee", "2026-03-04"],
-        // "Notes" could be a heading, but nobody calls a column by an email.
-        ["Notes", "jordan@example.org"],
+        // "Notes" could be a heading, but nobody calls a column by an email, a phone number or a web address.
+        ["Notes", "jordan@example.org"], ["Sample Local 1", "Union", "408-555-0100"], ["Test Jordan", "Street", "https://example.org"],
     ])
     func aRowWithSomeonesInfoIsntHeadings(_ row: [String]) {
         #expect(!HeadingRow.isLikely(row, locale: us))
@@ -23,6 +23,11 @@ struct HeadingRowTests {
     ])
     func headingsAreStillHeadings(_ row: [String]) {
         #expect(HeadingRow.isLikely(row, locale: us))
+    }
+
+    @Test func aHeadingRosterKnowsIsTold() {
+        #expect(HeadingRow.hasKnownHeading(["Test Riley", "Email"]) && HeadingRow.hasKnownHeading(["Name"]))
+        #expect(!HeadingRow.hasKnownHeading(["Test Riley Chen", "Sample Tenants Union"]))
     }
 
     @Test func aColumnOfDrewsIsAHeading() {

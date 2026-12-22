@@ -502,6 +502,18 @@ struct FollowUpTests {
         #expect(again.note == "Bring fly")
     }
 
+    /// Roster can lock after a follow-up is saved and before its sheet has closed.
+    @Test func whatsSavedDoesntComeBackAsADraft() async throws {
+        try await select(try add(.person, "Sample Person"))
+        let entry = try #require(entry())
+        entry.day = FollowUpDay.inAWeek.text()
+        entry.note = "Bring flyers"
+        #expect(records.save(entry) && records.sheet != nil)
+        let (later, database) = try locked()
+        #expect(later.sheet == nil)
+        #expect(try DraftRepository(database).loadFollowUp() == nil)
+    }
+
     /// Emptying the day takes off the one they have, after unlocking too.
     @Test func lockingKeepsAnEmptiedDay() async throws {
         let person = try add(.person, "Sample Person")

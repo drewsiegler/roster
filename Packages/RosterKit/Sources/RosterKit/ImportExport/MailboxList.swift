@@ -11,17 +11,19 @@ enum MailboxList {
 
         func finish() {
             defer { (phrase, address, comment) = ("", nil, "") }
-            let bare = (address ?? phrase).trimmingCharacters(in: .whitespaces)
+            // A hidden character would make the address look right and never match.
+            let bare = String(String.UnicodeScalarView((address ?? phrase).unicodeScalars.filter { ![.control, .format].contains($0.properties.generalCategory) }))
+                .trimmingCharacters(in: .whitespaces)
             guard HeadingRow.isEmail(bare) else { return }
             found.append(.init(name: name(address == nil ? comment : phrase), address: bare))
         }
 
-        var characters = text.makeIterator()
-        while let character = characters.next() {
+        var rest = text[...]
+        while let character = rest.popFirst() {
             if isQuoted {
                 switch character {
                 case "\"": isQuoted = false
-                case "\\": if let next = characters.next() { phrase.append(next) }
+                case "\\": if let next = rest.popFirst() { phrase.append(next) }
                 default: phrase.append(character)
                 }
             } else if depth > 0 {
@@ -31,7 +33,13 @@ enum MailboxList {
                 if character == ">" { isInBrackets = false } else { address?.append(character) }
             } else {
                 switch character {
-                case "\"": isQuoted = true
+                // One that never closes isn't a quote. Otherwise everyone after it would be part of a name.
+                case "\"": isQuoted = rest.contains("\"")
+                // An encoded name can have a comma in it.
+                case "=" where rest.first == "?":
+                    let word = rest.prefixMatch(of: /\?[^?\s]+\?[BbQq]\?[^?]*\?=/)?.output ?? ""
+                    phrase += "=" + word
+                    rest = rest.dropFirst(word.count)
                 case "(": depth = 1
                 case "<": (isInBrackets, address) = (true, "")
                 case ",", ";": finish()

@@ -89,6 +89,13 @@ struct ImportSheetTests {
         #expect(!model.hasHeadings && !model.canHaveHeadings && model.rowCount == 1)
     }
 
+    @Test(arguments: ["Test Riley Chen,Sample Tenants Union", "Sample Local 1,Union,408-555-0100"])
+    func oneRowIsOnlyHeadingsIfRosterKnowsOne(row: String) async throws {
+        await records.startImport([try file("people.csv", row)])
+        let model = try #require(importing, "\(records.problem ?? "nothing opened")")
+        #expect(!model.hasHeadings && !model.canHaveHeadings && model.rowCount == 1)
+    }
+
     @Test func theFirstRowCanBeSwitchedWithTheKeyboard() async throws {
         let window = TestWindow(Host(records: records))
         defer { window.close() }

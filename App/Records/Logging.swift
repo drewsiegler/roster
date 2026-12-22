@@ -14,6 +14,7 @@ final class Logging {
         var detail: String?
         /// The day of the follow-up they have now.
         var followUpOn: String?
+        var isArchived = false
     }
 
     /// The entry being edited. Nil for a new one.
@@ -177,25 +178,32 @@ final class Logging {
     var isMissingDate: Bool { email?.isMissingDate ?? false }
 
     /// Whoever isn't in Roster, and hasn't been added here either.
-    var strangers: [EmailHeaders.Mailbox] {
-        (email?.strangers ?? []).filter { stranger in !chips.contains { $0.id == Self.chip(for: stranger).id } }
+    var strangers: [EmailHeaders.Mailbox] { left(email?.strangers) }
+
+    /// Whoever has the address of a record with another name, and hasn't been added here.
+    var otherNames: [EmailHeaders.Mailbox] { left(email?.otherNames) }
+
+    private func left(_ people: [EmailHeaders.Mailbox]?) -> [EmailHeaders.Mailbox] {
+        (people ?? []).filter { person in !chips.contains { $0.id == Self.chip(for: person).id } }
     }
 
     /// Adds someone new, who's saved along with the entry.
     func add(_ stranger: EmailHeaders.Mailbox) { add(Self.chip(for: stranger)) }
 
     private static func chip(for stranger: EmailHeaders.Mailbox) -> Chip {
-        let name = stranger.name ?? stranger.address
-        return Chip(id: .new(.person, name: name, email: stranger.address), kind: .person, name: name)
+        Chip(id: .new(.person, name: stranger.fullName, email: stranger.address), kind: .person, name: stranger.fullName)
     }
 
-    /// The addresses that more than one record has, with whoever hasn't been added.
+    /// The addresses that more than one record has, or only ones in the Archive, with whoever hasn't been added.
     var sharing: [(address: String, chips: [Chip])] {
         (email?.shared ?? []).compactMap { shared in
             let left = (sharers[shared.address] ?? []).filter { !chips.map(\.id).contains($0.id) }
             return left.isEmpty ? nil : (shared.address, left)
         }
     }
+
+    /// True while there's someone to choose or add.
+    var hasEmailQuestions: Bool { !sharing.isEmpty || !otherNames.isEmpty || !strangers.isEmpty }
 
     // MARK: Follow-ups and attendees
 

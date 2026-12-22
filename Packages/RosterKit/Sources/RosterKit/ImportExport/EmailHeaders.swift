@@ -2,7 +2,8 @@ import Foundation
 
 /// The top of an email that was saved as a file (`.eml`): who it's from and to, its subject and its date.
 ///
-/// Roster never reads the message or its attachments. They start at the first blank line, and this stops there.
+/// Roster never reads the message or its attachments. They start at the first blank line, and this stops there. A file comes
+/// in 4 KB at a time, so the start of a message can come along with the last of the headers. It's cut off without a look.
 public struct EmailHeaders: Hashable, Sendable {
     /// Someone the email is from or to.
     public struct Mailbox: Codable, Hashable, Sendable {
@@ -11,6 +12,22 @@ public struct EmailHeaders: Hashable, Sendable {
         public let address: String
 
         public init(name: String?, address: String) { (self.name, self.address) = (name, address) }
+
+        /// The name to add them with. "Example, Jordan" is how some work email writes Jordan Example. Without a name, it's
+        /// the address.
+        public var fullName: String {
+            guard let name else { return address }
+            let parts = name.split(separator: ",", omittingEmptySubsequences: false).map { $0.split(separator: " ") }
+            guard parts.count == 2, parts[0].count == 1, (1...3).contains(parts[1].count),
+                  parts[1].allSatisfy({ $0.allSatisfy { $0.isLetter || "-.’'".contains($0) } && !Self.suffixes.contains($0.lowercased().filter(\.isLetter)) })
+            else { return name }
+            return (parts[1] + parts[0]).joined(separator: " ")
+        }
+
+        /// What can come after a comma that isn't a first name.
+        private static let suffixes: Set<String> = [
+            "jr", "sr", "ii", "iii", "iv", "md", "do", "phd", "edd", "jd", "esq", "rn", "np", "dds", "cpa", "msw", "lcsw", "mph", "mba", "ma", "ms", "inc", "llc",
+        ]
     }
 
     public enum ReadError: Error, Equatable, Sendable { case notAnEmail }
@@ -33,21 +50,27 @@ public struct EmailHeaders: Hashable, Sendable {
 
     /// Everything before the first blank line.
     static func head(of file: FileHandle) throws -> Data {
-        var data = Data()
+        var data = Data(), isFromOldMac = false
         while data.count < longestHead, let more = try file.read(upToCount: 4096), !more.isEmpty {
             // The blank line can be split between two reads.
-            let start = max(0, data.count - 2)
+            let start = max(0, data.count - 3)
             data.append(more)
+            isFromOldMac = isFromOldMac || endsLinesWithReturns(data)
+            if isFromOldMac { data.replaceSubrange(start..., with: data[start...].map { $0 == 0x0D ? 0x0A : $0 }) }
             if let end = blankLine(in: data, from: start) { return data.prefix(end) }
         }
         return data
     }
 
-    /// Where the first blank line starts, if there is one.
+    /// True if lines end with only a carriage return, as they did in old Mac apps. Going by the first line is enough.
+    private static func endsLinesWithReturns(_ data: Data) -> Bool {
+        guard let end = data.firstIndex(where: { $0 == 0x0A || $0 == 0x0D }), data[end] == 0x0D else { return false }
+        return data[end...].first { $0 != 0x0D }.map { $0 != 0x0A } ?? false
+    }
+
+    /// Where the first blank line starts, if there is one. A file that was converted twice has two carriage returns in it.
     private static func blankLine(in data: Data, from start: Int) -> Int? {
-        func isBlank(at index: Int) -> Bool {
-            data[index...].starts(with: [0x0A]) || data[index...].starts(with: [0x0D, 0x0A])
-        }
+        func isBlank(at index: Int) -> Bool { data[index...].first { $0 != 0x0D } == 0x0A }
         if start == 0, isBlank(at: 0) { return 0 }
         return data[start...].indices.first { data[$0] == 0x0A && isBlank(at: $0 + 1) }.map { $0 + 1 }
     }
@@ -66,7 +89,7 @@ public struct EmailHeaders: Hashable, Sendable {
     private static func fields(in head: Data) -> [(name: String, value: String)] {
         var lines: [[UInt8]] = []
         for line in head.split(separator: 0x0A) {
-            let line = line.last == 0x0D ? line.dropLast() : line
+            let line = line.prefix(upTo: line.lastIndex { $0 != 0x0D }.map { $0 + 1 } ?? line.startIndex)
             if let first = line.first, first == 0x20 || first == 0x09, !lines.isEmpty {
                 lines[lines.count - 1] += line
             } else {

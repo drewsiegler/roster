@@ -89,7 +89,7 @@ extension RecordsModel {
         let found = try records.matches(ids)
         return ids.compactMap { id in
             guard let (match, followUp) = found[id] else { return nil }
-            return .init(id: .record(id), kind: match.kind, name: match.name, detail: match.detail, followUpOn: followUp?.on)
+            return .init(id: .record(id), kind: match.kind, name: match.name, detail: match.detail, followUpOn: followUp?.on, isArchived: match.isArchived)
         }
     }
 }

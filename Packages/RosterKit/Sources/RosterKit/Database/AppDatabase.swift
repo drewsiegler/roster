@@ -38,6 +38,12 @@ public final class AppDatabase: Sendable {
         return try pool.read(value)
     }
 
+    /// Throws once the database is closing. Closing waits for every read, with names still on screen, so a read that can take
+    /// seconds calls this along the way.
+    func checkIsOpen() throws {
+        if observers.withLock({ $0.isClosed }) { throw DatabaseError(resultCode: .SQLITE_MISUSE, message: "The database is closed.") }
+    }
+
     /// Ends every observation, waits for running queries, moves the WAL into the main file, and closes every connection.
     ///
     /// Don't call `pool.interrupt()` first. It also cancels the WAL step.

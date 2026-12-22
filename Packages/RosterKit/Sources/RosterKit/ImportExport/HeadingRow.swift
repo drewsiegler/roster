@@ -2,19 +2,22 @@ import Foundation
 
 /// Tells whether a spreadsheet's first row is headings, or the first person.
 public enum HeadingRow {
-    /// Someone's email is never a heading. A phone number, a web address or a day is one only next to a heading that Roster
-    /// knows, like the meetings in a sign-in sheet.
+    /// Someone's email, phone number or web address is never a heading. A day is one only next to a heading that Roster knows,
+    /// like the meetings in a sign-in sheet.
     ///
     /// - Parameter fields: Drew's columns, which count as headings Roster knows.
     public static func isLikely(
         _ row: [String], fields: [CustomField] = [], locale: Locale = .autoupdatingCurrent, zone: TimeZone = .autoupdatingCurrent
     ) -> Bool {
-        if row.contains(where: isEmail) { return false }
+        if row.contains(where: { isEmail($0) || isPhone($0) || ImportGuess.isURL($0) }) { return false }
         let names = Set(fields.map(\.name.readsAs))
-        if row.contains(where: { ImportGuess.isKnown($0) || names.contains($0.readsAs) }) { return true }
+        if hasKnownHeading(row) || row.contains(where: { names.contains($0.readsAs) }) { return true }
         let dates = ImportedDate(locale: locale, zone: zone)
-        return !row.contains { isPhone($0) || ImportGuess.isURL($0) || dates.day(from: $0) != nil }
+        return !row.contains { dates.day(from: $0) != nil }
     }
+
+    /// True if any cell is a heading Roster has a field for, like "Email".
+    public static func hasKnownHeading(_ row: [String]) -> Bool { row.contains(where: ImportGuess.isKnown) }
 
     /// The whole cell is one email.
     static func isEmail(_ text: String) -> Bool {

@@ -11,20 +11,16 @@ struct EmailPeopleView: View {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(logging.sharing, id: \.address) { shared in
                     VStack(alignment: .leading, spacing: 4) {
-                        caption("More than one record has \(shared.address). Add whoever it was:")
+                        caption(
+                            shared.chips.allSatisfy(\.isArchived)
+                                ? "\(shared.address) is in your Archive. Add whoever it was:" : "More than one record has \(shared.address). Add whoever it was:")
                         ForEach(shared.chips) { chip in
                             row(chip.name, chip.detail) { logging.add(chip) }
                         }
                     }
                 }
-                if !logging.strangers.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
-                        caption("Not in Roster. Add anyone you want to keep:")
-                        ForEach(logging.strangers, id: \.address) { stranger in
-                            row(stranger.name ?? stranger.address, stranger.name == nil ? nil : stranger.address) { logging.add(stranger) }
-                        }
-                    }
-                }
+                people(logging.otherNames, "Roster has another name for this address. Add anyone who’s a different person:")
+                people(logging.strangers, "Not in Roster. Add anyone you want to keep:")
             }
             .padding(8)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -34,6 +30,17 @@ struct EmailPeopleView: View {
         // An email can be to a hundred people, and the sheet still has to fit on a laptop's screen.
         .frame(height: min(height, 130))
         .listBox()
+    }
+
+    @ViewBuilder private func people(_ people: [EmailHeaders.Mailbox], _ text: String) -> some View {
+        if !people.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                caption(text)
+                ForEach(people, id: \.address) { person in
+                    row(person.fullName, person.name == nil ? nil : person.address) { logging.add(person) }
+                }
+            }
+        }
     }
 
     private func caption(_ text: String) -> some View {

@@ -38,10 +38,37 @@ struct EmailLogTests {
             == ["jordan@example.org": ["Jordan Example"], "sam@example.org": ["Sam Sample"], "info@example.org": ["Sample Org"]])
     }
 
-    @Test func theArchiveIsLeftOut() throws {
+    /// Saying "Not in Roster" would be wrong, and adding them would make a second record.
+    @Test func whoeverIsInTheArchiveIsAQuestion() throws {
         let id = try add("Jordan Example", "jordan@example.org")
         _ = try test.records.archive([id])
-        #expect(try names("jordan@example.org").isEmpty)
+        let email = try EmailHeaders(head: Data("From: Jordan Example <jordan@example.org>\n".utf8))
+        var (ids, left) = EmailQuestions.sorting(email, found: try test.records.matches(withEmails: ["jordan@example.org"]))
+        #expect(ids.isEmpty && left.strangers.isEmpty && left.shared == [.init(address: "jordan@example.org", recordIDs: [id])])
+        // Someone who isn't archived comes first.
+        let other = try add("Jordan Example", "jordan@example.org")
+        (ids, left) = EmailQuestions.sorting(email, found: try test.records.matches(withEmails: ["jordan@example.org"]))
+        #expect(ids == [other] && left.shared.isEmpty)
+    }
+
+    @Test(arguments: ["jj@example.org; Jordan@example.org", "jj@example.org, jordan@example.org", "jj@example.org jordan@example.org",
+                      "jj@example.org / jordan@example.org", "Jordan <jordan@example.org>"])
+    func everyAddressInTheEmailFieldCounts(field: String) throws {
+        _ = try add("Jordan Example", field)
+        #expect(try names("jordan@example.org") == ["jordan@example.org": ["Jordan Example"]])
+    }
+
+    /// Two people can have one address, and only one of them be in Roster.
+    @Test func anotherNameAtSomeonesAddressIsAQuestion() throws {
+        let riley = try add("Test Riley", "home@example.org")
+        func left(_ from: String) throws -> [String?] {
+            let email = try EmailHeaders(head: Data("From: \(from)\n".utf8))
+            let (ids, left) = EmailQuestions.sorting(email, found: try test.records.matches(withEmails: ["home@example.org"]))
+            #expect(ids == [riley] && left.strangers.isEmpty)
+            return left.otherNames.map(\.name)
+        }
+        #expect(try left("Casey Park <home@example.org>") == ["Casey Park"])
+        for same in ["Riley Chen <home@example.org>", "Chen, RILEY <home@example.org>", "Rïley <home@example.org>", "home@example.org", "'Home@example.org' <home@example.org>"] { #expect(try left(same).isEmpty) }
     }
 
     @Test func aSharedAddressFindsEveryoneWithIt() throws {
@@ -97,7 +124,8 @@ struct EmailLogTests {
     @Test func anEmailsQuestionsAreKeptWithTheDraft() throws {
         var entry = draft([.new(.person, name: "Casey Park", email: "casey@example.org")])
         entry.email = EmailQuestions(
-            strangers: [.init(name: nil, address: "new@example.org")], shared: [.init(address: "home@example.org", recordIDs: ["a", "b"])], isMissingDate: true)
+            strangers: [.init(name: nil, address: "new@example.org")], shared: [.init(address: "home@example.org", recordIDs: ["a", "b"])], isMissingDate: true,
+            otherNames: [.init(name: "Test Riley", address: "home@example.org")])
         try test.drafts.save(entry)
         #expect(try test.drafts.load() == entry)
     }
@@ -107,5 +135,12 @@ struct EmailLogTests {
         let json = #"{"details":{"type":"call","occurredAt":"now","summary":"Hi","body":""},"participants":[{"new":{"_0":"person","name":"Casey Park"}},{"record":{"_0":"a"}}],"followUpFor":[],"addsAttendees":true,"unfinishedName":"","isAboutFollowUp":false}"#
         let draft = try JSONDecoder().decode(LogDraft.self, from: Data(json.utf8))
         #expect(draft.participants == [.new(.person, name: "Casey Park"), .record("a")] && draft.email == nil)
+    }
+
+    /// One that was kept before an email's other names were.
+    @Test func anOlderEmailsQuestionsStillOpen() throws {
+        let json = #"{"strangers":[{"address":"new@example.org"}],"shared":[],"isMissingDate":true}"#
+        let questions = try JSONDecoder().decode(EmailQuestions.self, from: Data(json.utf8))
+        #expect(questions.strangers.map(\.address) == ["new@example.org"] && questions.otherNames.isEmpty && questions.isMissingDate)
     }
 }

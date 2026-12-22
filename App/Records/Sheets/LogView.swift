@@ -46,7 +46,7 @@ struct LogView: View {
 
     private var aboutEmail: String {
         "Filled in from who the email is from and to, its date and its subject. Roster never reads the message."
-            + (logging.isMissingDate ? " The email doesn’t say when it was sent, so this starts with the time now." : "")
+            + (logging.isMissingDate ? " Roster can’t tell when it was sent, so this starts with the time now." : "")
     }
 
     // MARK: What happened
@@ -84,7 +84,7 @@ struct LogView: View {
                 Text("With").padding(.top, 5)
                 VStack(alignment: .leading, spacing: 8) {
                     ParticipantsField(records: records, logging: logging, mover: mover, onCancel: cancel)
-                    if !logging.sharing.isEmpty || !logging.strangers.isEmpty { EmailPeopleView(logging: logging) }
+                    if logging.hasEmailQuestions { EmailPeopleView(logging: logging) }
                 }
             }
             GridRow(alignment: .top) {

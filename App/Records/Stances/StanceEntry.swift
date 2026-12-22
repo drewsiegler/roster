@@ -90,6 +90,9 @@ final class StanceEntry {
 
     var draft: StanceDraft { StanceDraft(ids: ids, issueID: issueID, newIssue: isNewIssue ? newIssue : nil, level: level, day: day, note: note) }
 
+    /// True once it's saved. Roster can lock before the sheet closes, and a draft of it would be saved twice.
+    @ObservationIgnored var isSaved = false
+
     /// Whether locking keeps it.
     var isWorthKeeping: Bool { wasInterrupted || draft != start }
 

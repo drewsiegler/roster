@@ -60,6 +60,17 @@ struct EmailHeadersTests {
         #expect(try file.offset() < 10_000)
     }
 
+    /// Old Mac apps end a line with only a carriage return.
+    @Test func itStopsBeforeTheMessageWithOldMacLineBreaks() throws {
+        let email = try read("From: jordan@example.org\rSubject: Hello\r there\r\rTo: secret@example.org\rHi, other@example.org, bye")
+        #expect(email.people.map(\.address) == ["jordan@example.org"] && email.subject == "Hello there")
+        // The blank line can come after the part that's read first.
+        let long = "From: jordan@example.org\rX-Long: " + String(repeating: "x", count: 4096 - 36)
+        for extra in 0...4 { #expect(try read(long + String(repeating: "x", count: extra) + "\r\rTo: secret@example.org\r").people.count == 1) }
+        // A file that was converted twice has two of them before each line feed.
+        #expect(try read("From: jordan@example.org\r\r\nTo: sam@example.org\r\r\n\r\r\nCc: secret@example.org\r\r\n").people.count == 2)
+    }
+
     @Test func aFileThatNeverGetsToAMessageIsReadUpToALimit() throws {
         let email = try read("From: jordan@example.org\nX-Long: " + String(repeating: "x", count: 3_000_000) + "\nSubject: Too far down")
         #expect(email.people.count == 1 && email.subject.isEmpty)
@@ -81,6 +92,8 @@ struct EmailHeadersTests {
         #expect(group.subject == "Notes from the tenants' meeting, and who's bringing what")
         #expect(group.people.map(\.name) == ["Diaz, Test Morgan", "Test Casey Park", "Test Renée Stone", "Test Riley Chen", nil])
         #expect(group.people.last?.address == "someone.new@example.org")
+        let questions = try EmailHeaders.read(samples.appending(path: "email-with-questions.eml"))
+        #expect(questions.date == nil && questions.people.map(\.fullName) == ["Test Quinn Rivera", "Sam Placeholder", "Test Casey Park"])
     }
 
     // MARK: Names and subjects
@@ -93,8 +106,18 @@ struct EmailHeadersTests {
         // The space between two encoded pieces isn't part of the text, and a letter can be split between them.
         #expect(try subject("=?UTF-8?Q?Caf=C3?=\n =?UTF-8?Q?=A9_plans?=") == "Café plans")
         #expect(try subject("José and Renée") == "José and Renée")
+        // A name that was cut off in the middle of a letter still says who it is.
+        #expect(try people("From: =?UTF-8?Q?Test_Ren=C3?= <renee@example.org>").first?.name == "Test Ren\u{FFFD}")
         #expect(try people("From: =?UTF-8?Q?Jos=C3=A9_Example=2C_Jr=2E?= <jose@example.org>") == [.init(name: "José Example, Jr.", address: "jose@example.org")])
         #expect(try people("From: \"=?UTF-8?B?UmVuw6ll?=\" <renee@example.org>").first?.name == "Renée")
+    }
+
+    /// Emails often say iso-8859-1 when they mean Windows-1252, which has curly quotes and dashes where the other has nothing.
+    @Test func curlyQuotesInTheWrongEncodingAreKept() throws {
+        #expect(try subject("=?iso-8859-1?Q?Don=92t_miss_=96_=93Rent=94?=") == "Don’t miss – “Rent”")
+        #expect(try people("From: =?ISO-8859-1?Q?Riley_O=92Example?= <riley@example.org>").first?.name == "Riley O’Example")
+        #expect(try subject("=?us-ascii?Q?Don=E2=80=99t?=") == "Don’t")
+        #expect(try subject("=?utf8?Q?Caf=C3=A9?=") == "Café")
     }
 
     /// Without saying so, which older apps do.
@@ -125,6 +148,38 @@ struct EmailHeadersTests {
         #expect(try people(#"To: "Jordan \"JJ\" Example" <jordan@example.org>"#).first?.name == #"Jordan "JJ" Example"#)
     }
 
+    /// Some apps leave a comma in an encoded name as it is.
+    @Test func anEncodedNameIsntSplitAtItsComma() throws {
+        #expect(try people("To: =?utf-8?Q?Diaz,_Test_Morgan?= <morgan@example.org>, =?utf-8?Q?Board:_Sam;?= <sam@example.org>") == [
+            .init(name: "Diaz, Test Morgan", address: "morgan@example.org"), .init(name: "Board: Sam;", address: "sam@example.org"),
+        ])
+    }
+
+    @Test func aQuoteThatNeverClosesLosesNobody() throws {
+        #expect(try people(#"To: "Test Riley <riley@example.org>, sam@example.org"#) == [
+            .init(name: "Test Riley", address: "riley@example.org"), .init(name: nil, address: "sam@example.org"),
+        ])
+    }
+
+    /// Otherwise the address would look right and never match.
+    @Test func anAddressHasNoHiddenCharacters() throws {
+        #expect(try people("To: Sam <\u{200B}sam@exam\u{200D}ple.org\u{FEFF}>").map(\.address) == ["sam@example.org"])
+    }
+
+    @Test(arguments: [
+        ("Diaz, Test Morgan", "Test Morgan Diaz"), ("O’Example-Diaz, Riley", "Riley O’Example-Diaz"),
+        // These aren't a last name and a first name.
+        ("Riley Chen, PhD", "Riley Chen, PhD"), ("Chen, Jr.", "Chen, Jr."), ("Riley Chen", "Riley Chen"), ("Rent, Food, Jobs", "Rent, Food, Jobs"),
+        ("Riley Chen, Sample Org", "Riley Chen, Sample Org"), ("Chen, Riley (Planning)", "Chen, Riley (Planning)"), ("Chen,", "Chen,"),
+    ])
+    func aLastNameThatsFirstIsPutLast(name: String, full: String) {
+        #expect(EmailHeaders.Mailbox(name: name, address: "a@example.org").fullName == full)
+    }
+
+    @Test func withNoNameTheAddressIsTheName() {
+        #expect(EmailHeaders.Mailbox(name: nil, address: "a@example.org").fullName == "a@example.org")
+    }
+
     @Test func groupsAndRepeatsAreSortedOut() throws {
         #expect(try people("To: Board: Jordan <jordan@example.org>, sam@example.org;, casey@example.org").map(\.address)
             == ["jordan@example.org", "sam@example.org", "casey@example.org"])
@@ -150,6 +205,15 @@ struct EmailHeadersTests {
         #expect(try date("Wed, 16 Dec 2026 09:14:03 GMT") == "2026-12-16T09:14:03.000Z")
         #expect(try date("Wed, 16 Dec 2026 09:14:03 PST") == "2026-12-16T17:14:03.000Z")
         #expect(try date("Wed,  6 Dec 26 09:14:03 +0000 (UTC)") == "2026-12-06T09:14:03.000Z")
+    }
+
+    @Test func aTimeZoneCanBeWrittenInOtherWays() throws {
+        #expect(try date("Wed, 16 Dec 2026 09:14:03 +01:00") == "2026-12-16T08:14:03.000Z")
+        #expect(try date("Wed, 16 Dec 2026 09:14:03 GMT+0100") == "2026-12-16T08:14:03.000Z")
+        #expect(try date("Wed, 16 Dec 2026 09:14:03 UTC-08:00") == "2026-12-16T17:14:03.000Z")
+        #expect(try date("Wed, 16 Dec 2026 09:14:03 Z") == "2026-12-16T09:14:03.000Z")
+        // A guess would be wrong by hours without saying so.
+        #expect(try date("Wed, 16 Dec 2026 09:14:03 JST") == nil)
     }
 
     @Test(arguments: ["", "yesterday", "Wed, 31 Feb 2026 09:14:03 +0000", "Wed, 16 Dec 2026", "16 Foo 2026 09:14 +0000", "16 Dec 2026 25:14 +0000"])

@@ -37,7 +37,7 @@ public struct ImportRepository: Sendable {
 
     /// - Parameter newColumns: From `ImportColumns.newColumns`. The preview finds their choices and makes their names unique.
     public func preview(_ records: [ImportedRecord], newColumns: [ImportPreview.NewColumn] = []) throws -> ImportPreview {
-        try database.read { try ImportWork(locale: locale, dates: dates).preview(records, newColumns: newColumns, $0) }
+        try database.read { try ImportWork(locale: locale, dates: dates).preview(records, newColumns: newColumns, check: database.checkIsOpen, $0) }
     }
 
     /// Makes the records that aren't skipped, all in one transaction.

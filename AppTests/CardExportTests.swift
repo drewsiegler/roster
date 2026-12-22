@@ -118,8 +118,8 @@ struct CardExportTests {
         records.askToExportCards()
         let model = try #require(exporting)
         #expect(model.contentsText.contains("contact cards for 3 people"))
-        #expect(!model.contentsText.contains("left out"))
-        #expect(model.contentsText.contains("Tags, engagement, stances, follow-ups, your columns and the log are never in a card."))
+        #expect(!model.contentsText.contains("selected record"))
+        #expect(model.contentsText.contains("Tags, engagement, stances, follow-ups, your columns and the log are left out."))
         await export(model)
         #expect(model.doneText == "Exported 3 contact cards.")
     }
@@ -228,7 +228,7 @@ struct CardExportTests {
         records.askToExportCards()
         #expect(try await eventually { window.shows("Export vCards") && window.isEnabled("Export…") })
         #expect(window.shows("The file isn’t encrypted.") && window.shows("Include notes"))
-        #expect(!window.shows("Notes can be private."))
+        #expect(!window.shows("Notes can be private"))
         try await Task.sleep(for: .milliseconds(150))
         let model = try #require(exporting)
         for _ in 0..<4 where !model.includesNotes {
@@ -238,7 +238,7 @@ struct CardExportTests {
             try await Task.sleep(for: .milliseconds(100))
         }
         #expect(model.includesNotes)
-        #expect(try await eventually { window.shows("Notes can be private.") })
+        #expect(try await eventually { window.shows("Notes can be private, and a merge or an import may have added old values to them.") })
         try window.press(.enter)
         #expect(try await eventually { window.shows("Exported 1 contact card.") })
         #expect(try cards().contains("NOTE:Private words"))

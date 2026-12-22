@@ -231,6 +231,15 @@ struct ContactCardsTests {
         #expect(try card("BEGIN:VCARD\nVERSION:2.1\nFN;CHARSET=macintosh;ENCODING=QUOTED-PRINTABLE:Jos=8E Sample\nEND:VCARD\n").name == "José Sample")
     }
 
+    /// Cards often say ISO-8859-1 when they mean Windows-1252, which has a curly apostrophe where the other has nothing.
+    @Test func aCurlyApostropheInTheWrongEncodingIsKept() throws {
+        #expect(try card("BEGIN:VCARD\nVERSION:2.1\nFN;CHARSET=ISO-8859-1;ENCODING=QUOTED-PRINTABLE:Riley O=92Example\nEND:VCARD\n").name == "Riley O’Example")
+    }
+
+    @Test func whatSaysItsUTF8AndIsntKeepsItsAccents() throws {
+        #expect(try card("BEGIN:VCARD\nVERSION:2.1\nFN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:Jos=E9 Sample\nEND:VCARD\n").name == "José Sample")
+    }
+
     @Test func aQuotedTypeCanSayPreferred() throws {
         let record = try card("BEGIN:VCARD\nVERSION:4.0\nFN:Sam Roe\nEMAIL;TYPE=work:sam.work@example.org\nEMAIL;TYPE=\"home,pref\":sam@example.org\nEND:VCARD\n")
         #expect(record.values[.field(.email)] == "sam@example.org")

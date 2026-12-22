@@ -136,6 +136,48 @@ struct EmailLogTests {
         #expect(try vault.interactions.interactions(of: sam).count == 1 && vault.interactions.interactions(of: riley).isEmpty)
     }
 
+    /// "Not in Roster" would be wrong, and adding them would make a second record.
+    @Test func someoneInTheArchiveIsAChoice() async throws {
+        let casey = try add("Casey Park", "casey@example.org")
+        _ = try vault.records.archive([casey])
+        let window = TestWindow(Host(records: records))
+        defer { window.close() }
+        let logging = try await drop("From: Casey Park <casey@example.org>\nSubject: Hi\n\n")
+        #expect(logging.strangers.isEmpty && logging.sharing.first?.chips.map(\.id) == [.record(casey)])
+        #expect(try await eventually { window.texts.contains { $0.contains("casey@example.org") && $0.contains("Archive") } }, "\(window.texts)")
+        #expect(!window.texts.contains { $0.contains("Not in Roster") })
+        logging.add(try #require(logging.sharing.first?.chips.first))
+        #expect(records.save(logging))
+        #expect(try vault.interactions.interactions(of: casey).count == 1)
+        #expect(try vault.records.rows(RecordQuery(scope: .includingArchived)).count == 1)
+    }
+
+    /// Two people can share an address when only one of them is in Roster.
+    @Test func anotherNameAtSomeonesAddressIsShown() async throws {
+        try add("Test Riley", "home@example.org")
+        let window = TestWindow(Host(records: records))
+        defer { window.close() }
+        let logging = try await drop("From: Casey Park <home@example.org>\nSubject: Hi\n\n")
+        #expect(logging.chips.map(\.name) == ["Test Riley"] && logging.otherNames.map(\.name) == ["Casey Park"])
+        #expect(try await eventually { window.shows("Casey Park") }, "\(window.texts)")
+        #expect(!window.texts.contains { $0.contains("Not in Roster") })
+        logging.add(try #require(logging.otherNames.first))
+        #expect(logging.otherNames.isEmpty)
+        #expect(records.save(logging))
+        #expect(try people() == ["Test Riley": "home@example.org", "Casey Park": "home@example.org"])
+    }
+
+    @Test func aLastNameThatsFirstIsAddedLast() async throws {
+        let window = TestWindow(Host(records: records))
+        defer { window.close() }
+        let logging = try await drop("From: \"Diaz, Test Morgan\" <morgan@example.org>\nSubject: Hi\n\n")
+        #expect(try await eventually { window.shows("Test Morgan Diaz") }, "\(window.texts)")
+        logging.add(try #require(logging.strangers.first))
+        #expect(logging.strangers.isEmpty && logging.chips.map(\.name) == ["Test Morgan Diaz"])
+        #expect(records.save(logging))
+        #expect(try people() == ["Test Morgan Diaz": "morgan@example.org"])
+    }
+
     @Test func nothingIsMerged() async throws {
         try add("Casey Park")
         try add("Jordan Example", "jordan@example.org")
@@ -153,7 +195,7 @@ struct EmailLogTests {
         #expect(abs(when.timeIntervalSinceNow) < 120)
         #expect(logging.isMissingDate)
         let window = TestWindow(Host(records: records))
-        #expect(try await eventually { window.texts.contains { $0.contains("doesn’t say when it was sent") } }, "\(window.texts)")
+        #expect(try await eventually { window.texts.contains { $0.contains("can’t tell when it was sent") } }, "\(window.texts)")
     }
 
     // MARK: The sheet
@@ -225,6 +267,27 @@ struct EmailLogTests {
         #expect(logging.sharing.first?.chips.map(\.name) == ["Test Morgan", "Test Riley"])
         #expect(reopened.save(logging))
         #expect(try RecordRepository(vault.reopenedDatabase()).rows(RecordQuery()).contains { $0.email == "new@example.org" })
+    }
+
+    /// Roster can lock after an entry is saved and before its sheet has closed. A draft of it would be logged twice.
+    @Test func whatsSavedDoesntComeBackAsADraft() async throws {
+        try add("Jordan Example", "jordan@example.org")
+        let logging = try await drop(Self.zoning)
+        #expect(records.save(logging) && records.sheet != nil)
+        records.close()
+        #expect(try DraftRepository(vault.reopenedDatabase()).load() == nil)
+    }
+
+    /// One that came back after a lock is still kept until its sheet closes.
+    @Test func whatCameBackAndIsSavedDoesntComeBackAgain() async throws {
+        try add("Jordan Example", "jordan@example.org")
+        _ = try await drop(Self.zoning)
+        records.close()
+        let database = try vault.reopenedDatabase(), later = RecordsModel(database: database)
+        guard case .log(let logging) = later.sheet else { throw CancellationError() }
+        #expect(later.save(logging) && later.sheet != nil)
+        later.close()
+        #expect(try DraftRepository(database).load() == nil)
     }
 
     @Test func lockingWhileTheFileIsReadOpensNothing() async throws {

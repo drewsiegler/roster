@@ -95,7 +95,7 @@ Malware running as Drew with full control of his session, and anyone who has bot
    - Logging uses only `os.Logger`, and user data is never logged.
 
 7. **Plaintext exports are deliberate.**
-   - CSV and JSON exports require Touch ID and warn that the file is not encrypted.
+   - CSV, JSON and contact card exports require Touch ID and warn that the file is not encrypted.
    - When Drew copies the recovery key, the clipboard entry is marked concealed (`org.nspasteboard.ConcealedType`) and kept to this Mac, so Universal Clipboard doesn't send it to other devices. It is cleared after 90 seconds if it hasn't changed.
 
 ### What encryption can't fix
@@ -468,9 +468,11 @@ A sheet for logging an interaction from anywhere in the app.
 - If Roster locks or quits first, what was typed is kept (after Done, the follow-up's note too) in the encrypted database, and Quick Log opens with it at the next unlock. Set Stance and Set Follow-up do the same.
 
 **Logging an email** (File → Log an Email…, or drop an `.eml` file on the window)
-- Quick Log opens with the type, the email's date and time, its subject as the summary, and everyone it's from or to who's in Roster. They're found by their email, or by one under "Other contact info" in their notes. The Archive is left out.
-- Roster reads only the top of the file and stops at the first blank line, so it never reads the message or its attachments. The sheet says so.
-- Whoever isn't in Roster is listed with an **Add** button, and adding them keeps their address. Nobody is added unless Drew clicks. If more than one record has an address, the sheet lists them all and Drew chooses.
+- Quick Log opens with the type, the email's date and time, its subject as the summary, and everyone it's from or to who's in Roster. They're found by their email, or by one under "Other contact info" in their notes.
+- Roster reads only the top of the file and stops at the first blank line, so it never reads the message or its attachments. The sheet says so. A file comes in 4 KB at a time, so the start of the message can be loaded along with the end of the top. It's cut off without being looked at.
+- If Roster can't tell when the email was sent, the entry starts with the time now, and the sheet says so. A time zone it doesn't know counts, because a guess would be wrong by hours.
+- Whoever isn't in Roster is listed with an **Add** button, and adding them keeps their address. "Example, Jordan" is added as Jordan Example. Nobody is added unless Drew clicks.
+- If more than one record has an address, or only an archived one does, the sheet lists them and Drew chooses. If the email gives someone a name that has no word in common with the record's, the record is still filled in, and the other name is listed too, since two people can share an address.
 - Nothing is saved until **Log**. ⌘Z takes back the entry and anyone it added.
 - It's one email at a time. If an entry is already open, Roster says to finish that one first.
 - A message can't be dragged straight out of an email app. Roster says to save it as a file first.
@@ -592,7 +594,7 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
 - A file Roster can't read says what to do instead: an Excel or Numbers file is saved as CSV first, a quote that never closes names its line, and several files at once are imported one by one.
 - Steps:
   1. Choose the record kind. It starts as the kind showing.
-  2. Map each column. "The first row has headings" starts unticked if that row looks like a person: it has an email in it, or a phone number, web address or date with no heading that Roster knows beside it. Then that row is imported too, and Roster goes by what's in the columns. Otherwise it guesses from the heading, and from the values when the heading says nothing. A column can become:
+  2. Map each column. "The first row has headings" starts unticked if that row looks like a person: it has an email, phone number or web address in it, or a date with no heading that Roster knows beside it. Then that row is imported too, and Roster goes by what's in the columns. A file with only one row is imported, unless the row has a heading that Roster knows. Otherwise it guesses from the heading, and from the values when the heading says nothing. A column can become:
      - a built-in field, or for people a first or last name (joined into the name, with "Last, First" as the sort name). Google puts several emails, phones, websites or addresses in one cell with `:::` between them: the first goes in the field and the rest under "Other contact info"
      - the notes
      - an existing custom field

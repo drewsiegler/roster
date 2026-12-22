@@ -54,7 +54,8 @@ extension RecordsModel {
         }
         entry.complaint = complaint
         if let issueID { lastIssueID = issueID }
-        return issueID != nil
+        entry.isSaved = issueID != nil
+        return entry.isSaved
     }
 
     /// Records a stance dated today.

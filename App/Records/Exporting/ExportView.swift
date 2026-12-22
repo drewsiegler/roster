@@ -37,7 +37,7 @@ struct ExportView: View {
         VStack(alignment: .leading, spacing: 4) {
             KeyboardToggle("Include notes", isOn: $model.includesNotes).disabled(model.isWorking)
             if model.includesNotes {
-                Text("Notes can be private. Anyone you give the file to can read them.").foregroundStyle(.secondary)
+                Text("Notes can be private, and a merge or an import may have added old values to them. Anyone you give the file to can read them.").foregroundStyle(.secondary)
             }
         }
     }
