@@ -64,7 +64,7 @@ App/                     macOS app target: SwiftUI views, lock/onboarding UI, Ap
     Filters/             The filter bar, the Filter sheet, and the chips
     Merging/             Merge… and Find Duplicates…
     Importing/           File → Import CSV… and Import vCards…: reading the file, matching the columns, the preview and saving
-    Exporting/           File → Export List as CSV… and Export Everything as JSON…: the warning, Touch ID, and writing the file
+    Exporting/           File → Export List as CSV…, Export vCards… and Export Everything as JSON…: the warning, Touch ID, and writing the file
     Finder/              Finding a record by name as Drew types. The Link sheet and ⌘K use it
     Wiki/                Linking a record to notes in Drew's Obsidian vault, opening them, and relinking renamed ones
     Detail/              The selected record
@@ -82,7 +82,7 @@ Packages/RosterKit/      All non-UI logic. No SwiftUI or AppKit imports.
     Repositories/        Read/write APIs the app uses
     Vault/               Key generation, KeyStore protocol, recovery-key encoding
     Wiki/                Finding the names of the notes in the Obsidian vault. It never opens one
-    ImportExport/        BackupFile (write and check one), BackupStore (the folder), DelimitedText (reading and writing CSV), ContactCards (reading vCards), EmailHeaders (the top of an email, never the message), EverythingFile (the JSON export), and the import's guessing, preview and fitting
+    ImportExport/        BackupFile (write and check one), BackupStore (the folder), DelimitedText (reading and writing CSV), ContactCards (reading vCards), CardWriter (writing them), EmailHeaders (the top of an email, never the message), EverythingFile (the JSON export), and the import's guessing, preview and fitting
   Tests/RosterKitTests/
 Vendor/GRDB.swift/       Vendored GRDB with SQLCipher enabled. Change it only as Vendor/README.md describes.
 scripts/                 build.sh, test.sh, check-entitlements.sh, install.sh, and common.sh that they share

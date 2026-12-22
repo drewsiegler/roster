@@ -188,8 +188,8 @@ What this plan makes likeliest to go wrong. Each has a test in the task that own
 
 **Produces:** `CardWriter.file(_ people: [CardWriter.Person], includingNotes: Bool) -> Data`, vCard 3.0. `Person` holds only what a card may have: name, email, phone, website, address, one current org and role, and notes. Nothing else can reach the writer.
 
-- [ ] Failing tests: `aCardHasWhatTheSpecSays`, `nothingPrivateIsInIt` (a person with tags, engagement, stances, a follow-up, log entries and Drew's columns), `notesOnlyIfTicked`, `rostersOwnReaderReadsItBack` (commas, semicolons, line breaks, accents, emoji, lines over 75 bytes), `theOrgIsWorksAtThenMemberOf`, `aLinkThatEndedIsLeftOut`.
-- [ ] Commit.
+- [x] Failing tests: `aCardHasWhatTheSpecSays`, `nothingPrivateIsInIt` (a person with tags, engagement, stances, a follow-up, log entries and Drew's columns), `notesOnlyIfTicked`, `rostersOwnReaderReadsItBack` (commas, semicolons, line breaks, accents, emoji, lines over 75 bytes), `theOrgIsWorksAtThenMemberOf`, `aLinkThatEndedIsLeftOut`.
+- [x] Commit.
 
 ### Task 10: The sheet
 
@@ -197,9 +197,9 @@ What this plan makes likeliest to go wrong. Each has a test in the task that own
 
 **Produces:** **File → Export vCards…**, for the selected people, or everyone in the People list if nobody is selected.
 
-- [ ] The sheet says how many people, lists what's in a card, says that the file isn't encrypted, and has "Include notes", which always starts unticked. If ticked, it says that notes can be private.
-- [ ] Failing tests: `itSaysHowManyPeople`, `orgsInTheSelectionAreLeftOutAndItSaysSo`, `notesStartUnticked`, `itNeedsTouchID`, `lockingWritesNothing`, `theFileNameHasNoNames`.
-- [ ] Commit.
+- [x] The sheet says how many people, lists what's in a card, says that the file isn't encrypted, and has "Include notes", which always starts unticked. If ticked, it says that notes can be private.
+- [x] Failing tests: `itSaysHowManyPeople`, `orgsInTheSelectionAreLeftOutAndItSaysSo`, `notesStartUnticked`, `itNeedsTouchID`, `lockingWritesNothing`, `theFileNameHasNoNames`.
+- [x] Commit.
 
 ### Task 11: Checks
 

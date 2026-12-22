@@ -51,6 +51,11 @@ struct RosterCommands: Commands {
                 model.records?.askToExportList()
             }
             .disabled(!canAct || model.records?.canExportList != true)
+            Button("Export vCards…") {
+                openWindow(id: "main")
+                model.records?.askToExportCards()
+            }
+            .disabled(!canAct || model.records?.canExportCards != true)
             Button("Export Everything as JSON…") {
                 openWindow(id: "main")
                 model.records?.askToExportEverything()

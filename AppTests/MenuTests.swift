@@ -28,6 +28,7 @@ struct MenuTests {
         #expect(file.contains { $0.title == "Import vCards…" && !$0.isEnabled })
         #expect(file.contains { $0.title == "Log an Email…" && !$0.isEnabled })
         #expect(file.contains { $0.title == "Export List as CSV…" && !$0.isEnabled })
+        #expect(file.contains { $0.title == "Export vCards…" && !$0.isEnabled })
         #expect(file.contains { $0.title == "Export Everything as JSON…" && !$0.isEnabled })
         #expect(file.contains { $0.title == "Export Encrypted Backup…" && !$0.isEnabled })
         #expect(file.contains { $0.title == "Restore from Backup…" && !$0.isEnabled })

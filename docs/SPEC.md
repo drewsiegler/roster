@@ -637,9 +637,10 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
 - Preview, duplicate handling, saving, Stop, locking and ⌘Z work the same as CSV, with the same look-alike rules and Create or Skip for each card.
 
 *Export* (File → Export vCards…, for the selected people or the current People view)
-- Writes one `.vcf` file in vCard 3.0, which works best with Contacts and phones.
-- Each card includes name, email, phone, website, address, and the current org and role. The org comes from a current "works at" link, or "member of" if there isn't one.
-- Notes are left out unless Drew ticks a checkbox. Tags, engagement, stances, follow-ups, custom fields and activity are never included. A vCard is something you hand to other people or apps, and those fields are Drew's private assessments.
+- Writes one `.vcf` file in vCard 3.0, which works best with Contacts and phones. Only people get a card: if other records are selected too, the sheet says how many are left out. With nothing selected, it's everyone in the People list as it's filtered and sorted, and no other list exports everyone.
+- Each card includes name, email, phone, website, address, and the current org and role. The org comes from a current "works at" link, or "member of" if there isn't one. If there are several, it's the one that's first in the person's links.
+- Contacts shows a name from its parts, so together they're always the whole name. The family name comes from `sortName` when that's the same name in another order. If not, it's the last word (not "Jr." or an emoji), and `sortName` stays out of the card.
+- Notes are left out unless Drew ticks "Include notes", which starts off every time and says that notes can be private. Tags, engagement, stances, follow-ups, custom fields and activity are never included. A vCard is something you hand to other people or apps, and those fields are Drew's private assessments.
 
 **Encrypted backups**
 - **Automatic.** On every lock or quit, if anything changed, GRDB's backup API writes an encrypted copy into the app container at `Backups/roster-YYYY-MM-DD.rosterbackup`. It replaces the one from earlier that day. The last 14 days Roster was used are kept (7, 30 or 90 in Settings).

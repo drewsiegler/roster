@@ -219,7 +219,7 @@ struct ExportSheetTests {
         await export(try #require(exporting))
         let lines = try store.getEntries(at: start, matching: NSPredicate(format: "category == 'export'")).compactMap { $0 as? OSLogEntryLog }
         #expect(lines.contains { $0.composedMessage == "Exported a list." && $0.level == .notice })
-        #expect(lines.allSatisfy { ["Exported a list.", "Exported everything."].contains($0.composedMessage) })
+        #expect(lines.allSatisfy { ["Exported a list.", "Exported everything.", "Exported contact cards."].contains($0.composedMessage) })
     }
 
     // MARK: When nothing is written

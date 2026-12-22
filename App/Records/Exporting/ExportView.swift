@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// File → Export List as CSV… and Export Everything as JSON…: a warning that the file isn't encrypted, then Touch ID and
+/// File → Export List as CSV…, Export vCards… and Export Everything as JSON…: a warning that the file isn't encrypted, then Touch ID and
 /// where to save it.
 struct ExportView: View {
     let records: RecordsModel
-    let model: ExportModel
+    @Bindable var model: ExportModel
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -26,10 +26,20 @@ struct ExportView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(model.title).font(.headline)
             Text(model.contentsText)
+            if model.content == .cards { notes }
             Text("The file isn’t encrypted. Anyone who can open it can read it, and macOS may copy it to iCloud or a backup drive. Keep it somewhere safe, and delete it when you’re done.")
             Text("Roster asks for Touch ID first.").foregroundStyle(.secondary)
         }
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var notes: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            KeyboardToggle("Include notes", isOn: $model.includesNotes).disabled(model.isWorking)
+            if model.includesNotes {
+                Text("Notes can be private. Anyone you give the file to can read them.").foregroundStyle(.secondary)
+            }
+        }
     }
 
     private var exporting: some View {
