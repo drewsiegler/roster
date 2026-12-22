@@ -5,7 +5,7 @@ import Foundation
 /// Roster never reads the message or its attachments. They start at the first blank line, and this stops there.
 public struct EmailHeaders: Hashable, Sendable {
     /// Someone the email is from or to.
-    public struct Mailbox: Hashable, Sendable {
+    public struct Mailbox: Codable, Hashable, Sendable {
         /// Nil if the email only gives the address.
         public let name: String?
         public let address: String

@@ -136,7 +136,7 @@ struct DuplicateFinder {
     }
 
     /// What's under "Other contact info".
-    private static func listed(_ field: RecordField, in notes: String) -> [String] {
+    static func listed(_ field: RecordField, in notes: String) -> [String] {
         guard notes.contains("Other contact info") else { return [] }
         return OtherContactInfo(notes: notes).lines.filter { $0.field == field }.map(\.value)
     }

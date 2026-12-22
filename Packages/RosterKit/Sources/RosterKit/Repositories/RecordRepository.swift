@@ -50,6 +50,27 @@ public struct RecordRepository: Sendable {
         }
     }
 
+    /// Every record with one of these emails, by the email in lowercase. It looks at the email, and at the ones under "Other
+    /// contact info" in the notes. The Archive is left out.
+    public func matches(withEmails emails: Set<String>) throws -> [String: [RecordMatch]] {
+        let wanted = Set(emails.map { $0.lowercased() })
+        let sql = """
+            SELECT \(RecordMatch.columns(of: "record")), record.email, record.notes FROM record
+            WHERE record.archivedAt IS NULL AND (record.email IS NOT NULL OR record.notes LIKE '%Other contact info%')
+            ORDER BY ifnull(record.sortName, record.name) COLLATE \(DatabaseCollation.localizedStandardCompare.name), record.id
+            """
+        return try database.read { db in
+            var found: [String: [RecordMatch]] = [:]
+            let rows = try Row.fetchCursor(db, sql: sql)
+            while let row = try rows.next() {
+                let email: String? = row[RecordMatch.columnCount], notes: String? = row[RecordMatch.columnCount + 1]
+                let theirs = Set(([email].compactMap(\.self) + DuplicateFinder.listed(.email, in: notes ?? "")).map { $0.lowercased() })
+                for email in theirs.intersection(wanted) { found[email, default: []].append(RecordMatch(row: row)) }
+            }
+            return found
+        }
+    }
+
     public func record(id: String) throws -> Record? {
         try database.read { try Self.fetchRecord($0, id: id) }
     }

@@ -33,19 +33,19 @@ public struct InteractionRepository: Sendable {
     // MARK: Changing
 
     /// Saves a new entry, or changes the one it's editing. It also makes any new records in it, sets its follow-ups and
-    /// links its attendees. All of that happens, or none of it.
+    /// links its attendees. All of that happens, or none of it, and undoing it takes all of it back.
     @discardableResult
     public func save(_ draft: LogDraft) throws -> LogChange {
         let details = try checked(draft.details)
         let followUp = try draft.followUp.map { try RecordRepository.checked($0) }
-        for case .new(_, let name) in draft.participants where RecordRepository.cleaned(name) == nil { throw LogError.emptyName }
+        for case .new(_, let name, _) in draft.participants where RecordRepository.cleaned(name) == nil { throw LogError.emptyName }
 
         return try database.pool.write { db in
             let old = try draft.editing.map { id in
                 guard let old = try Self.entry(id, db) else { throw LogError.gone }
                 return old
             }
-            let ids = try makeRecords(for: draft.participants, db)
+            let (ids, made) = try makeRecords(for: draft.participants, db)
             guard !ids.isEmpty else { throw LogError.noParticipants }
 
             var change = LogChange()
@@ -56,7 +56,9 @@ public struct InteractionRepository: Sendable {
                 change.followUps = try RecordRepository.change(to: followUp, for: draft.followUpFor.compactMap { ids[$0] }, db)
             }
             if draft.addsAttendees { change.links = try attendees(Array(Set(ids.values)), db) }
-            return try apply(change, db)
+            var undo = try apply(change, db)
+            undo.records = made
+            return undo
         }
     }
 
@@ -77,6 +79,8 @@ public struct InteractionRepository: Sendable {
     /// Skips whatever can't be done any more, because someone is gone.
     private func apply(_ change: LogChange, _ db: Database) throws -> LogChange {
         var undo = LogChange()
+        // New records go in before the entry they're in, and come out after it.
+        if !change.records.adding.isEmpty { undo.records = try change.records.apply(db) }
         for step in change.steps {
             guard let id = (step.to ?? step.from)?.id else { continue }
             let old = try Self.entry(id, db)
@@ -94,6 +98,7 @@ public struct InteractionRepository: Sendable {
         }
         undo.followUps = try RecordRepository(database, now: now).apply(change.followUps, db)
         if !change.links.isEmpty { undo.links = try LinkRepository(database, now: now).apply(change.links, db) }
+        if !change.records.removing.isEmpty { undo.records = try change.records.apply(db) }
         return undo
     }
 
@@ -129,15 +134,25 @@ public struct InteractionRepository: Sendable {
     }
 
     /// Each participant's record, leaving out any that are gone. New ones are made here.
-    private func makeRecords(for participants: [Participant], _ db: Database) throws -> [Participant: String] {
+    ///
+    /// - Returns: The records' IDs, and what takes the new ones out again.
+    private func makeRecords(for participants: [Participant], _ db: Database) throws -> ([Participant: String], undo: RowsChange) {
         let known = participants.compactMap { if case .record(let id) = $0 { id } else { nil } }
         let sql = "SELECT id FROM record WHERE id IN (SELECT value FROM json_each(?))"
         var ids = Dictionary(
             uniqueKeysWithValues: try String.fetchSet(db, sql: sql, arguments: [RecordRepository.json(known)]).map { (Participant.record($0), $0) })
-        for case .new(let kind, let name) in participants where ids[.new(kind, name: name)] == nil {
-            ids[.new(kind, name: name)] = try RecordRepository.insert(kind, name: RecordRepository.cleaned(name)!, at: timestamp, db)
+        var making = RowsChange()
+        for participant in participants where ids[participant] == nil {
+            guard case .new(let kind, let name, let email) = participant else { continue }
+            let id = UUID().uuidString
+            let address = RecordField.fields(for: kind).contains(.email) ? RecordRepository.cleaned(email) : nil
+            making.adding[.init(.record, id)] = [
+                "id": id.databaseValue, "kind": kind.databaseValue, "name": RecordRepository.cleaned(name)!.databaseValue, "email": address.databaseValue,
+                "createdAt": timestamp.databaseValue, "updatedAt": timestamp.databaseValue,
+            ]
+            ids[participant] = id
         }
-        return ids
+        return (ids, try making.apply(db))
     }
 
     /// Every person linked to every event. `LinkRepository` leaves alone the ones who are linked already.

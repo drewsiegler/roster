@@ -32,10 +32,11 @@ struct RecordsView: View {
         }
         .showsProblems(of: records, if: records.sheet == nil)
         .background(WindowUndo(records: records))
-        // A spreadsheet or contact cards dropped anywhere on the window are imported.
+        // A spreadsheet or contact cards dropped anywhere on the window are imported, and an email is logged.
         .dropDestination(for: URL.self) { urls, _ in
-            guard model.canAskInMainWindow else { return false }
-            Task { await records.startImport(urls) }
+            // While an entry is being logged, it says to finish that first.
+            guard model.canAskInMainWindow || records.isLogging(anotherEmailIn: urls) else { return false }
+            Task { await records.open(urls) }
             return true
         }
     }

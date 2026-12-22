@@ -9,6 +9,7 @@ final class FilePanels {
     lazy var chooseDestination: (_ name: String) async -> URL? = { [unowned self] in await saveFile(named: $0) }
     lazy var chooseSpreadsheet: () async -> URL? = { [unowned self] in await openSpreadsheet() }
     lazy var chooseCards: () async -> [URL] = { [unowned self] in await openCards() }
+    lazy var chooseEmail: () async -> URL? = { [unowned self] in await openEmail() }
     lazy var chooseExport: (_ name: String, _ type: UTType) async -> URL? = { [unowned self] in await saveExport(named: $0, type: $1) }
     lazy var chooseWiki: () async -> URL? = { [unowned self] in await openWiki() }
 
@@ -44,6 +45,14 @@ final class FilePanels {
         panel.prompt = "Import"
         guard await show(panel) != nil else { return [] }
         return panel.urls
+    }
+
+    private func openEmail() async -> URL? {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.emailMessage]
+        panel.message = "Choose an email saved as a file. Roster reads who it’s from and to, its date and its subject, never the message."
+        panel.prompt = "Log"
+        return await show(panel)
     }
 
     private func saveFile(named name: String) async -> URL? {

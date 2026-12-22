@@ -28,9 +28,15 @@ extension RecordsModel {
     func add(_ choice: RecordSearch.Choice, to logging: Logging) {
         switch choice {
         case .record(let match):
-            attempt(Problem.reading) { for chip in try chips(for: [match.id]) { logging.add(chip) } }
+            attempt(Problem.reading) {
+                for chip in try chips(for: [match.id]) { logging.add(chip) }
+                logging.search.text = ""
+            }
         case .new(let kind):
-            if let name = logging.search.newName { logging.add(.init(id: .new(kind, name: name), kind: kind, name: name)) }
+            if let name = logging.search.newName {
+                logging.add(.init(id: .new(kind, name: name), kind: kind, name: name))
+                logging.search.text = ""
+            }
         }
     }
 
@@ -69,16 +75,17 @@ extension RecordsModel {
     /// Opens Quick Log again if Roster locked before an entry was saved.
     func resume(_ draft: LogDraft) throws {
         let ids = draft.participants.compactMap { if case .record(let id) = $0 { id } else { nil } }
-        sheet = .log(Logging(resuming: draft, try chips(for: ids), search: try searchForParticipants()))
+        let sharers = try draft.email.map(self.sharers) ?? [:]
+        sheet = .log(Logging(resuming: draft, try chips(for: ids), sharers: sharers, search: try searchForParticipants()))
     }
 
     // MARK: Helpers
 
-    private func searchForParticipants() throws -> RecordSearch {
+    func searchForParticipants() throws -> RecordSearch {
         RecordSearch(try records.nameIndex(includingArchived: false), canCreate: true)
     }
 
-    private func chips(for ids: [String]) throws -> [Logging.Chip] {
+    func chips(for ids: [String]) throws -> [Logging.Chip] {
         let found = try records.matches(ids)
         return ids.compactMap { id in
             guard let (match, followUp) = found[id] else { return nil }

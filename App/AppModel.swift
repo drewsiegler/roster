@@ -108,6 +108,12 @@ final class AppModel {
         await records?.startImport(urls)
     }
 
+    /// File → Log an Email…
+    func logEmailByAsking() async {
+        guard canAskInMainWindow, let url = await panels.chooseEmail() else { return }
+        await records?.logEmail([url])
+    }
+
     func exportBackup(to url: URL) async throws {
         records?.saveDrafts()
         try await vault.exportBackup(to: url)

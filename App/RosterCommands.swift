@@ -40,6 +40,11 @@ struct RosterCommands: Commands {
                 Task { await model.importCardsByAsking() }
             }
             .disabled(!canAct)
+            Button("Log an Email…") {
+                openWindow(id: "main")
+                Task { await model.logEmailByAsking() }
+            }
+            .disabled(!canAct)
             Divider()
             Button("Export List as CSV…") {
                 openWindow(id: "main")

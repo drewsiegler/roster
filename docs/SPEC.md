@@ -465,6 +465,14 @@ A sheet for logging an interaction from anywhere in the app.
 - ⌘Return saves. Canceling asks first only if something was typed.
 - If Roster locks or quits first, what was typed is kept (after Done, the follow-up's note too) in the encrypted database, and Quick Log opens with it at the next unlock. Set Stance and Set Follow-up do the same.
 
+**Logging an email** (File → Log an Email…, or drop an `.eml` file on the window)
+- Quick Log opens with the type, the email's date and time, its subject as the summary, and everyone it's from or to who's in Roster. They're found by their email, or by one under "Other contact info" in their notes. The Archive is left out.
+- Roster reads only the top of the file and stops at the first blank line, so it never reads the message or its attachments. The sheet says so.
+- Whoever isn't in Roster is listed with an **Add** button, and adding them keeps their address. Nobody is added unless Drew clicks. If more than one record has an address, the sheet lists them all and Drew chooses.
+- Nothing is saved until **Log**. ⌘Z takes back the entry and anyone it added.
+- It's one email at a time. If an entry is already open, Roster says to finish that one first.
+- A message can't be dragged straight out of an email app. Roster says to save it as a file first.
+
 ### Jump / Link palette (⌘K)
 - Fuzzy search for any record by name, or by the start of an email address. Archived records are found too.
 - Return opens the record.

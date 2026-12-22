@@ -17,13 +17,15 @@ public struct LogChange: UndoableChange {
 
     public static let none = LogChange()
 
+    /// The people and other records that were made along with it.
+    var records = RowsChange()
     var steps: [Step] = []
     var followUps = FollowUpChange()
     var links = LinkChange()
 
-    public var isEmpty: Bool { steps.isEmpty && followUps.isEmpty && links.isEmpty }
+    public var isEmpty: Bool { records.isEmpty && steps.isEmpty && followUps.isEmpty && links.isEmpty }
     public var recordIDs: Set<String> {
-        steps.reduce(followUps.recordIDs.union(links.recordIDs)) { $0.union($1.from?.participants ?? []).union($1.to?.participants ?? []) }
+        steps.reduce(records.recordIDs.union(followUps.recordIDs).union(links.recordIDs)) { $0.union($1.from?.participants ?? []).union($1.to?.participants ?? []) }
     }
 
     public func applied(to database: AppDatabase) throws -> LogChange { try InteractionRepository(database).apply(self) }

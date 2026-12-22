@@ -23,6 +23,10 @@ final class Logging {
     /// True if this is about a follow-up that was just marked done.
     let isAboutFollowUp: Bool
     let search: RecordSearch
+    /// What the email it was filled in from couldn't settle. Nil if it wasn't an email.
+    private(set) var email: EmailQuestions?
+    /// The records that have an address in common, by address.
+    private var sharers: [String: [Chip]] = [:]
 
     var summary = ""
     var type = InteractionType.oneOnOne
@@ -63,6 +67,26 @@ final class Logging {
         started()
     }
 
+    /// A new entry about an email.
+    ///
+    /// - Parameter chips: Everyone who's clearly in it.
+    /// - Parameter sharers: Whoever has an address that more than one record has, by address.
+    init(_ headers: EmailHeaders, _ chips: [Chip], _ questions: EmailQuestions, sharers: [String: [Chip]], search: RecordSearch) {
+        editing = nil
+        wasInterrupted = false
+        isAboutFollowUp = false
+        self.search = search
+        summary = headers.subject
+        type = .email
+        when = TypedDate.text(headers.date ?? .now, isDay: false)
+        savedWhen = headers.date.map { (when, Timestamp.string(from: $0)) }
+        self.chips = chips
+        email = questions
+        self.sharers = sharers
+        followUpDay = FollowUpDay.inAWeek.text()
+        started()
+    }
+
     /// An entry to edit.
     init(_ entry: Interaction, _ chips: [Chip], search: RecordSearch) {
         editing = entry.id
@@ -81,17 +105,19 @@ final class Logging {
     /// One that was being written when Roster locked.
     ///
     /// - Parameter chips: The records in it. The new ones come from the draft.
-    init(resuming draft: LogDraft, _ chips: [Chip], search: RecordSearch) {
+    init(resuming draft: LogDraft, _ chips: [Chip], sharers: [String: [Chip]] = [:], search: RecordSearch) {
         editing = draft.editing
         wasInterrupted = true
         isAboutFollowUp = draft.isAboutFollowUp
         self.search = search
+        email = draft.email
+        self.sharers = sharers
         summary = draft.details.summary
         type = draft.details.type
         when = draft.details.occurredAt
         body = draft.details.body
         self.chips = draft.participants.compactMap { participant in
-            if case .new(let kind, let name) = participant { return Chip(id: participant, kind: kind, name: name) }
+            if case .new(let kind, let name, _) = participant { return Chip(id: participant, kind: kind, name: name) }
             return chips.first { $0.id == participant }
         }
         hasFollowUp = draft.followUp != nil
@@ -113,6 +139,8 @@ final class Logging {
         search.forget()
         (summary, when, body, followUpDay, followUpNote) = ("", "", "", "", "")
         chips = []
+        email = nil
+        sharers = [:]
         ticks = [:]
         start = nil
         savedWhen = nil
@@ -123,10 +151,10 @@ final class Logging {
 
     private var recordIDs: Set<String> { Set(chips.compactMap { if case .record(let id) = $0.id { id } else { nil } }) }
 
+    /// Adds someone, without touching what's typed.
     func add(_ chip: Chip) {
         if !chips.contains(where: { $0.id == chip.id }) { chips.append(chip) }
         search.excluded = recordIDs
-        search.text = ""
     }
 
     func remove(_ id: Participant) {
@@ -142,6 +170,31 @@ final class Logging {
     /// What tells it apart from another one with the same name.
     func detail(of chip: Chip) -> String? {
         chips.contains { $0.id != chip.id && $0.name.lowercased() == chip.name.lowercased() } ? chip.detail : nil
+    }
+
+    // MARK: Who an email was from and to
+
+    var isMissingDate: Bool { email?.isMissingDate ?? false }
+
+    /// Whoever isn't in Roster, and hasn't been added here either.
+    var strangers: [EmailHeaders.Mailbox] {
+        (email?.strangers ?? []).filter { stranger in !chips.contains { $0.id == Self.chip(for: stranger).id } }
+    }
+
+    /// Adds someone new, who's saved along with the entry.
+    func add(_ stranger: EmailHeaders.Mailbox) { add(Self.chip(for: stranger)) }
+
+    private static func chip(for stranger: EmailHeaders.Mailbox) -> Chip {
+        let name = stranger.name ?? stranger.address
+        return Chip(id: .new(.person, name: name, email: stranger.address), kind: .person, name: name)
+    }
+
+    /// The addresses that more than one record has, with whoever hasn't been added.
+    var sharing: [(address: String, chips: [Chip])] {
+        (email?.shared ?? []).compactMap { shared in
+            let left = (sharers[shared.address] ?? []).filter { !chips.map(\.id).contains($0.id) }
+            return left.isEmpty ? nil : (shared.address, left)
+        }
     }
 
     // MARK: Follow-ups and attendees
@@ -169,7 +222,7 @@ final class Logging {
             editing: editing, details: InteractionDetails(type: type, occurredAt: when, summary: summary, body: body),
             participants: chips.map(\.id), followUp: hasFollowUp ? FollowUp(on: followUpDay, note: followUpNote) : nil,
             followUpFor: hasFollowUp ? Set(chips.filter(getsFollowUp).map(\.id)) : [], addsAttendees: addsAttendees,
-            unfinishedName: search.text, isAboutFollowUp: isAboutFollowUp)
+            unfinishedName: search.text, isAboutFollowUp: isAboutFollowUp, email: email)
     }
 
     /// True if closing the sheet would lose something Drew wrote. The type and the time are quick to choose again.
@@ -182,8 +235,8 @@ final class Logging {
     }
 
     /// True if locking would lose something. Drew didn't choose to lock, so this counts everything. After Done, the
-    /// follow-up's note isn't anywhere else.
-    var isWorthKeeping: Bool { wasInterrupted || isAboutFollowUp || draft != start }
+    /// follow-up's note isn't anywhere else. An email would have to be found and dropped again.
+    var isWorthKeeping: Bool { wasInterrupted || isAboutFollowUp || email != nil || draft != start }
 
     /// True once it's saved. A second ⌘Return can arrive before the sheet closes.
     @ObservationIgnored var isSaved = false

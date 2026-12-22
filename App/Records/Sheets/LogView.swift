@@ -18,6 +18,9 @@ struct LogView: View {
                 } else if logging.isAboutFollowUp {
                     Text("The follow-up is done. You can log how it went.").font(.callout).foregroundStyle(.secondary)
                 }
+                if logging.email != nil {
+                    Text(aboutEmail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
             }
             fields
             if logging.editing == nil { extras }
@@ -32,8 +35,18 @@ struct LogView: View {
         .writingToolsBehavior(.disabled)
         .background(mover.reader)
         .onAppear { isSummaryFocused = true }
+        .dropDestination(for: URL.self) { urls, _ in
+            guard records.isLogging(anotherEmailIn: urls) else { return false }
+            Task { await records.open(urls) }
+            return true
+        }
         // Writing on means keeping it.
         .onChange(of: logging.draft) { logging.isAskingToDiscard = false }
+    }
+
+    private var aboutEmail: String {
+        "Filled in from who the email is from and to, its date and its subject. Roster never reads the message."
+            + (logging.isMissingDate ? " The email doesn’t say when it was sent, so this starts with the time now." : "")
     }
 
     // MARK: What happened
@@ -69,7 +82,10 @@ struct LogView: View {
             // At the first name, which isn't a line of text.
             GridRow(alignment: .top) {
                 Text("With").padding(.top, 5)
-                ParticipantsField(records: records, logging: logging, mover: mover, onCancel: cancel)
+                VStack(alignment: .leading, spacing: 8) {
+                    ParticipantsField(records: records, logging: logging, mover: mover, onCancel: cancel)
+                    if !logging.sharing.isEmpty || !logging.strangers.isEmpty { EmailPeopleView(logging: logging) }
+                }
             }
             GridRow(alignment: .top) {
                 Text("Notes").padding(.top, 5)
