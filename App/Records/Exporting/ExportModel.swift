@@ -85,7 +85,7 @@ final class ExportModel {
             try data.write(to: url)
             exported = count
             step = .done
-            Self.logger.info("Exported \(self.content == .list ? "a list" : "everything", privacy: .public).")
+            Self.logger.notice("Exported \(self.content == .list ? "a list" : "everything", privacy: .public).")
         } catch {
             fail()
         }

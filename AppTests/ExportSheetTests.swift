@@ -1,4 +1,5 @@
 import AppKit
+import OSLog
 import RosterKit
 import SwiftUI
 import Testing
@@ -206,6 +207,19 @@ struct ExportSheetTests {
         #expect(tables["record"]?.count == 6)
         #expect(tables["record"]?.contains { $0["name"] as? String == "Eve Placeholder" } == true)
         #expect(asked.names == ["Roster \(records.today).json"] && asked.types == [.json])
+    }
+
+    /// macOS soon forgets "info" lines, and the log is how Drew's own tests are checked.
+    @Test func theLogKeepsThatAnExportHappenedAndNothingElse() async throws {
+        _ = try makePeople()
+        #expect(try await showsPeople(4))
+        let store = try OSLogStore(scope: .currentProcessIdentifier)
+        let start = store.position(date: .now)
+        records.askToExportList()
+        await export(try #require(exporting))
+        let lines = try store.getEntries(at: start, matching: NSPredicate(format: "category == 'export'")).compactMap { $0 as? OSLogEntryLog }
+        #expect(lines.contains { $0.composedMessage == "Exported a list." && $0.level == .notice })
+        #expect(lines.allSatisfy { ["Exported a list.", "Exported everything."].contains($0.composedMessage) })
     }
 
     // MARK: When nothing is written

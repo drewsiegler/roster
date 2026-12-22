@@ -155,6 +155,7 @@ How they work:
 - Show the command output as evidence rather than just saying it works. Tick the boxes in `docs/SPEC.md`.
 - **Check Drew's hands-on tests against the log before ticking a box.** "It worked" can mean only part of it was tried.
   - Roster logs what made it lock: `/usr/bin/log show --last 30m --info --style compact --predicate 'subsystem == "io.github.drewsiegler.roster"'`.
+  - Log anything a check relies on with `.notice`. macOS soon forgets `.info` lines, even with `--info`.
   - **Debug → Start Over** in the Debug app moves the test vault aside and goes back to onboarding.
   - Give Drew menu paths, not shortcuts that end in punctuation.
 - Commit at green points with clear messages.
