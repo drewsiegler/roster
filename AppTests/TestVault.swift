@@ -15,7 +15,12 @@ final class TestVault {
         database = try AppDatabase(url: folder.appending(path: "roster.sqlite"), key: key)
     }
 
-    deinit { try? FileManager.default.removeItem(at: folder) }
+    /// Closes the database too. The records' observations keep it open otherwise, with 13 files each, until macOS lets the
+    /// tests open no more. On the main thread, like locking, so it can't close in the middle of a read there.
+    isolated deinit {
+        try? database.close()
+        try? FileManager.default.removeItem(at: folder)
+    }
 
     var records: RecordRepository { RecordRepository(database) }
     var tags: TagRepository { TagRepository(database) }

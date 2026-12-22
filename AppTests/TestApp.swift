@@ -22,7 +22,11 @@ final class TestApp {
         try model.finishOnboarding(confirmation: String(recoveryKey.suffix(9)))
     }
 
-    deinit { try? FileManager.default.removeItem(at: folder) }
+    /// Closes the database too, as ``TestVault`` does.
+    isolated deinit {
+        if case .unlocked(let database) = model.vault.state { try? database.close() }
+        try? FileManager.default.removeItem(at: folder)
+    }
 
     /// Quits and opens Roster again. It comes back locked.
     func relaunch() {
