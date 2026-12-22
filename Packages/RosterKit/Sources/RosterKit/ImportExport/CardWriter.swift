@@ -73,22 +73,26 @@ enum CardWriter {
     private static func words(_ text: Substring) -> [String] { text.split(whereSeparator: \.isWhitespace).map(String.init) }
 
     /// A line break in a value can never start a line of the file.
-    private static func escaped(_ text: String) -> String {
-        var result = ""
-        for character in text {
-            switch character {
-            case "\\", ",", ";": result += "\\\(character)"
-            case _ where character.isNewline: result += "\\n"
-            default: result.append(character)
-            }
-        }
-        return result
-    }
+    private static func escaped(_ text: String) -> String { escaped(text, ["\\", ",", ";"], lineBreak: "\\n") }
 
     /// A comma in a web address is part of it, and some apps would keep a backslash in front. Contacts needs one before a
     /// semicolon, or it drops the rest.
-    private static func link(_ text: String) -> String {
-        String(text.filter { !$0.isNewline }).replacing("\\", with: "\\\\").replacing(";", with: "\\;")
+    private static func link(_ text: String) -> String { escaped(text, ["\\", ";"], lineBreak: "") }
+
+    private static func escaped(_ text: String, _ special: Set<Unicode.Scalar>, lineBreak: String) -> String {
+        var result = ""
+        for character in text {
+            if character.isNewline {
+                result += lineBreak
+                continue
+            }
+            // A semicolon with an accent after it is one character in Swift, but not to whatever reads the file.
+            for scalar in character.unicodeScalars {
+                if special.contains(scalar) { result += "\\" }
+                result.unicodeScalars.append(scalar)
+            }
+        }
+        return result
     }
 
     /// Ends the line the way the format asks, and folds it at 75 bytes, never inside a character's bytes.

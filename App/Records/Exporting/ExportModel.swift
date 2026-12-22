@@ -162,18 +162,32 @@ final class ExportModel {
         people = nil
     }
 
-    /// Builds the contact cards off the main thread.
-    @concurrent static func cards(of people: [String], includingNotes: Bool, exports: ExportRepository) async -> Result<Data, any Error> {
-        Result { try exports.cards(of: people, includingNotes: includingNotes) }
+    /// What goes in the file. Each kind of export can only build its own.
+    enum Source: Sendable {
+        case list(ListExport)
+        case cards(of: [String], includingNotes: Bool)
+        case everything
+    }
+
+    /// Nil once it's let go of what it held.
+    var source: Source? {
+        switch content {
+        case .list: list.map(Source.list)
+        case .cards: people.map { .cards(of: $0, includingNotes: includesNotes) }
+        case .everything: .everything
+        }
     }
 
     /// Builds the file off the main thread.
     @concurrent static func data(
-        _ list: ListExport?, fields: FieldRepository, stances: StanceRepository, exports: ExportRepository
+        _ source: Source, fields: FieldRepository, stances: StanceRepository, exports: ExportRepository
     ) async -> Result<Data, any Error> {
         do {
-            guard let list else { return .success(try exports.everything()) }
-            return .success(try await ListExport.data(list, fields: fields, stances: stances))
+            switch source {
+            case .list(let list): return .success(try await ListExport.data(list, fields: fields, stances: stances))
+            case .cards(let people, let includingNotes): return .success(try exports.cards(of: people, includingNotes: includingNotes))
+            case .everything: return .success(try exports.everything())
+            }
         } catch {
             return .failure(error)
         }

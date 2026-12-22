@@ -128,6 +128,14 @@ struct CardWriterTests {
         #expect(card.contains("URL:https://example.org/a,b\\;c?d=1"))
     }
 
+    /// Swift takes a semicolon and an accent after it as one character, but to a reader it's still a semicolon.
+    @Test func aMarkAfterASemicolonDoesntHideIt() {
+        let card = lines([CardWriter.Person(name: "Sam;\u{301} Example", website: "https://example.org/;\u{301}a", org: "A;\u{301}B,\u{FE0F}C\\\u{301}")])
+        #expect(card.contains("N:Example;Sam\\;\u{301};;;"))
+        #expect(card.contains("URL:https://example.org/\\;\u{301}a"))
+        #expect(card.contains("ORG:A\\;\u{301}B\\,\u{FE0F}C\\\\\u{301}"))
+    }
+
     // MARK: The org
 
     @Test func theOrgIsWorksAtThenMemberOf() throws {

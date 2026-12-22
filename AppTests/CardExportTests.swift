@@ -198,6 +198,8 @@ struct CardExportTests {
         #expect(model.holdsRecords)
         await export(model)
         #expect(asked.names.count == 1 && records.sheet == nil && written.isEmpty)
+        // It never started building the file.
+        #expect(model.step == .asking)
         #expect(!model.holdsRecords)
     }
 

@@ -52,13 +52,10 @@ extension RecordsModel {
         model.start { [weak self] in
             guard let self, await confirmPresence(ExportModel.reason), isShowing(model) else { return }
             guard let url = await chooseExportFile(model.fileName(on: today), model.type), isShowing(model) else { return }
+            guard var source = model.source else { return }
             model.beginWriting()
-            let list = model.list?.catchingUp(levels: levels, fields: self.fields, issues: issues)
-            let result = if let people = model.people {
-                await ExportModel.cards(of: people, includingNotes: model.includesNotes, exports: exports)
-            } else {
-                await ExportModel.data(list, fields: fields, stances: stances, exports: exports)
-            }
+            if case .list(let list) = source { source = .list(list.catchingUp(levels: levels, fields: self.fields, issues: issues)) }
+            let result = await ExportModel.data(source, fields: fields, stances: stances, exports: exports)
             guard isShowing(model) else { return }
             switch result {
             case .success(let data): model.finish(writing: data, to: url)
