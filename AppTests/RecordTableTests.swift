@@ -134,6 +134,25 @@ struct RecordTableTests {
         #expect(controller.reloadedRows == before + 1)
     }
 
+    /// With rows in the table, macOS redoes every one on screen for each column that changes. That took over half of the
+    /// 0.4 seconds it took to change lists.
+    @Test func columnsChangeForANewListWhileTheTableIsEmpty() throws {
+        for number in 0..<20 { _ = try vault.records.create(.person, name: "Sample \(number)") }
+        _ = try vault.records.create(.org, name: "Org")
+        try show()
+        @MainActor final class Seen { var rows: [Int] = [] }
+        let seen = Seen(), controller = controller
+        let watching = NotificationCenter.default.addObserver(forName: NSTableView.columnDidResizeNotification, object: controller.table, queue: nil) { _ in
+            MainActor.assumeIsolated { seen.rows.append(controller.table.numberOfRows) }
+        }
+        try show(.kind(.org))
+        NotificationCenter.default.removeObserver(watching)
+        #expect(!seen.rows.isEmpty)
+        #expect(seen.rows.allSatisfy { $0 == 0 }, "\(seen.rows)")
+        #expect(controller.table.numberOfRows == 1)
+        #expect(text(row: 0, column: "name") == "Org")
+    }
+
     /// 16 ms is one frame at 60 frames a second.
     @Test func scrollingTenThousandRowsIsSmooth() async throws {
         try SampleData.generate(count: 10_000, into: vault.database)

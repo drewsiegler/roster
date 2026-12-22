@@ -249,10 +249,25 @@ What this plan makes likeliest to go wrong. Each has a test in the task that own
 
 ### Task 17: Speed in the real app
 
-- [ ] With 10,000 made-up records in the Debug copy: opening, unlocking, scrolling, searching, and opening the largest record. Anything Drew could feel (over 100 ms) gets fixed or explained. Commit.
+- [x] With 10,000 made-up records in the Debug copy: opening, unlocking, scrolling, searching, and opening the largest record. Anything Drew could feel (over 100 ms) gets fixed or explained. Commit.
+
+Timed in the whole window with an optimized build, from the click until the screen shows it. The first number is with eight columns of Drew's own on every person, the second with none:
+
+| | With columns | Without |
+|---|---|---|
+| Unlock, until the list shows | 280 ms | 230 ms |
+| Switch to Orgs | 180 ms (was 384) | 160 ms |
+| Switch to People | 220 ms (was 422) | 170 ms |
+| Search, after the 150 ms pause in typing | 235 ms | 180 ms |
+| Open a person | 140 ms | 110 to 145 ms |
+| Open the biggest one (290 links, 500 log entries, 80,000 letters of notes) | 280 ms | 250 ms |
+
+- **Fixed:** switching lists. macOS redid every row on screen for each column that changed, so the table is emptied first.
+- **Explained:** opening a record is nearly all macOS laying out the form (84% of the time), and a search redraws the whole list. Doing better would mean replacing the form with one of Roster's own, which isn't worth it for a tenth of a second.
+- Scrolling stays under 16 ms a frame, which a test checks.
 
 ### Task 18: A fresh review, then version 1.0
 
-- [ ] A reviewer who didn't write it reads all of M7. Fix anything that loses data, leaks, or stops Drew, starting from failing tests.
+- [x] A reviewer who didn't write it reads all of M7. Fix anything that loses data, leaks, or stops Drew, starting from failing tests. It found no crash, leak or lost record, and 12 smaller things, which are fixed.
 - [ ] Tick the M7 boxes after Drew's tests, set the version to 1.0, and update the README's status.
 - [ ] Ask before pushing. Then **ask about installing the real app** with `scripts/install.sh`, and give Drew the steps for the first launch and a small first import.

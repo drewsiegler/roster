@@ -141,7 +141,13 @@ final class RecordTableController: NSObject {
         content = new
         pending = nil
         if isNewList || new.selection != popoverRecord.map({ [$0] }) || new.fields != old.fields { popover?.close() }
+        if isNewList {
+            // While there are rows, macOS redoes each one on screen for every column that changes.
+            content.rows = []
+            table.reloadData()
+        }
         if new.columns != old.columns || new.fields != old.fields || new.issues != old.issues { arrangeColumns(new.columns) }
+        content.rows = new.rows
         let sort = [NSSortDescriptor(key: new.sort.column.rawValue, ascending: new.sort.ascending)]
         if table.sortDescriptors != sort { table.sortDescriptors = sort }
 
