@@ -43,7 +43,18 @@ extension RecordsModel {
 
     /// Asks for the vault's folder from the sheet, for when none is chosen or it was moved out of reach.
     func chooseVault(for linking: NoteLinking) async {
-        guard let folder = await chooseWiki(), !isClosed, sheet == .linkNote(linking), let wiki else { return }
+        guard let folder = await chooseWiki(), !isClosed, sheet == .linkNote(linking) else { return }
+        if WikiFolder.isVault(folder) { use(folder, for: linking) } else { linking.ask(about: folder) }
+    }
+
+    /// Uses the folder that isn't a vault, because Drew said to.
+    func useAnyway(for linking: NoteLinking) {
+        guard !isClosed, let folder = linking.doubtful else { return }
+        use(folder, for: linking)
+    }
+
+    private func use(_ folder: URL, for linking: NoteLinking) {
+        guard let wiki else { return }
         attempt(Problem.vault) { try wiki.choose(folder) }
         linking.read(wiki)
     }

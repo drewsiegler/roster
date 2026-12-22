@@ -16,16 +16,18 @@ struct LinkNoteView: View {
                 }
             }
             switch linking.step {
+            case .notAVault: ask(WikiVault.notAVault)
             case .noVault: ask("Choose your Obsidian vault’s folder first. Roster only reads the names of the notes in it.")
             case .unavailable: ask("Roster can’t find your vault. If it’s on another drive, connect it. If you moved it, choose it again.")
             case .reading, .ready: finder
             }
             HStack {
                 if linking.step == .unavailable { Button("Try Again") { linking.read(records.wiki) } }
+                if linking.step == .notAVault { Button("Use It Anyway") { records.useAnyway(for: linking) } }
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 switch linking.step {
-                case .noVault, .unavailable:
+                case .noVault, .notAVault, .unavailable:
                     Button("Choose Vault…") { Task { await records.chooseVault(for: linking) } }.keyboardShortcut(.defaultAction)
                 case .reading, .ready:
                     Button(linking.isRelinking ? "Relink" : "Link") { records.finish(linking) }

@@ -82,6 +82,26 @@ struct WikiVaultTests {
     }
 
     /// The real panel, which would otherwise stay open over the lock screen.
+    @Test func settingsAskAboutAFolderThatIsntAVault() async throws {
+        let app = try TestApp(), folder = folder
+        app.model.panels.chooseWiki = { folder }
+        let window = TestWindow(ObsidianSettingsView().frame(width: 520).environment(app.model))
+        #expect(try await eventually { window.shows("Choose Vault…") })
+        try window.click("Choose Vault…")
+        #expect(try await eventually { window.shows("isn’t an Obsidian vault") })
+        #expect(!app.model.wiki.isChosen)
+        try window.click("Use It Anyway")
+        #expect(try await eventually { app.model.wiki.name == "Sample Wiki" && !window.shows("isn’t an Obsidian vault") })
+        // A real one asks nothing.
+        try FileManager.default.createDirectory(at: folder.appending(path: ".obsidian"), withIntermediateDirectories: true)
+        app.model.wiki.stopUsing()
+        #expect(try await eventually { window.shows("Choose Vault…") })
+        try window.click("Choose Vault…")
+        #expect(try await eventually { app.model.wiki.isChosen })
+        #expect(!window.shows("isn’t an Obsidian vault"))
+        window.close()
+    }
+
     @Test func lockingClosesTheFolderPanel() async throws {
         let app = try TestApp()
         let panels = app.model.panels

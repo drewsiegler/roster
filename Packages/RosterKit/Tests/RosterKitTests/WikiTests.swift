@@ -41,6 +41,16 @@ import Testing
         #expect(items.map(\.value) == ["My Wiki & Notes", path.precomposedStringWithCanonicalMapping])
     }
 
+    /// Only its name is looked for. What Obsidian keeps in it is never read.
+    @Test func aVaultHasObsidiansFolderInIt() throws {
+        let vault = try TestWiki(["Zoning.md", "People/Jordan Example.md"])
+        #expect(!WikiFolder.isVault(vault.url))
+        try vault.makeFolder(".obsidian")
+        #expect(WikiFolder.isVault(vault.url) && !WikiFolder.isVault(vault.url.appending(path: "People")))
+        #expect(!WikiFolder.isVault(vault.url.appending(path: "Gone")))
+        #expect(try !WikiFolder.isVault(TestWiki([".obsidian"]).url))
+    }
+
     // MARK: Finding them
 
     @Test func notesAreFoundByNameInEveryFolder() throws {

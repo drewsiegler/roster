@@ -27,7 +27,9 @@ struct WikiSectionTests {
         undo.groupsByEvent = false
         records.undoManager = undo
         folder = vault.folder.appending(path: "Sample Wiki", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: folder.appending(path: "People"), withIntermediateDirectories: true)
+        for name in ["People", ".obsidian"] {
+            try FileManager.default.createDirectory(at: folder.appending(path: name), withIntermediateDirectories: true)
+        }
         for path in ["Zoning.md", "People/Jordan Example.md", "People/Sam Sample.md"] {
             try Data("Sample text.".utf8).write(to: folder.appending(path: path))
         }
@@ -99,6 +101,36 @@ struct WikiSectionTests {
         await records.chooseVault(for: linking)
         #expect(try await eventually { linking.step == .ready })
         #expect(linking.matches.count == 3)
+    }
+
+    /// Obsidian makes a hidden folder in every vault it opens.
+    @Test func aFolderThatIsntAVaultAsksFirst() async throws {
+        wiki.stopUsing()
+        let linking = try await ask(), people = folder.appending(path: "People", directoryHint: .isDirectory), folder = folder
+        records.chooseWiki = { people }
+        let window = TestWindow(Host(records: records))
+        await records.chooseVault(for: linking)
+        #expect(linking.step == .notAVault && !wiki.isChosen)
+        #expect(try await eventually { window.shows("isn’t an Obsidian vault") && window.shows("Use It Anyway") })
+        // Choosing the right one asks nothing.
+        records.chooseWiki = { folder }
+        await records.chooseVault(for: linking)
+        #expect(try await eventually { linking.step == .ready })
+        #expect(wiki.name == "Sample Wiki")
+        window.close()
+    }
+
+    @Test func drewCanUseItAnyway() async throws {
+        wiki.stopUsing()
+        let linking = try await ask(), people = folder.appending(path: "People", directoryHint: .isDirectory)
+        records.chooseWiki = { people }
+        await records.chooseVault(for: linking)
+        records.useAnyway(for: linking)
+        #expect(try await eventually { linking.step == .ready })
+        #expect(wiki.name == "People" && linking.matches.map(\.title) == ["Jordan Example", "Sam Sample"])
+        // It isn't asked about again.
+        records.sheet = nil
+        #expect(try await ask().step == .ready)
     }
 
     @Test func aVaultThatCantBeFoundSaysSo() async throws {

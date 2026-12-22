@@ -36,6 +36,9 @@ final class WikiVault {
         onChange()
     }
 
+    /// What Roster asks about a folder that Obsidian has never opened. Its notes can be linked, but Obsidian can't open them.
+    static let notAVault = "That folder isn’t an Obsidian vault, because Obsidian hasn’t opened it as one. Choose the folder that has your notes, or use this one anyway."
+
     /// Links to notes stay, but they can't be opened until a vault is chosen again.
     func stopUsing() {
         settings.wikiBookmark = nil

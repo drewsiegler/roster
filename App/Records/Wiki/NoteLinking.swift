@@ -7,7 +7,7 @@ import RosterKit
 @MainActor
 @Observable
 final class NoteLinking {
-    enum Step { case noVault, reading, ready, unavailable }
+    enum Step { case noVault, notAVault, reading, ready, unavailable }
 
     private(set) var step = Step.reading
     let recordID: String
@@ -18,6 +18,8 @@ final class NoteLinking {
         didSet { if text != oldValue { find() } }
     }
     private(set) var matches: [WikiNote] = []
+    /// A folder Drew chose that Obsidian has never opened, until Drew says to use it anyway.
+    private(set) var doubtful: URL?
     /// The highlighted one. It starts on the best match.
     var choice: WikiNote?
 
@@ -38,8 +40,17 @@ final class NoteLinking {
 
     var holdsNames: Bool { !index.isEmpty || !linked.isEmpty }
 
+    /// Asks about a folder that isn't a vault.
+    func ask(about folder: URL) {
+        guard !isForgotten else { return }
+        work?.cancel()
+        doubtful = folder
+        step = .notAVault
+    }
+
     /// Reads the names of the notes.
     func read(_ wiki: WikiVault?) {
+        doubtful = nil
         if let wiki, wiki.isChosen {
             read { try await wiki.notes() }
         } else {
@@ -71,6 +82,7 @@ final class NoteLinking {
         work?.cancel()
         index = .empty
         linked = []
+        doubtful = nil
         old = nil
         text = ""
         matches = []

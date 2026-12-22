@@ -29,6 +29,9 @@ public enum WikiFolder {
         return FileManager.default.fileExists(atPath: vault.appending(path: note.relativePath).path, isDirectory: &isFolder) && !isFolder.boolValue
     }
 
+    /// Whether Obsidian has opened the folder as a vault, which leaves a hidden folder in it.
+    public static func isVault(_ folder: URL) -> Bool { isThere(folder.appending(path: ".obsidian")) }
+
     /// Whether the vault can be looked in now.
     public static func isThere(_ vault: URL) -> Bool {
         var isFolder: ObjCBool = false

@@ -553,7 +553,7 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
 
 ## 6. Obsidian integration
 
-**Setup.** In Settings → Obsidian, Drew picks his vault folder once. It is stored as an app-scoped security bookmark that only allows reading. The vault name is the folder name, which is how Obsidian names vaults. If the folder is renamed or moved, the bookmark follows it. If no vault is chosen yet, the Link Note sheet asks for it.
+**Setup.** In Settings → Obsidian, Drew picks his vault folder once. If it has no `.obsidian` folder in it, Obsidian has never opened it, so Roster asks before using it. It is stored as an app-scoped security bookmark that only allows reading. The vault name is the folder name, which is how Obsidian names vaults. If the folder is renamed or moved, the bookmark follows it. If no vault is chosen yet, the Link Note sheet asks for it.
 
 **Linking a record to a note** (+ Link Note in the Wiki section):
 - Type-ahead over the `.md` file names in the vault, searched recursively, skipping `.obsidian/` and `.trash/`.
