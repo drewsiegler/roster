@@ -1,21 +1,16 @@
 import RosterKit
 import SwiftUI
 
-/// Opposing levels have their own color, and the level's name is always there too.
+/// Opposing levels have their own color, and with Differentiate Without Color on, the chip says so too.
 struct EngagementChip: View {
     let level: EngagementLevel
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var isWithoutColor
 
     var body: some View {
-        Text(level.name)
-            .font(.callout.weight(.medium))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 3)
-            .foregroundStyle(color)
-            .background(color.opacity(0.15), in: .capsule)
+        Text(isWithoutColor && level.isAdversarial ? "\(level.name) (adversarial)" : level.name)
+            .chip(level.isAdversarial ? .red : .blue)
             .accessibilityLabel("Engagement: \(level.name)" + (level.isAdversarial ? ", adversarial" : ""))
     }
-
-    private var color: Color { level.isAdversarial ? .red : .blue }
 }
 
 struct EngagementPicker: View {

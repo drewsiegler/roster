@@ -11,6 +11,7 @@ struct SpectrumChip: View {
     let stance: String
     let takeKeyboard: () -> Void
     @GestureState private var isPressed = false
+    @Environment(\.colorSchemeContrast) private var contrast
 
     private var isSelected: Bool { records.selection.contains(row.id) }
 
@@ -26,7 +27,7 @@ struct SpectrumChip: View {
         .padding(.horizontal, 7)
         .padding(.vertical, 4)
         .background(isSelected ? AnyShapeStyle(.tint.opacity(0.3)) : AnyShapeStyle(.background), in: .rect(cornerRadius: 6))
-        .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary)) }
+        .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(isSelected ? AnyShapeStyle(.tint) : contrast == .increased ? AnyShapeStyle(.secondary) : AnyShapeStyle(.quaternary)) }
         .opacity(board.dragged.contains(row.id) ? 0.4 : 1)
         .contentShape(.rect)
         .gesture(clicks)

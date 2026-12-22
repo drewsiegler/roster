@@ -564,6 +564,7 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
 - Light and dark mode.
 - Full keyboard navigation.
 - VoiceOver gets a name for every control, and in words whatever a color shows.
+- With Increase Contrast on, chips have black or white words and a colored edge. With Differentiate Without Color on, an opposing level's chip says "adversarial". Roster has no animations of its own.
 
 ## 6. Obsidian integration
 

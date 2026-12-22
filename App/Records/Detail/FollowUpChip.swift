@@ -8,12 +8,7 @@ struct FollowUpChip: View {
     let today: String
 
     var body: some View {
-        Text(text)
-            .font(.callout.weight(.medium))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 3)
-            .foregroundStyle(isOverdue ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
-            .background(isOverdue ? AnyShapeStyle(.red.opacity(0.15)) : AnyShapeStyle(.quaternary.opacity(0.7)), in: .capsule)
+        Text(text).chip(isOverdue ? .red : nil)
     }
 
     var isOverdue: Bool { day < today }

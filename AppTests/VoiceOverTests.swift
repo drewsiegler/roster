@@ -155,4 +155,14 @@ struct VoiceOverTests {
             window.close()
         }
     }
+
+    /// With Differentiate Without Color on, red isn't enough. The chip says the word, so it gets wider.
+    @Test func anOpposingLevelIsNotOnlyRed() {
+        func width(_ level: EngagementLevel, withoutColor: Bool) -> CGFloat {
+            NSHostingView(rootView: EngagementChip(level: level).environment(\._accessibilityDifferentiateWithoutColor, withoutColor)).fittingSize.width
+        }
+        let wary = EngagementLevel(kind: .org, rank: -1, name: "Wary"), friendly = EngagementLevel(kind: .org, rank: 1, name: "Friendly")
+        #expect(width(wary, withoutColor: true) > width(wary, withoutColor: false) + 40)
+        #expect(width(friendly, withoutColor: true) == width(friendly, withoutColor: false))
+    }
 }

@@ -245,7 +245,7 @@ What this plan makes likeliest to go wrong. Each has a test in the task that own
 
 ### Task 16: Other display settings
 
-- [ ] Draw the main screens with Increase Contrast, Reduce Motion, Reduce Transparency and Differentiate Without Color. Where color is the only sign, like stances in a table, add a shape or a word. Commit.
+- [x] Draw the main screens with Increase Contrast, Reduce Motion, Reduce Transparency and Differentiate Without Color. Where color is the only sign, like stances in a table, add a shape or a word. Commit.
 
 ### Task 17: Speed in the real app
 

@@ -64,6 +64,7 @@ private struct SpectrumGroup: View {
     /// Who in here to scroll to.
     let inSight: String?
     let takeKeyboard: () -> Void
+    @Environment(\.colorSchemeContrast) private var contrast
 
     private var color: Color { level?.color ?? .secondary }
     private var isTarget: Bool { level != nil && board.target == level }
@@ -81,7 +82,7 @@ private struct SpectrumGroup: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(color.opacity(isTarget ? 0.28 : 0.08))
         .clipShape(.rect(cornerRadius: 8))
-        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(color.opacity(isTarget ? 1 : 0.3), lineWidth: isTarget ? 2 : 1) }
+        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(color.opacity(isTarget || contrast == .increased ? 1 : 0.3), lineWidth: isTarget ? 2 : 1) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(title), \(rows.count)")
     }
