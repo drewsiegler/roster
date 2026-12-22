@@ -12,6 +12,7 @@ These rules protect real people's information. Don't trade them for convenience.
    - Never add `com.apple.security.network.client` or `.server`.
    - Never use URLSession, Network.framework, sockets, WebKit loading remote content, or any SDK that phones home.
    - Opening `obsidian://` URLs with `NSWorkspace` is fine.
+   - So is opening a `mailto:` link when Drew asks to write to someone, or a `maps:` link when Drew asks to see an address on a map. Each holds one address and nothing else: no name, subject or text.
    - Allowed entitlements: `app-sandbox`, `files.user-selected.read-write`, `files.bookmarks.app-scope`, and `keychain-access-groups` listing only Roster's own group. Hardened Runtime is on.
    - Xcode adds its own when it signs, and these are allowed too: `com.apple.application-identifier` and `com.apple.developer.team-identifier` in any build, and `com.apple.security.get-task-allow` in Debug only. A Release build must never have `get-task-allow`.
    - `scripts/check-entitlements.sh` must pass after every build.

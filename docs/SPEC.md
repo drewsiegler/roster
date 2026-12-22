@@ -31,7 +31,7 @@ It has one user on one Mac, with no accounts, no sync and no server.
 
 **Non-goals for v1**
 - Sync, an iPhone or iPad app, multiple users, sharing.
-- Email or calendar integration, mass messaging, pulling data from social media.
+- Connecting to email or calendar accounts, mass messaging, pulling data from social media.
 - Mac App Store distribution. v1 is built locally.
 - Looking up or "enriching" contacts from the web. This will never be added.
 
@@ -54,6 +54,7 @@ Malware running as Drew with full control of his session, and anyone who has bot
    - The code uses no URLSession, Network.framework or sockets.
    - A script checks the entitlements of the signed build.
    - Opening `obsidian://` links goes through NSWorkspace, which needs no network entitlement.
+   - So do `mailto:` and `maps:` links, which each hold one address and nothing else. They open only when Drew asks. From then on that app has the address, and Maps looks it up online.
    - The only entitlements allowed are app-sandbox, `files.user-selected.read-write`, `files.bookmarks.app-scope`, and `keychain-access-groups` for Roster's own Keychain items, with Hardened Runtime on. Xcode's signing also adds the app and team identifiers, plus `get-task-allow` in Debug builds only.
 
 2. **Encrypted at rest.**
@@ -597,12 +598,12 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
   - Values are written so spreadsheets and Roster's own import read them: days as YYYY-MM-DD, times as YYYY-MM-DD HH:MM in the Mac's time zone, levels, stances and choices by name, several choices with semicolons between them, tags with commas, and a ticked checkbox as Yes.
   - A cell that a spreadsheet would run as a formula gets an apostrophe in front: one that starts with =, @, a tab, or a + or − that isn't a phone number or a number. Importing takes the apostrophe off again, so an exported list imports back the same.
 - **File → Export Everything as JSON…** writes every row of every table, the Archive too. Drafts, list layouts and the search tables are left out. Roster can't read it back in: the encrypted backup is how to move Roster to another Mac.
-- vCard (nice-to-have, M8; see below).
+- vCard (see below).
 - Every export is plaintext, so each one needs Touch ID and shows a warning (§3).
   - The file goes only where Drew chooses, written straight into it, with no temporary file. The suggested file name has no names in it.
   - Locking cancels an export, and nothing is written. If a new file can't be finished, the part that was written is deleted.
 
-**vCard import** *(M6)* **and export** *(nice-to-have, M8)*
+**vCard import** *(M6)* **and export** *(M7)*
 
 *Import* (File → Import vCards…, or drop `.vcf` files on the window)
 - Roster reads vCards itself. Apple's reader stops at the first damaged card without saying so and drops the categories. A damaged card (one that starts and never ends) is skipped and counted, and never stops the others.
@@ -750,21 +751,21 @@ Plan: `docs/plans/2026-12-20-m6-merge-import-obsidian.md`.
   - A messy sample CSV (with a BOM, quotes, line breaks inside fields and an Organization column) imports as people linked to orgs.
   - Clicking a linked note opens it in Obsidian. Renaming that note in the vault makes the link show as broken, with "Relink…".
 
-### M7: Polish
-- [ ] Empty states, onboarding copy, app icon
+### M7: Email, maps, contact cards and polish
+Plan: `docs/plans/2026-12-21-m7-email-cards-and-polish.md`. This is the last milestone of v1.
+- [ ] The small gaps: a CSV with no heading row, drafts of stances and follow-ups, a new issue from Set Stance, and a check that a folder is an Obsidian vault
 - [ ] Every action available from a menu
+- [ ] Logging an email from a file, and opening an address in the email app or Apple Maps
+- [ ] vCard export of selected people, with the notes checkbox (this was M8)
+- [ ] Empty states, onboarding copy, app icon
 - [ ] VoiceOver pass, performance pass, Settings complete
-
-### M8: vCard export (nice-to-have, after v1)
-vCard import moved up to M6.
-- [ ] vCard export of selected people, with the notes checkbox
 - **Accept:**
+  - Dropping an email on the window fills in a log entry with its date, its subject and whoever is in Roster. The message is never read, and nobody is added unless Drew adds them.
   - An exported `.vcf` opens in Contacts.app with the right name, email, phone, address, org and title. It contains no notes unless the checkbox was ticked.
   - No Contacts permission prompt appears at any point, and no new entitlement was added.
 
 ## 10. Later (not in v1)
 
-- **iPhone companion with sync.** This would need end-to-end encrypted CloudKit. Keeping `RosterKit` free of platform-specific code leaves the door open.
 - **A power-map view** (influence against stance), built from links and stances.
 - **Saved filtered views** in the sidebar.
 - **Pasting rows from a spreadsheet** (tab-separated) straight into a table.
@@ -831,5 +832,15 @@ vCard import moved up to M6.
 36. **The Obsidian part comes last in M6,** because getting people in matters more.
 37. **A small new table, `notDuplicate`,** remembers what Drew said isn't the same.
 38. **⌘Z after an import deletes the records it made,** for good and not into the Archive.
+
+**Decided 2026-12-21** (with the M7 plan)
+
+39. **No iPhone app and no syncing,** so they're off the "Later" list.
+40. **M8 is part of M7,** which is the last milestone of v1. Roster is installed after it.
+41. **An email can be logged from a file.** Roster reads only the top of it, never the message or its attachments. It never connects to an account.
+42. **An address can open in the email app or in Apple Maps,** one record at a time. It's the only thing in the link.
+43. **A CSV's first row doesn't have to be headings.**
+44. **Set Stance and Set Follow-up keep what's typed when Roster locks,** encrypted, like Log Interaction does.
+45. **The Debug copy has its own icon.**
 
 Nothing is open right now.
