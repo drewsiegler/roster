@@ -36,6 +36,8 @@ struct HeadingRowTests {
         let rows = [["7", "Jordan Lee", "jordan@example.org", "555-010-0100", "95014-1234", ""], ["9", "Sam Roe", "", "(555) 010-0101", "95014", ""]]
         #expect(try test.imports.guess(["", "", "", "", "", ""], rows: rows, for: .person)
             == [.newColumn(.number), .field(.name), .field(.email), .field(.phone), .newColumn(.text), .ignore])
+        // A ZIP code with its last four digits is nearly as long as a phone number.
+        #expect(try test.imports.guess(["", ""], rows: [["Jordan Lee", "95014-1234"], ["Sam Roe", "95112-0003"]], for: .person) == [.field(.name), .newColumn(.text)])
         // With headings, a column that has none isn't taken for the names.
         #expect(try test.imports.guess(["Email", ""], rows: [["jordan@example.org", "Jordan Lee"]], for: .person) == [.field(.email), .newColumn(.text)])
     }
