@@ -68,6 +68,47 @@ struct ImportSheetTests {
         #expect(records.sheet == nil && records.problem == "Roster only imports files on your Mac. Download it first, then import the file.")
     }
 
+    @Test func aFirstRowThatIsAPersonIsImported() async throws {
+        await records.startImport([try file("people.csv", "Jordan Lee,jordan@example.org\nSam Roe,sam@example.org")])
+        let model = try #require(importing)
+        #expect(!model.hasHeadings && model.rowCount == 2 && model.targets == [.field(.name), .field(.email)])
+        #expect(model.columnName(0) == "Column 1" && model.samples == ["Jordan Lee", "jordan@example.org"])
+        // Ticking it takes the first row for headings, and unticking it takes that back.
+        model.hasHeadings = true
+        #expect(model.rowCount == 1 && model.columnName(0) == "Jordan Lee" && model.samples == ["Sam Roe", "sam@example.org"])
+        model.hasHeadings = false
+        #expect(model.rowCount == 2 && model.targets == [.field(.name), .field(.email)])
+        await model.showPreview()
+        await save(model)
+        #expect(try people() == ["Jordan Lee", "Sam Roe"])
+    }
+
+    @Test func oneRowWithNoHeadingsCanBeImported() async throws {
+        await records.startImport([try file("people.csv", "Jordan Lee,jordan@example.org")])
+        let model = try #require(importing)
+        #expect(!model.hasHeadings && !model.canHaveHeadings && model.rowCount == 1)
+    }
+
+    @Test func theFirstRowCanBeSwitchedWithTheKeyboard() async throws {
+        let window = TestWindow(Host(records: records))
+        defer { window.close() }
+        await records.startImport([try file("people.csv", "Name,Email\nJordan Lee,jordan@example.org")])
+        #expect(try await eventually { window.shows("The first row has headings") })
+        let model = try #require(importing)
+        #expect(model.hasHeadings)
+        try await settle()
+        for _ in 0..<4 where model.hasHeadings {
+            try window.press(.tab)
+            try window.press(.space)
+        }
+        #expect(!model.hasHeadings)
+        // Locking forgets the row it was keeping.
+        records.close()
+        #expect(model.rowCount == 0 && model.headings.isEmpty)
+        model.hasHeadings = true
+        #expect(model.headings.isEmpty)
+    }
+
     @Test func manyNamesToChooseBetweenScroll() async throws {
         for number in 1...25 { for _ in 1...2 { _ = try vault.records.create(.org, name: "Org \(number)") } }
         let model = try await previewing("Name,Organization\n" + (1...25).map { "Person \($0),Org \($0)" }.joined(separator: "\n"))

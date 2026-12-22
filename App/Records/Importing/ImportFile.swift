@@ -40,7 +40,7 @@ enum ImportFile {
         guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return .failure(unopened) }
         do {
             let rows = try DelimitedText.rows(in: data)
-            guard rows.count > 1 else { return .failure(Problem(message: "That file has headings but no rows under them.")) }
+            guard rows.count > 1 || !HeadingRow.isLikely(rows[0]) else { return .failure(Problem(message: "That file has headings but no rows under them.")) }
             return .success(rows)
         } catch {
             return .failure(problem(error, url))

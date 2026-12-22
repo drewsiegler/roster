@@ -25,6 +25,7 @@ struct ImportGuess {
             return .field(.name)
         }
         if let guess = Self.phrases[words], let target = fitted(guess) { return target }
+        if RecordRepository.cleaned(heading) == nil, let field = Self.contact(in: values), let target = fitted(.target(.field(field))) { return target }
         return Self.type(of: values, locale: locale, dates: dates).map { .newColumn($0) } ?? .ignore
     }
 
@@ -43,6 +44,9 @@ struct ImportGuess {
             return target
         }
     }
+
+    /// Whether it's a heading Roster knows.
+    static func isKnown(_ heading: String) -> Bool { phrases[words(heading)] != nil }
 
     /// Lowercase words, without accents, punctuation or numbers on their own: "E-mail 1 - Value" is "e mail value".
     static func words(_ heading: String) -> String {
@@ -95,6 +99,21 @@ struct ImportGuess {
 
     // MARK: From what's in it
 
+    /// What a column with no heading is, if everything in it is an email, a phone number or a web address.
+    private static func contact(in values: [String]) -> RecordField? {
+        let values = values.filter { !$0.isEmpty }
+        guard !values.isEmpty else { return nil }
+        if values.allSatisfy(HeadingRow.isEmail) { return .email }
+        if values.allSatisfy(HeadingRow.isPhone) { return .phone }
+        return values.allSatisfy(isURL) ? .website : nil
+    }
+
+    /// Whether most of them could be names: words, with no numbers in them.
+    static func areWords(_ values: [String]) -> Bool {
+        let values = values.filter { !$0.isEmpty }
+        return 2 * values.count { $0.contains(where: \.isLetter) && !$0.contains(where: \.isNumber) } > values.count
+    }
+
     /// What a new column for these values would be. Nil if there aren't any.
     static func type(of values: [String], locale: Locale, dates: ImportedDate) -> FieldType? {
         let values = values.filter { !$0.isEmpty }
@@ -133,7 +152,7 @@ struct ImportGuess {
         return !leadingZero && !text.hasPrefix("+") && TypedNumber.stored(text, locale: locale) != nil
     }
 
-    private static func isURL(_ text: String) -> Bool {
+    static func isURL(_ text: String) -> Bool {
         let lower = text.lowercased()
         return !text.contains(where: \.isWhitespace) && ["http://", "https://", "www."].contains { lower.hasPrefix($0) }
     }

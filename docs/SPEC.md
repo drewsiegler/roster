@@ -576,7 +576,7 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
 - A file Roster can't read says what to do instead: an Excel or Numbers file is saved as CSV first, a quote that never closes names its line, and several files at once are imported one by one.
 - Steps:
   1. Choose the record kind. It starts as the kind showing.
-  2. Map each column. Roster guesses from the heading, and from the values when the heading says nothing. A column can become:
+  2. Map each column. "The first row has headings" starts unticked if that row looks like a person: it has an email in it, or a phone number, web address or date with no heading that Roster knows beside it. Then that row is imported too, and Roster goes by what's in the columns. Otherwise it guesses from the heading, and from the values when the heading says nothing. A column can become:
      - a built-in field, or for people a first or last name (joined into the name, with "Last, First" as the sort name). Google puts several emails, phones, websites or addresses in one cell with `:::` between them: the first goes in the field and the rest under "Other contact info"
      - the notes
      - an existing custom field

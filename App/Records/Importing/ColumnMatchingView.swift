@@ -15,6 +15,7 @@ struct ColumnMatchingView: View {
             }
             Text("The file has \(model.rowCount.formatted()) \(model.rowCount == 1 ? "row" : "rows"). Choose what each column becomes. Nothing is saved until you import.")
                 .foregroundStyle(.secondary)
+            KeyboardToggle("The first row has headings", isOn: $model.hasHeadings).disabled(!model.canHaveHeadings)
             ScrollView {
                 Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
                     GridRow {

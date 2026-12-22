@@ -18,6 +18,10 @@ final class ImportModel {
     private(set) var headings: [String]
     /// The first value in each column, to show what's in it.
     private(set) var samples: [String]
+    /// Whether the file's first row says what the columns are. If not, it's imported like the others.
+    var hasHeadings: Bool {
+        didSet { if hasHeadings != oldValue { readFirstRow() } }
+    }
     var targets: [ImportTarget] = []
     var preview = ImportPreview()
     /// Given to every record it makes.
@@ -46,6 +50,7 @@ final class ImportModel {
 
     /// Without the headings.
     @ObservationIgnored private var rows: [[String]]
+    @ObservationIgnored private var firstRow: [String]
     @ObservationIgnored private var cards: [ImportedRecord] = []
     @ObservationIgnored private let imports: ImportRepository
     @ObservationIgnored private let fields: [CustomField]
@@ -56,17 +61,19 @@ final class ImportModel {
     @ObservationIgnored private(set) var work: Task<Void, Never>?
 
     init(kind: RecordKind, rows: [[String]], imports: ImportRepository, fields: [CustomField], types: [LinkType]) {
-        let headings = rows.first ?? [], body = Array(rows.dropFirst())
         self.kind = kind
-        self.headings = headings
-        self.rows = body
-        samples = headings.indices.map { index in body.lazy.map { index < $0.count ? $0[index] : "" }.first { !$0.isEmpty } ?? "" }
+        let first = rows.first ?? [], isHeadings = HeadingRow.isLikely(first, fields: fields.filter { $0.kind == kind })
+        firstRow = first
+        hasHeadings = isHeadings
+        headings = isHeadings ? first : first.map { _ in "" }
+        self.rows = isHeadings ? Array(rows.dropFirst()) : rows
+        samples = []
         self.imports = imports
         self.fields = fields
         self.types = types
         isCards = false
         orgLabels = []
-        guess()
+        readColumns()
     }
 
     /// - Parameter orgLabel: What the cards were read with.
@@ -75,6 +82,8 @@ final class ImportModel {
         headings = []
         samples = []
         rows = []
+        firstRow = []
+        hasHeadings = false
         self.cards = cards.records
         damaged = cards.damaged
         fileCount = files
@@ -114,6 +123,29 @@ final class ImportModel {
     func columnName(_ index: Int) -> String {
         let heading = index < headings.count ? headings[index].trimmingCharacters(in: .whitespacesAndNewlines) : ""
         return heading.isEmpty ? "Column \(index + 1)" : heading
+    }
+
+    /// A file with one row has nothing but that row to import.
+    var canHaveHeadings: Bool { hasHeadings || rows.count > 1 }
+
+    /// Moves the first row to the headings or back to the rows.
+    private func readFirstRow() {
+        // Locking may have emptied everything already.
+        guard step == .matching, !firstRow.isEmpty else { return }
+        if hasHeadings {
+            rows.removeFirst()
+            headings = firstRow
+        } else {
+            rows.insert(firstRow, at: 0)
+            headings = firstRow.map { _ in "" }
+        }
+        complaint = nil
+        readColumns()
+    }
+
+    private func readColumns() {
+        samples = headings.indices.map { index in rows.lazy.map { index < $0.count ? $0[index] : "" }.first { !$0.isEmpty } ?? "" }
+        guess()
     }
 
     private func guess() {
@@ -285,6 +317,7 @@ final class ImportModel {
     func forget() {
         stop.set()
         rows = []
+        firstRow = []
         cards = []
         headings = []
         samples = []

@@ -25,7 +25,14 @@ public struct ImportRepository: Sendable {
     public func guess(_ headings: [String], rows: [[String]], for kind: RecordKind) throws -> [ImportTarget] {
         let (fields, types) = try database.pool.read { (try FieldRepository.fetchFields($0), try LinkRepository.fetchTypes($0)) }
         let guess = ImportGuess(kind: kind, fields: fields, types: types, headings: headings, locale: locale, dates: dates)
-        return headings.indices.map { index in guess.target(index, values: rows.map { index < $0.count ? $0[index] : "" }) }
+        func values(_ index: Int) -> [String] { rows.map { index < $0.count ? $0[index] : "" } }
+        var targets = headings.indices.map { guess.target($0, values: values($0)) }
+        // With no headings at all, the first column of words is most likely the names.
+        if headings.allSatisfy({ RecordRepository.cleaned($0) == nil }),
+           let names = targets.indices.first(where: { [.newColumn(.text), .newColumn(.choice)].contains(targets[$0]) && ImportGuess.areWords(values($0)) }) {
+            targets[names] = .field(.name)
+        }
+        return targets
     }
 
     /// - Parameter newColumns: From `ImportColumns.newColumns`. The preview finds their choices and makes their names unique.
