@@ -99,6 +99,7 @@ struct OutsideLinkTests {
         #expect(!window.isEnabled("Write Email") && !window.isEnabled("Open in Maps"))
         // What's typed counts before it's saved.
         records.type("jordan@example.org", in: .email)
+        #expect(records.canWriteEmail)
         #expect(try await eventually { window.isEnabled("Write Email") })
         try window.click("Write Email")
         #expect(opened.links == ["mailto:jordan@example.org"])

@@ -229,9 +229,11 @@ struct EmailLogTests {
 
     @Test func lockingWhileTheFileIsReadOpensNothing() async throws {
         let url = try file(Self.zoning)
-        async let opening: Void = records.open([url])
+        let opening = Task { await records.open([url]) }
+        // Lets it get as far as reading the file, which isn't on the main thread.
+        await Task.yield()
         records.close()
-        await opening
+        await opening.value
         #expect(records.sheet == nil && records.problem == nil)
     }
 
