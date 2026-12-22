@@ -56,6 +56,46 @@ struct ContactCardsTests {
 
     // MARK: The fields
 
+    /// The first step of the import tells Drew what comes in and that nothing else does. If this changes, so does that.
+    @Test func onlyWhatTheSheetNamesComesIn() throws {
+        let plain = """
+            BEGIN:VCARD
+            VERSION:3.0
+            N:Example;Jordan;;;
+            FN:Jordan Example
+            ORG:Example Tenants Union
+            TITLE:Co-chair
+            EMAIL:jordan@example.org
+            TEL:555-010-0101
+            URL:https://example.org/jordan
+            ADR:;;12 Sample St;Springfield;CA;95000;
+            NOTE:Met in spring
+            CATEGORIES:housing
+            END:VCARD
+
+            """
+        let more = plain
+            .replacing("ORG:Example Tenants Union", with: "ORG:Example Tenants Union;Outreach")
+            .replacing("TEL:", with: "TEL;type=CELL:")
+            .replacing("END:VCARD", with: """
+                BDAY:1990-01-02
+                ANNIVERSARY:2015-06-07
+                item1.X-ABDATE:2015-06-07
+                NICKNAME:Jo
+                ROLE:Organizer
+                GENDER:X
+                X-SOCIALPROFILE;type=mastodon:https://social.example/@jordan
+                IMPP;X-SERVICE-TYPE=Jabber:xmpp:jordan@chat.example
+                item2.X-ABRELATEDNAMES:Sam Sample
+                item2.X-ABLabel:_$!<Friend>!$_
+                X-PHONETIC-FIRST-NAME:Jor-dan
+                X-ANYTHING:Else
+                PHOTO;ENCODING=b;TYPE=JPEG:/9j/4AAQSkZJRgABAQAAAQABAAD
+                END:VCARD
+                """)
+        #expect(try card(more) == card(plain))
+    }
+
     @Test func eachFieldGoesWhereTheSpecSays() throws {
         let record = try card(Self.fromContacts)
         #expect(record.kind == .person)

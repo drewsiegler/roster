@@ -620,7 +620,7 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
   | a company's own card (KIND:org, "show as company" in Contacts, or a card with only an org name) | an org named after the company. A person's name on it goes in the notes as "Contact:", and TITLE as "Title:" |
   | CATEGORIES | tags, except Google's own "myContacts" and "starred" |
   | NOTE | added to notes |
-  | PHOTO, BDAY, everything else | ignored |
+  | PHOTO, BDAY, NICKNAME, departments, social media and chat names, related people, labels like "mobile", everything else | ignored. The first step says so |
 
 - Preview, duplicate handling, saving, Stop, locking and ⌘Z work the same as CSV, with the same look-alike rules and Create or Skip for each card.
 

@@ -490,6 +490,16 @@ struct ImportSheetTests {
         #expect(model.rowCount == 0 && model.preview.rows.isEmpty)
     }
 
+    /// Before Drew imports, so nothing goes missing without a word. `onlyWhatTheSheetNamesComesIn` checks that it's true.
+    @Test func itSaysWhatCardsLeaveOut() async throws {
+        let window = TestWindow(Host(records: records))
+        defer { window.close() }
+        await records.startImport([try file("people.vcf", Self.cards)])
+        #expect(try await eventually { window.shows("Import Contact Cards") })
+        #expect(window.shows("Roster imports names, companies, a job title, emails, phones, websites, addresses, notes, and groups as tags."))
+        #expect(window.shows("Everything else is left out, like photos, birthdays, nicknames, departments, social media, related people, and labels like “mobile” or “work”."))
+    }
+
     @Test func cardsCanBeImportedWithTheKeyboardAlone() async throws {
         let window = TestWindow(Host(records: records))
         defer { window.close() }

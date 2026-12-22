@@ -20,7 +20,12 @@ struct CardsStartView: View {
                 Text("Each person’s company and job title go in their notes, because every kind of link from people to orgs is hidden.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            Text("A company’s own card becomes an org. Photos and birthdays aren’t imported.").foregroundStyle(.secondary)
+            Text("A company’s own card becomes an org.").foregroundStyle(.secondary)
+            // What comes in is a short list, so this stays true whatever else a card has.
+            Text("Roster imports names, companies, a job title, emails, phones, websites, addresses, notes, and groups as tags.")
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Everything else is left out, like photos, birthdays, nicknames, departments, social media, related people, and labels like “mobile” or “work”.")
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, minHeight: 160, alignment: .topLeading)
         // The cards are compared with what's chosen when Next is pressed.
