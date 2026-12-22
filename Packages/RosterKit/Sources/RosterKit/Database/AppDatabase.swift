@@ -6,6 +6,8 @@ import Synchronization
 public final class AppDatabase: Sendable {
     let pool: DatabasePool
     private let observers = Mutex(Observers())
+    /// The reads going on now.
+    private let reads = DispatchGroup()
 
     private struct Observers {
         var isClosed = false
@@ -23,6 +25,19 @@ public final class AppDatabase: Sendable {
         try DatabaseMigrator.roster.migrate(pool)
     }
 
+    /// Reads what's there now. Throws a `DatabaseError` with the code `SQLITE_MISUSE` once the database is closing.
+    ///
+    /// Every read goes through here, never `pool.read`. An export can be reading in the background when Roster locks, and
+    /// GRDB crashes if a read is waiting for a connection while the pool closes.
+    func read<Value>(_ value: (Database) throws -> Value) throws -> Value {
+        try observers.withLock { observers in
+            guard !observers.isClosed else { throw DatabaseError(resultCode: .SQLITE_MISUSE, message: "The database is closed.") }
+            reads.enter()
+        }
+        defer { reads.leave() }
+        return try pool.read(value)
+    }
+
     /// Ends every observation, waits for running queries, moves the WAL into the main file, and closes every connection.
     ///
     /// Don't call `pool.interrupt()` first. It also cancels the WAL step.
@@ -33,6 +48,7 @@ public final class AppDatabase: Sendable {
             return observers.ending.values
         }
         for end in endings { end() }
+        reads.wait()
         // GRDB closes its read-only connections last, and those can't move the WAL. If this fails, nothing is lost:
         // the WAL is encrypted too, and the next unlock reads it.
         try? pool.barrierWriteWithoutTransaction { _ = try $0.checkpoint(.truncate) }
@@ -75,7 +91,7 @@ public final class AppDatabase: Sendable {
 
     /// How many records there are, archived ones included.
     public func recordCount() throws -> Int {
-        try pool.read { try Int.fetchOne($0, sql: "SELECT count(*) FROM record") ?? 0 }
+        try read { try Int.fetchOne($0, sql: "SELECT count(*) FROM record") ?? 0 }
     }
 
     /// Goes up whenever anything is added, changed or deleted. It starts over each time the database is opened.
@@ -88,6 +104,6 @@ public final class AppDatabase: Sendable {
 
     /// The SQLCipher version, or nil if the wrong SQLite is linked.
     public func cipherVersion() throws -> String? {
-        try pool.read { try String.fetchOne($0, sql: "PRAGMA cipher_version") }
+        try read { try String.fetchOne($0, sql: "PRAGMA cipher_version") }
     }
 }

@@ -13,18 +13,18 @@ public struct MergeRepository: Sendable {
 
     /// Keeps the record with the most filled in, or the oldest of those.
     public func suggested(_ ids: [String]) throws -> Merge {
-        try database.pool.read { try MergeWork(Merge(ids: ids, kept: ids.first ?? ""), $0).suggested }
+        try database.read { try MergeWork(Merge(ids: ids, kept: ids.first ?? ""), $0).suggested }
     }
 
     public func preview(_ merge: Merge) throws -> MergePreview {
-        try database.pool.read { try MergeWork(merge, $0).preview($0) }
+        try database.read { try MergeWork(merge, $0).preview($0) }
     }
 
     // MARK: Finding duplicates
 
     /// Records of a kind that may be the same, the surest first. The Archive and pairs kept apart are left out.
     public func duplicates(of kind: RecordKind) throws -> [DuplicateGroup] {
-        try database.pool.read { db in
+        try database.read { db in
             // Sorting them all by name here took 40 ms for 10,000 people. Only the ones in a group get sorted.
             let sql = "SELECT id, name, email, phone, notes FROM record WHERE kind = ? AND archivedAt IS NULL ORDER BY rowid"
             let candidates = try Row.fetchAll(db, sql: sql, arguments: [kind]).map {

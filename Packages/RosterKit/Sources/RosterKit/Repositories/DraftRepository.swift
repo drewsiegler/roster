@@ -19,7 +19,7 @@ public struct DraftRepository: Sendable {
     /// Nil if there isn't one, or if it can't be read any more. Anyone who is gone is left out, and a draft that was
     /// editing an entry that's gone becomes a new entry.
     public func load() throws -> LogDraft? {
-        try database.pool.read { db in
+        try database.read { db in
             guard var draft: LogDraft = try Self.read(.log, db) else { return nil }
             let left = try Self.left(of: draft.participants.compactMap { if case .record(let id) = $0 { id } else { nil } }, db)
             draft.participants.removeAll { if case .record(let id) = $0 { !left.contains(id) } else { false } }
@@ -34,7 +34,7 @@ public struct DraftRepository: Sendable {
     /// Nil if there isn't one, or if everyone it was for is gone. An issue that's gone has to be chosen again, and so does
     /// the stance on it.
     public func loadStance() throws -> StanceDraft? {
-        try database.pool.read { db in
+        try database.read { db in
             guard var draft: StanceDraft = try Self.read(.stance, db) else { return nil }
             let left = try Self.left(of: draft.ids + [draft.issueID].compactMap(\.self), db)
             draft.ids.removeAll { !left.contains($0) }
@@ -45,7 +45,7 @@ public struct DraftRepository: Sendable {
 
     /// Nil if there isn't one, or if everyone it was for is gone.
     public func loadFollowUp() throws -> FollowUpDraft? {
-        try database.pool.read { db in
+        try database.read { db in
             guard var draft: FollowUpDraft = try Self.read(.followUp, db) else { return nil }
             let left = try Self.left(of: draft.ids, db)
             draft.ids.removeAll { !left.contains($0) }

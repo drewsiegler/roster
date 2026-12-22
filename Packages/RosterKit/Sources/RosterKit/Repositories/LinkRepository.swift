@@ -29,7 +29,7 @@ public struct LinkRepository: Sendable {
 
     /// A record's links, in the order of their types and then by name.
     public func links(of id: String) throws -> [RecordLink] {
-        try database.pool.read { try Self.fetchLinks($0, of: id) }
+        try database.read { try Self.fetchLinks($0, of: id) }
     }
 
     /// A record's links now, and after every change to them, to the records at the other end or to the link types.
@@ -39,12 +39,12 @@ public struct LinkRepository: Sendable {
 
     /// Every link type, in order, hidden ones included.
     public func types() throws -> [LinkType] {
-        try database.pool.read(Self.fetchTypes)
+        try database.read(Self.fetchTypes)
     }
 
     /// How many of these records already have a current link like this to a record.
     public func alreadyLinked(_ ids: [String], to id: String, as label: LinkLabel) throws -> Int {
-        try database.pool.read { db in
+        try database.read { db in
             let isSymmetric = try Self.type(label.typeID, db)?.isSymmetric ?? false
             return try Set(ids).count {
                 let (from, to) = label.isForward ? ($0, id) : (id, $0)

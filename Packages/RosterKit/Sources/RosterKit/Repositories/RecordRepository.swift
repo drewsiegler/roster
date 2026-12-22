@@ -34,7 +34,7 @@ public struct RecordRepository: Sendable {
             \(includingArchived ? "" : "WHERE record.archivedAt IS NULL")
             ORDER BY ifnull(record.sortName, record.name) COLLATE \(DatabaseCollation.localizedStandardCompare.name), record.id
             """
-        return try database.pool.read { db in
+        return try database.read { db in
             NameIndex(try Array(Row.fetchCursor(db, sql: sql).map { .init(RecordMatch(row: $0), email: $0[RecordMatch.columnCount]) }))
         }
     }
@@ -42,7 +42,7 @@ public struct RecordRepository: Sendable {
     /// Records the way a sheet shows them, with the follow-ups they have now. Any that are gone are left out.
     public func matches(_ ids: [String]) throws -> [String: (match: RecordMatch, followUp: FollowUp?)] {
         let sql = "SELECT \(RecordMatch.columns(of: "record")), followUpOn, followUpNote FROM record WHERE id IN (SELECT value FROM json_each(?))"
-        return try database.pool.read { db in
+        return try database.read { db in
             Dictionary(uniqueKeysWithValues: try Row.fetchAll(db, sql: sql, arguments: [Self.json(ids)]).map { row in
                 let day: String? = row[RecordMatch.columnCount]
                 return (row[0], (RecordMatch(row: row), day.map { FollowUp(on: $0, note: row[RecordMatch.columnCount + 1]) }))
@@ -51,7 +51,7 @@ public struct RecordRepository: Sendable {
     }
 
     public func record(id: String) throws -> Record? {
-        try database.pool.read { try Self.fetchRecord($0, id: id) }
+        try database.read { try Self.fetchRecord($0, id: id) }
     }
 
     static func fetchRecord(_ db: Database, id: String) throws -> Record? {
@@ -65,7 +65,7 @@ public struct RecordRepository: Sendable {
 
     /// Both ladders for orgs, from most opposed to most engaged.
     public func engagementLevels(for kind: RecordKind) throws -> [EngagementLevel] {
-        try database.pool.read { try LadderRepository.fetchLevels($0).filter { $0.kind == kind } }
+        try database.read { try LadderRepository.fetchLevels($0).filter { $0.kind == kind } }
     }
 
     // MARK: Creating and editing
@@ -166,7 +166,7 @@ public struct RecordRepository: Sendable {
     /// What deleting these records forever would take with them.
     public func deletionSummary(for ids: [String]) throws -> DeletionSummary {
         let list = Self.json(ids)
-        return try database.pool.read { db in
+        return try database.read { db in
             func count(_ table: String, _ columns: String...) throws -> Int {
                 let condition = columns.map { "\($0) IN (SELECT value FROM json_each(:ids))" }.joined(separator: " OR ")
                 return try Int.fetchOne(db, sql: "SELECT count(*) FROM \(table) WHERE \(condition)", arguments: ["ids": list]) ?? 0

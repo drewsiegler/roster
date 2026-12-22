@@ -23,7 +23,7 @@ public struct ImportRepository: Sendable {
     ///
     /// - Parameter rows: Without the headings.
     public func guess(_ headings: [String], rows: [[String]], for kind: RecordKind) throws -> [ImportTarget] {
-        let (fields, types) = try database.pool.read { (try FieldRepository.fetchFields($0), try LinkRepository.fetchTypes($0)) }
+        let (fields, types) = try database.read { (try FieldRepository.fetchFields($0), try LinkRepository.fetchTypes($0)) }
         let guess = ImportGuess(kind: kind, fields: fields, types: types, headings: headings, locale: locale, dates: dates)
         func values(_ index: Int) -> [String] { rows.map { index < $0.count ? $0[index] : "" } }
         var targets = headings.indices.map { guess.target($0, values: values($0)) }
@@ -37,7 +37,7 @@ public struct ImportRepository: Sendable {
 
     /// - Parameter newColumns: From `ImportColumns.newColumns`. The preview finds their choices and makes their names unique.
     public func preview(_ records: [ImportedRecord], newColumns: [ImportPreview.NewColumn] = []) throws -> ImportPreview {
-        try database.pool.read { try ImportWork(locale: locale, dates: dates).preview(records, newColumns: newColumns, $0) }
+        try database.read { try ImportWork(locale: locale, dates: dates).preview(records, newColumns: newColumns, $0) }
     }
 
     /// Makes the records that aren't skipped, all in one transaction.

@@ -12,7 +12,7 @@ public struct LayoutRepository: Sendable {
     /// - Parameter list: A record kind, "archive" or "tag".
     /// - Returns: Nil if nothing was saved, or if it can't be read anymore.
     public func layout(for list: String) throws -> TableLayout? {
-        let json = try database.pool.read { try String.fetchOne($0, sql: "SELECT layout FROM tableLayout WHERE list = ?", arguments: [list]) }
+        let json = try database.read { try String.fetchOne($0, sql: "SELECT layout FROM tableLayout WHERE list = ?", arguments: [list]) }
         return json.flatMap { try? JSONDecoder().decode(TableLayout.self, from: Data($0.utf8)) }
     }
 

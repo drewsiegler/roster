@@ -14,7 +14,7 @@ public struct WikiRepository: Sendable {
 
     /// A record's notes, by title.
     public func links(of recordID: String) throws -> [LinkedNote] {
-        try database.pool.read { try Self.fetchLinks($0, of: recordID) }
+        try database.read { try Self.fetchLinks($0, of: recordID) }
     }
 
     /// A record's notes now, and after every change to them.

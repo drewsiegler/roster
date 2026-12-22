@@ -14,7 +14,7 @@ public struct FieldRepository: Sendable {
     // MARK: The columns
 
     /// Every kind's columns, in Drew's order.
-    public func fields() throws -> [CustomField] { try database.pool.read(Self.fetchFields) }
+    public func fields() throws -> [CustomField] { try database.read(Self.fetchFields) }
 
     /// Adds a column after the others.
     ///
@@ -83,13 +83,13 @@ public struct FieldRepository: Sendable {
     }
 
     /// How many records have something in a column.
-    public func countUsing(_ id: String) throws -> Int { try database.pool.read { try Self.count(of: id, $0) } }
+    public func countUsing(_ id: String) throws -> Int { try database.read { try Self.count(of: id, $0) } }
 
     // MARK: Values
 
     /// What's in these columns, by column ID and then by record ID. Blank ones are left out.
     public func values(of fieldIDs: [String]) throws -> [String: [String: String]] {
-        try database.pool.read { try Self.fetchValues($0, fieldIDs) }
+        try database.read { try Self.fetchValues($0, fieldIDs) }
     }
 
     /// The same, now and after every change. Ends when Roster locks.
@@ -99,7 +99,7 @@ public struct FieldRepository: Sendable {
 
     /// Everything in one record's columns, by column ID.
     public func values(ofRecord id: String) throws -> [String: String] {
-        try database.pool.read { db in
+        try database.read { db in
             let rows = try Row.fetchAll(db, sql: "SELECT fieldId, value FROM fieldValue WHERE recordId = ?", arguments: [id])
             return Dictionary(uniqueKeysWithValues: rows.map { ($0[0], $0[1]) })
         }

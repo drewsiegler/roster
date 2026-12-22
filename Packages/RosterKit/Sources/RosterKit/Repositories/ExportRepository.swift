@@ -13,6 +13,6 @@ public struct ExportRepository: Sendable {
 
     /// Every row of every table, the Archive too, as JSON. Drafts, list layouts and the search tables are left out.
     public func everything() throws -> Data {
-        try database.pool.read { try EverythingFile.data($0, exportedAt: now()) }
+        try database.read { try EverythingFile.data($0, exportedAt: now()) }
     }
 }

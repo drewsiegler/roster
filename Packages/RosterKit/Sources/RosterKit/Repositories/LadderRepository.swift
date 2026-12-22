@@ -21,7 +21,7 @@ public struct LadderRepository: Sendable {
 
     /// How many records are on a level, archived ones included.
     public func countUsing(_ level: EngagementLevel) throws -> Int {
-        try database.pool.read { db in
+        try database.read { db in
             try Self.checkIsThere(level, db)
             let sql = "SELECT count(*) FROM record WHERE kind = ? AND engagementRank = ?"
             return try Int.fetchOne(db, sql: sql, arguments: [level.kind, level.rank]) ?? 0

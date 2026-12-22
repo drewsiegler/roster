@@ -3,7 +3,7 @@ import GRDB
 
 extension RecordRepository {
     public func rows(_ query: RecordQuery) throws -> [RecordRow] {
-        try database.pool.read { try Self.fetchRows($0, query) }
+        try database.read { try Self.fetchRows($0, query) }
     }
 
     /// The matching rows now, and again after every change. Ends when Roster locks.

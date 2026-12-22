@@ -27,7 +27,7 @@ public struct InteractionRepository: Sendable {
 
     /// What a record took part in, newest first.
     public func interactions(of id: String) throws -> [Interaction] {
-        try database.pool.read { try Self.fetchInteractions($0, of: id) }
+        try database.read { try Self.fetchInteractions($0, of: id) }
     }
 
     // MARK: Changing

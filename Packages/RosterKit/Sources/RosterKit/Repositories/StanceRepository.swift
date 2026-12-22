@@ -17,21 +17,21 @@ public struct StanceRepository: Sendable {
     // MARK: Reading
 
     /// Every issue in name order, with the ones in the Archive.
-    public func issues() throws -> [RecordMatch] { try database.pool.read(Self.fetchIssues) }
+    public func issues() throws -> [RecordMatch] { try database.read(Self.fetchIssues) }
 
     public func observeIssues() -> AsyncThrowingStream<[RecordMatch], any Error> {
         database.observe(["record", "recordTag", "tag"]) { try Self.fetchIssues($0) }
     }
 
     /// All of a record's stances, newest first.
-    public func history(of recordID: String) throws -> [Stance] { try database.pool.read { try Self.fetchHistory($0, of: recordID) } }
+    public func history(of recordID: String) throws -> [Stance] { try database.read { try Self.fetchHistory($0, of: recordID) } }
 
     public func observeHistory(of recordID: String) -> AsyncThrowingStream<[Stance], any Error> {
         database.observe(["stance", "record", "recordTag", "tag"]) { try Self.fetchHistory($0, of: recordID) }
     }
 
     /// Where everyone stands on an issue, by record ID. Whoever isn't in it is Unknown.
-    public func current(on issueID: String) throws -> [String: StanceLevel] { try database.pool.read { try CurrentStance.all($0, on: issueID) } }
+    public func current(on issueID: String) throws -> [String: StanceLevel] { try database.read { try CurrentStance.all($0, on: issueID) } }
 
     /// The same for several issues, by issue ID, now and after every change. Ends when Roster locks.
     public func observeCurrent(on issueIDs: [String]) -> AsyncThrowingStream<[String: [String: StanceLevel]], any Error> {
