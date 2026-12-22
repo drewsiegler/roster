@@ -145,9 +145,9 @@ What this plan makes likeliest to go wrong. Each has a test in the task that own
 
 **Produces:** `EmailHeaders.read(_ url: URL) throws -> EmailHeaders`, with `subject: String`, `date: Date?` and `people: [Mailbox]` (`name: String?`, `address: String`), from From, To and Cc. It stops at the first blank line, or after 1 MB, so **the message and its attachments are never read.**
 
-- [ ] Failing tests: `itStopsBeforeTheMessage`, `foldedLinesAreJoined`, `namesAndSubjectsInOtherAlphabetsAreRead` (RFC 2047, both kinds), `aNameWithACommaIsOnePerson`, `groupsAndRepeatsAreSortedOut`, `aDateInAnotherTimeZoneIsRight`, `aMissingOrBadDateIsNil`, `aFileThatIsntAnEmailSaysSo`.
-- [ ] Made-up sample files go in `docs/samples`, laid out the way two different email apps write them.
-- [ ] Commit.
+- [x] Failing tests: `itStopsBeforeTheMessage`, `foldedLinesAreJoined`, `namesAndSubjectsInOtherAlphabetsAreRead` (RFC 2047, both kinds), `aNameWithACommaIsOnePerson`, `groupsAndRepeatsAreSortedOut`, `aDateInAnotherTimeZoneIsRight`, `aMissingOrBadDateIsNil`, `aFileThatIsntAnEmailSaysSo`.
+- [x] Made-up sample files go in `docs/samples`, laid out the way two different email apps write them.
+- [x] Commit.
 
 ### Task 7: Logging it
 
@@ -155,12 +155,12 @@ What this plan makes likeliest to go wrong. Each has a test in the task that own
 
 **Produces:** dropping an `.eml` file on the window, or **File → Log an Email…**, opens Log Interaction filled in: type Email, the email's date and time, the subject as the summary, and everyone whose address is in Roster.
 
-- [ ] People are matched by their email, and by the emails under "Other contact info" in their notes. The Archive is left out. If two people share an address, neither is added, and the sheet names both so Drew can choose.
-- [ ] Addresses that aren't in Roster are listed under the people, each with **Add**, which puts them in the entry as a new person with that address. Nobody is added unless Drew clicks it.
-- [ ] The sheet says that the message itself wasn't read. Nothing is saved until Drew clicks **Log**, and ⌘Z takes back the entry and anyone it added.
-- [ ] One email at a time. If a log entry is already waiting to be finished, that one opens first, and Roster says to drop the email again after.
-- [ ] Failing tests: `anEmailFillsInTheEntry`, `whoeverIsntInRosterIsOnlyAddedByDrew`, `aNewPersonKeepsTheAddress`, `aSharedAddressAsksWho`, `lockingKeepsItAsADraft`, `anUnfinishedEntryIsntReplaced`, `twoEmailsAtOnceAreRefused`, `aMissingDateStartsAtNowAndSaysSo`, `nothingIsMerged`.
-- [ ] Commit.
+- [x] People are matched by their email, and by the emails under "Other contact info" in their notes. The Archive is left out. If two people share an address, neither is added, and the sheet names both so Drew can choose.
+- [x] Addresses that aren't in Roster are listed under the people, each with **Add**, which puts them in the entry as a new person with that address. Nobody is added unless Drew clicks it.
+- [x] The sheet says that the message itself wasn't read. Nothing is saved until Drew clicks **Log**, and ⌘Z takes back the entry and anyone it added.
+- [x] One email at a time. If a log entry is already waiting to be finished, that one opens first, and Roster says to drop the email again after.
+- [x] Failing tests: `anEmailFillsInTheEntry`, `whoeverIsntInRosterIsOnlyAddedByDrew`, `aNewPersonKeepsTheAddress`, `aSharedAddressAsksWho`, `lockingKeepsItAsADraft`, `anUnfinishedEntryIsntReplaced`, `twoEmailsAtOnceAreRefused`, `aMissingDateStartsAtNowAndSaysSo`, `nothingIsMerged`.
+- [x] Commit.
 
 ### Task 8: Writing to someone, and finding an address
 
@@ -171,10 +171,10 @@ What this plan makes likeliest to go wrong. Each has a test in the task that own
 - An envelope button next to Email in the detail column, **Write Email…** in the right-click menu, and **Records → Write Email…**.
 - A map button next to Address, **Open in Maps** in the right-click menu, and **Records → Open in Maps**. It's there for everything with an address: people, orgs, events and places.
 
-- [ ] Both are for one record at a time, so Roster never becomes a way to email a list.
-- [ ] The map link is `maps:` and never `https://maps.apple.com`, because a browser can open that one and send the address to a website.
-- [ ] Failing tests: `theLinkHoldsOnlyTheAddress` (both), `anAddressCantAddASubjectOrAnotherPerson` (`?`, `&`, `,`, line breaks), `aStreetAddressIsOneSearch` (`#`, `&`, accents, several lines), `theMapLinkNeverOpensABrowser`, `itsOnlyForOneRecordWithAnAddress`, `nothingOpensUnlessDrewClicks`.
-- [ ] If the app can't be opened, Roster says so. Commit.
+- [x] Both are for one record at a time, so Roster never becomes a way to email a list.
+- [x] The map link is `maps:` and never `https://maps.apple.com`, because a browser can open that one and send the address to a website.
+- [x] Failing tests: `theLinkHoldsOnlyTheAddress` (both), `anAddressCantAddASubjectOrAnotherPerson` (`?`, `&`, `,`, line breaks), `aStreetAddressIsOneSearch` (`#`, `&`, accents, several lines), `theMapLinkNeverOpensABrowser`, `itsOnlyForOneRecordWithAnAddress`, `nothingOpensUnlessDrewClicks`.
+- [x] If the app can't be opened, Roster says so. Commit.
 
 **End of Part 2:** all the tests, both builds. Drew tries it with a real email saved from their own email app, dropped on the Debug copy and then cancelled, so nothing real is saved there. Ask before pushing.
 

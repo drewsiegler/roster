@@ -766,7 +766,7 @@ Plan: `docs/plans/2026-12-20-m6-merge-import-obsidian.md`.
 Plan: `docs/plans/2026-12-21-m7-email-cards-and-polish.md`. This is the last milestone of v1.
 - [x] The small gaps: a CSV with no heading row, drafts of stances and follow-ups, a new issue from Set Stance, and a check that a folder is an Obsidian vault
 - [ ] Every action available from a menu
-- [ ] Logging an email from a file, and opening an address in the email app or Apple Maps
+- [x] Logging an email from a file, and opening an address in the email app or Apple Maps
 - [ ] vCard export of selected people, with the notes checkbox (this was M8)
 - [ ] Empty states, onboarding copy, app icon
 - [ ] VoiceOver pass, performance pass, Settings complete
