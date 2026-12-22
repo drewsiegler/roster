@@ -24,7 +24,7 @@ struct RecoveryKeyGrid: View {
                     hasCopied = true
                 }
                 Text(hasCopied
-                    ? "Copied. It's cleared from the clipboard after 90 seconds."
+                    ? "Copied. It’s cleared from the clipboard after 90 seconds."
                     : "The copy stays on this Mac.")
                     .font(.callout)
                     .foregroundStyle(.secondary)

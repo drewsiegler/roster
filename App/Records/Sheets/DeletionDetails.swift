@@ -8,7 +8,7 @@ extension DeletionSummary {
 
     /// What goes along, one line for each kind of thing.
     var lines: [String] {
-        [(links, "link", "links"), (stances, "stance", "stances"), (customValues, "custom value", "custom values"), (wikiLinks, "wiki link", "wiki links")]
+        [(links, "link", "links"), (stances, "stance", "stances"), (customValues, "value in your columns", "values in your columns"), (wikiLinks, "linked note", "linked notes")]
             .filter { $0.0 > 0 }
             .map { "\($0.formatted()) \($0 == 1 ? $1 : $2)" }
     }
@@ -24,7 +24,7 @@ struct DeletionDetails: View {
                 Text("This also deletes \(summary.lines.formatted(.list(type: .and))).")
             }
             if !summary.interactions.isEmpty {
-                Text("These interactions go too, because nobody else was in them:")
+                Text("These log entries go too, because nobody else was in them:")
                 ScrollView {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(Array(summary.interactions.enumerated()), id: \.offset) { _, interaction in

@@ -146,7 +146,7 @@ public final class VaultSession {
         } catch let error as DatabaseError where error.resultCode == .SQLITE_NOTADB {
             key.wipe()
             state = .recovery
-            Self.logger.notice("The key in the Keychain doesn't open the database.")
+            Self.logger.notice("The key in the Keychain doesn’t open the database.")
         } catch {
             key.wipe()
             throw error
@@ -204,7 +204,7 @@ public final class VaultSession {
             try database.close()
         } catch {
             // The connection is still released along with `database`.
-            Self.logger.error("The database didn't close cleanly.")
+            Self.logger.error("The database didn’t close cleanly.")
         }
     }
 
@@ -371,7 +371,7 @@ public final class VaultSession {
             keychainSaveFailed = false
         } catch {
             keychainSaveFailed = true
-            Self.logger.error("The Keychain didn't accept the key.")
+            Self.logger.error("The Keychain didn’t accept the key.")
         }
     }
 

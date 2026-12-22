@@ -73,9 +73,9 @@ extension RecordsModel {
     private static func complaint(_ error: any Error, _ kind: RecordKind) -> String {
         switch error as? FieldError {
         case .emptyName: "A column needs a name."
-        case .nameTaken: "\(kind.plural) already have a column with that name."
+        case .nameTaken: "\(kind.plural) already have a column with that name. Choose a different one."
         case .noChoices: "Add at least one choice."
-        case .choiceTaken: "Two choices have the same name."
+        case .choiceTaken: "Two choices have the same name. Change one of them."
         case .doesNotApply, .typeCannotChange: "That column has changed. Close this and try again."
         case .losesChoices, .notANumber, .notADate, .invalidValue, nil: Problem.saving
         }

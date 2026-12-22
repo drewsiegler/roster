@@ -283,7 +283,7 @@ Triggers keep it current. A helper table, `searchEntry`, gives each indexed item
 **Deleting.**
 - Archiving is the normal way to delete, and it can be undone.
 - "Delete forever" happens only from the Archive.
-- Its confirmation says what goes with the record: links, stances, custom values and wiki links.
+- Its confirmation says what goes with the record: links, stances, values in Drew's own columns and linked notes.
 - Interactions stay if they still have other participants. Interactions where this record is the only participant are listed in the confirmation and deleted with it.
 
 ### Seed data
@@ -421,7 +421,7 @@ This column is the spreadsheet.
   - Set Follow-up…, and Follow-up Done
   - Archive
 - **Status and dates** are also in the Records menu (Set Status…, Set Dates…), because macOS skips those controls in the detail column when Tab is pressed, unless Keyboard Navigation is on in System Settings.
-- **Empty state.** It teaches the three main shortcuts (⌘N, ⌘L, ⌘K).
+- **Empty lists.** Each one says what goes in it and how to add it. The first People list also has **New Person**, **Import CSV…** and **Import vCards…** buttons, and teaches the three main shortcuts (⌘N, ⌘L, ⌘K).
 
 ### Detail column (the selected record)
 - **Header:**
@@ -542,6 +542,9 @@ Only Drew starts a merge. Nothing is ever merged automatically, by an import or 
 | ⌘Z, ⇧⌘Z | Undo, redo |
 | ⇧⌘L | Lock |
 | ⌘, | Settings |
+
+### Welcome
+Three short points before **Continue**: everything is encrypted and Touch ID opens it, Roster can't go online, and the recovery key is the only spare. The next screen shows the key, and says where to keep it (a password manager, or paper somewhere safe) and where not to (only on this Mac, or in a photo or screenshot). "Restore from Backup…" is there too.
 
 ### Lock screen
 The app icon, an "Unlock with Touch ID" button that prompts automatically when the screen appears, and "Use Recovery Key…". If the database can't be opened, it says so and offers "Restore from Backup…".

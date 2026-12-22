@@ -65,7 +65,7 @@ final class ExportModel {
     var title: String {
         switch content {
         case .list: "Export This List as CSV"
-        case .cards: "Export Contact Cards"
+        case .cards: "Export vCards"
         case .everything: "Export Everything as JSON"
         }
     }

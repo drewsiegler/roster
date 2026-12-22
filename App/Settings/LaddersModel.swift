@@ -98,9 +98,9 @@ final class LaddersModel {
                 if let index = uses.firstIndex(where: { $0.level == level }) { uses[index].level.name = name }
                 onChange(nil)
             } catch LadderError.emptyName {
-                problem = "A level needs a name, so it didn't change."
+                problem = "A level needs a name, so it didn’t change."
             } catch LadderError.nameTaken {
-                problem = "Another level is already called that, so the name didn't change."
+                problem = "Another level is already called that, so the name didn’t change. Choose a different one."
             } catch {
                 problem = Self.complaint(error)
             }

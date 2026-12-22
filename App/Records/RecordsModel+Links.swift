@@ -130,14 +130,14 @@ extension LinkError {
     /// What to tell Drew.
     var complaint: String {
         switch self {
-        case .labelDoesNotFit: "That kind of link doesn't fit these records any more. Choose another one."
-        case .alreadyLinked: "These two already have a current link like this."
+        case .labelDoesNotFit: "That kind of link doesn’t fit these records anymore. Choose another one."
+        case .alreadyLinked: "These two already have a current link like this. Edit that one instead."
         case .invalidDate: "Type a date like \(TypedDate.text(.now, isDay: true))."
-        case .endsBeforeItStarts: "The end date is before the start date."
+        case .endsBeforeItStarts: "The end date is before the start date. Change one of them."
         case .emptyName: "Type a name."
         case .nameTaken: "Another link type already reads like that. Choose different words."
         case .sameFromBothSides: "Use different words for each side."
-        case .builtInType: "Roster needs this link type, so it can't be deleted. You can hide it."
+        case .builtInType: "Roster needs this link type, so it can’t be deleted. You can hide it."
         case .typeInUse: "Some links use this. Hide it instead, or remove its links first."
         }
     }

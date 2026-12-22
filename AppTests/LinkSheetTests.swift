@@ -206,13 +206,13 @@ struct LinkSheetTests {
         #expect(try vault.links.links(of: org).count == 3)
 
         let again = try await ask(people, in: .kind(.person), find: "tenants")
-        #expect(again.note == "They're all linked this way already." && !again.canLink)
+        #expect(again.note == "They’re all linked this way already." && !again.canLink)
         // Someone can have been a member before, too.
         again.draft.ended = TypedDate.text(Timestamp.date(fromDay: "2020-01-01")!, isDay: true)
         #expect(again.note == nil && again.canLink)
 
         let two = try await ask([people[0], people[1]], in: .kind(.person), find: "tenants")
-        #expect(two.note == "They're all linked this way already.")
+        #expect(two.note == "They’re all linked this way already.")
         let one = try await ask([people[0]], in: .kind(.person), find: "tenants")
         #expect(one.note == "These two are already linked this way." && !one.canLink)
     }

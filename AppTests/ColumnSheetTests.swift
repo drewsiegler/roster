@@ -104,7 +104,7 @@ struct ColumnSheetTests {
         try window.type("Email")
         try await pause()
         try window.press(.enter)
-        #expect(try await eventually { window.shows("People already have a column with that name.") })
+        #expect(try await eventually { window.shows("People already have a column with that name. Choose a different one.") })
         try window.press(.escape)
         #expect(try await eventually { window.window.attachedSheet == nil })
         #expect(names() == [])

@@ -126,7 +126,7 @@ struct JumpTests {
         try window.type("sample")
         try await Task.sleep(for: .milliseconds(50))
         try window.press(.optionReturn)
-        #expect(try await eventually { window.shows("A record can't be linked to itself.") })
+        #expect(try await eventually { window.shows("A record can’t be linked to itself. Choose another one.") })
         #expect(window.focus == "Name or email")
         try window.type(" p")
         #expect(try await eventually { !window.shows("itself") })

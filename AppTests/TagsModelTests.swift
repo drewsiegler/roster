@@ -78,7 +78,7 @@ struct TagsModelTests {
     @Test func renamingSaysWhenTheNameIsTaken() async throws {
         model.addTags("Housing, Transit", to: [first.id])
         let housing = try await use("Housing")
-        #expect(model.renameTag(housing.id, to: "transit") == "Another tag already has that name.")
+        #expect(model.renameTag(housing.id, to: "transit") == "Another tag already has that name. Choose a different one.")
         #expect(model.renameTag(housing.id, to: "Homes") == nil)
         #expect(try tags(first) == ["Homes", "Transit"])
         #expect(undo.undoMenuItemTitle == "Undo Rename Tag")

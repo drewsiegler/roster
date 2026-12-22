@@ -66,7 +66,7 @@ private struct LinkTypeList: View {
     private var explanation: String {
         if let problem = types.problem { return problem }
         guard let selected = types.selected, !selected.canDelete else {
-            return "A hidden type isn't offered for new links. Links that already use it stay."
+            return "A hidden type isn’t offered for new links. Links that already use it stay."
         }
         return (selected.type.isBuiltIn ? LinkError.builtInType : .typeInUse).complaint
     }

@@ -20,7 +20,7 @@ struct SecuritySettingsView: View {
             }
             Toggle(isOn: Binding(get: { model.settings.hidesFromScreenSharing }, set: model.setHidesFromScreenSharing)) {
                 Text("Hide Roster from screen sharing")
-                Text("Roster's windows are also blank in recordings and in your own screenshots.")
+                Text("Roster’s windows are also blank in recordings and in your own screenshots.")
             }
             LabeledContent("Recovery key") {
                 Button("Show Recovery Key…", action: reveal)
@@ -58,9 +58,9 @@ struct SecuritySettingsView: View {
             } catch KeyStoreError.canceled, VaultError.notUnlocked {
                 // Drew closed the prompt, or Roster locked.
             } catch KeyStoreError.notFound {
-                message = "The key isn't in the Keychain. Lock Roster and unlock it with your recovery key to put it back."
+                message = "The key isn’t in the Keychain. Lock Roster and unlock it with your recovery key to put it back."
             } catch {
-                message = "Roster couldn't read the key from the Keychain. Try again."
+                message = "Roster couldn’t read the key from the Keychain. Try again."
             }
         }
     }

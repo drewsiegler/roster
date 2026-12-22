@@ -88,10 +88,10 @@ What this plan makes likeliest to go wrong. Each has a test in the task that own
 
 **Produces:** `HeadingRow.isLikely(_ row: [String]) -> Bool`, false if any cell is a whole email, phone number, web address or day. `ImportModel.hasHeadings: Bool`, which splits the rows again and guesses again when it changes.
 
-- [ ] Failing tests: `aFirstRowWithAnEmailIsAPerson`, `aHeadingWithAYearInItIsStillAHeading` ("2024 Dues", "Phone 1"), `untickingItImportsTheFirstRowToo`, `tickingItAgainTakesItBack`, `oneRowWithNoHeadingsCanBeImported`.
-- [ ] Without headings, columns are called "Column 1", "Column 2" and so on, and Roster guesses from the values. The first column that's mostly words starts as Name.
-- [ ] The checkbox works from the keyboard and is in the tab order before the columns.
-- [ ] Tests pass. Commit.
+- [x] Failing tests: `aFirstRowWithAnEmailIsAPerson`, `aHeadingWithAYearInItIsStillAHeading` ("2024 Dues", "Phone 1"), `untickingItImportsTheFirstRowToo`, `tickingItAgainTakesItBack`, `oneRowWithNoHeadingsCanBeImported`.
+- [x] Without headings, columns are called "Column 1", "Column 2" and so on, and Roster guesses from the values. The first column that's mostly words starts as Name.
+- [x] The checkbox works from the keyboard and is in the tab order before the columns.
+- [x] Tests pass. Commit.
 
 ### Task 2: Drafts of a stance and a follow-up
 
@@ -99,10 +99,10 @@ What this plan makes likeliest to go wrong. Each has a test in the task that own
 
 **Produces:** `StanceDraft` and `FollowUpDraft`, both `Codable`, in the `draft` table under the kinds `stance` and `followUp`. No migration.
 
-- [ ] Failing tests: `lockingKeepsWhatWasTyped` for each sheet, `savingOrCancelingForgetsTheDraft`, `aDraftLeavesOutWhoeverWasDeleted`, `aDraftForADeletedIssueAsksForOne`, `anUntouchedSheetLeavesNoDraft`.
-- [ ] After unlocking, a draft is offered the same way as an unfinished log entry.
-- [ ] Exporting everything as JSON still leaves drafts out.
-- [ ] Tests pass. Commit.
+- [x] Failing tests: `lockingKeepsWhatWasTyped` for each sheet, `savingOrCancelingForgetsTheDraft`, `aDraftLeavesOutWhoeverWasDeleted`, `aDraftForADeletedIssueAsksForOne`, `anUntouchedSheetLeavesNoDraft`.
+- [x] After unlocking, a draft is offered the same way as an unfinished log entry.
+- [x] Exporting everything as JSON still leaves drafts out.
+- [x] Tests pass. Commit.
 
 ### Task 3: A new issue from Set Stance
 
@@ -110,8 +110,8 @@ What this plan makes likeliest to go wrong. Each has a test in the task that own
 
 **Produces:** a "New Issue…" choice at the end of the Issue pop-up, which shows a name field. `StanceRepository.set(_:on: .new(name:), for:)` makes the issue and the stances in one transaction and returns one change.
 
-- [ ] Failing tests: `aNewIssueIsMadeWithTheStance`, `undoTakesBackBoth`, `aNameThatsTakenUsesThatIssue`, `aBlankNameCantBeSet`, `withNoIssuesItStartsOnNewIssue`.
-- [ ] Tests pass. Commit.
+- [x] Failing tests: `aNewIssueIsMadeWithTheStance`, `undoTakesBackBoth`, `aNameThatsTakenUsesThatIssue`, `aBlankNameCantBeSet`, `withNoIssuesItStartsOnNewIssue`.
+- [x] Tests pass. Commit.
 
 ### Task 4: Every action in a menu
 
@@ -119,9 +119,9 @@ What this plan makes likeliest to go wrong. Each has a test in the task that own
 
 **Produces:** **View → Sort…** and **File → Back Up Now**.
 
-- [ ] Failing tests: `sortingFromTheMenuMatchesTheHeading`, `aColumnDeletedWhileSortingIsOpenIsLeftOut`, `backUpNowMakesABackup`, `everyRightClickActionIsInAMenu` (compares the right-click menus with the menu bar).
-- [ ] After Back Up Now, Roster says when the backup was made, or why it couldn't be.
-- [ ] Tests pass. Commit.
+- [x] Failing tests: `sortingFromTheMenuMatchesTheHeading`, `aColumnDeletedWhileSortingIsOpenIsLeftOut`, `backUpNowMakesABackup`, `everyRightClickActionIsInAMenu` (compares the right-click menus with the menu bar).
+- [x] After Back Up Now, Roster says when the backup was made, or why it couldn't be.
+- [x] Tests pass. Commit.
 
 ### Task 5: Is it a vault?
 
@@ -129,9 +129,9 @@ What this plan makes likeliest to go wrong. Each has a test in the task that own
 
 **Produces:** `WikiFolder.isVault(_ folder: URL) -> Bool`, which only checks that `.obsidian` is there and reads nothing in it.
 
-- [ ] Failing tests: `aFolderThatIsntAVaultAsksFirst`, `drewCanUseItAnyway`, `aVaultAsksNothing`.
-- [ ] A test that `#`, `?`, `&` and `%` in a note's name are all encoded in the `obsidian://` link. Drew's steps open one with a `#`, since only Obsidian can show whether it copes. (It doesn't: it cuts the name at the `#`, in every kind of link. Roster now says so instead of opening it.)
-- [ ] Tests pass. Commit.
+- [x] Failing tests: `aFolderThatIsntAVaultAsksFirst`, `drewCanUseItAnyway`, `aVaultAsksNothing`.
+- [x] A test that `#`, `?`, `&` and `%` in a note's name are all encoded in the `obsidian://` link. Drew's steps open one with a `#`, since only Obsidian can show whether it copes. (It doesn't: it cuts the name at the `#`, in every kind of link. Roster now says so instead of opening it.)
+- [x] Tests pass. Commit.
 
 **End of Part 1:** all the tests, both builds, then Drew tries it. Ask before pushing.
 
@@ -220,15 +220,15 @@ What this plan makes likeliest to go wrong. Each has a test in the task that own
 
 ### Task 13: The welcome and the empty lists
 
-- [ ] **Welcome:** three short points before Continue: it's encrypted on this Mac, there's no network, and the recovery key is the only spare key. Where to keep the key, and where not to: not on this Mac only, and not in a photo.
-- [ ] **The first empty People list** offers **New Person**, **Import CSV…** and **Import vCards…**, and teaches ⌘N, ⌘L and ⌘K.
-- [ ] **Other empty lists** each say what goes there and how to add one. The Archive and tags have no words under their titles today.
-- [ ] Failing tests for each, by what the screen shows. Draw them light and dark, and look. Commit.
+- [x] **Welcome:** three short points before Continue: it's encrypted on this Mac, there's no network, and the recovery key is the only spare key. Where to keep the key, and where not to: not on this Mac only, and not in a photo.
+- [x] **The first empty People list** offers **New Person**, **Import CSV…** and **Import vCards…**, and teaches ⌘N, ⌘L and ⌘K.
+- [x] **Other empty lists** each say what goes there and how to add one. The Archive and tags have no words under their titles today.
+- [x] Failing tests for each, by what the screen shows. Draw them light and dark, and look. Commit.
 
 ### Task 14: The words
 
-- [ ] Read every line Roster shows, in one list. Make the apostrophes curly, use one name for each thing, and make sure each error says what to do next.
-- [ ] A test that no line shown has a straight apostrophe. Commit.
+- [x] Read every line Roster shows, in one list. Make the apostrophes curly, use one name for each thing, and make sure each error says what to do next.
+- [x] A test that no line shown has a straight apostrophe. Commit.
 
 **End of Part 4:** all the tests, both builds, then Drew tries it. Ask before pushing.
 

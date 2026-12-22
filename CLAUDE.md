@@ -56,7 +56,6 @@ These rules protect real people's information. Don't trade them for convenience.
 ```
 project.yml              XcodeGen spec: targets, configs, entitlements, signing
 App/                     macOS app target: SwiftUI views, lock/onboarding UI, AppKit glue
-App/Icons/               The two icons, one per build. Open them in Icon Composer (inside Xcode)
   Records/               The main window. RecordsModel holds what it shows, and what's typed but not saved
     Table/               The AppKit table: RecordTableController and its extensions
     Columns/             Making and editing Drew's own columns, and editors for their values
@@ -71,6 +70,7 @@ App/Icons/               The two icons, one per build. Open them in Icon Compose
     Detail/              The selected record
     RecordsModel+Email, EmailFile, +OutsideLinks    Logging a dropped email, and opening an address in the email app or Maps
     Sheets/              Questions the window asks (RecordsModel.Sheet)
+  Icons/                 The app icon, one for each build. Icon Composer (inside Xcode) opens them
   Settings/              The Settings window, one file for each tab
   Vault/                 Welcome, lock, recovery and restore screens
   Support/               Locking, screen-share protection, undo, typing and text menu helpers, and where the Obsidian vault is (WikiVault)
@@ -147,7 +147,7 @@ How they work:
 - **Tests.** Every repository method gets a test, and every bug fix starts with a failing test. The encryption tests from M0 stay in the suite permanently.
 - **Code style.** Keep files small, with one main type per file. Prefer plain structs and functions, and use a protocol only where a test double needs one.
 - **macOS behavior.** Use standard controls, menus and keyboard behavior. Every UI action has a menu item, and the frequent ones use the shortcuts in SPEC §5.
-- **UI copy.** Keep it plain and short. An error says what happened and what to do next.
+- **UI copy.** Keep it plain and short. An error says what happened and what to do next. Apostrophes are curly (`WordingTests` checks). Use one name for each thing: "data file", "log entry", "linked note", "your columns".
 
 ## Workflow
 

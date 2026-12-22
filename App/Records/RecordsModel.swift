@@ -775,7 +775,7 @@ final class RecordsModel {
             do {
                 return try tagRepository.rename(id, to: name)
             } catch TagError.nameTaken {
-                complaint = "Another tag already has that name."
+                complaint = "Another tag already has that name. Choose a different one."
             } catch TagError.emptyName {
                 complaint = "A tag needs a name."
             }
@@ -975,8 +975,8 @@ final class RecordsModel {
     // MARK: Helpers
 
     enum Problem {
-        static let saving = "Roster couldn't save that change. Check that your Mac has free space, then try again."
-        static let reading = "Roster couldn't read your records. Lock Roster, then unlock it and try again. If this keeps happening, restore a backup in Roster → Settings → Backups."
+        static let saving = "Roster couldn’t save that change. Check that your Mac has free space, then try again."
+        static let reading = "Roster couldn’t read your records. Lock Roster, then unlock it and try again. If this keeps happening, restore a backup in Roster → Settings → Backups."
     }
 
     func attempt(_ message: String, _ work: () throws -> Void) {

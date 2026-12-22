@@ -96,8 +96,8 @@ extension RecordsModel {
 }
 
 extension RecordsModel.Problem {
-    static let obsidian = "Roster couldn't open that note. Check that Obsidian is installed, then try again."
-    static let numberSign = "Obsidian can't open a note from another app if there's a # in its name or its folder's name. Take the # out in Obsidian, then come back and choose Relink…."
-    static let vault = "Roster can't find your Obsidian vault. If it's on another drive, connect it. If you moved it, choose it again in Roster → Settings → Obsidian."
-    static let noVault = "Roster doesn't know where your Obsidian vault is. Choose it in Roster → Settings → Obsidian."
+    static let obsidian = "Roster couldn’t open that note. Check that Obsidian is installed, then try again."
+    static let numberSign = "Obsidian can’t open a note from another app if there’s a # in its name or its folder’s name. Take the # out in Obsidian, then come back and choose Relink…."
+    static let vault = "Roster can’t find your Obsidian vault. If it’s on another drive, connect it. If you moved it, choose it again in Roster → Settings → Obsidian."
+    static let noVault = "Roster doesn’t know where your Obsidian vault is. Choose it in Roster → Settings → Obsidian."
 }

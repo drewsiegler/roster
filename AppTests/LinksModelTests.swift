@@ -63,7 +63,7 @@ struct LinksModelTests {
         }
         #expect(problem { $0.started = "someday" }?.hasPrefix("Type a date like ") == true)
         let backwards = LinkDraft(LinkDetails(startedOn: "2026-02-01", endedOn: "2026-01-31"))
-        #expect(problem { $0 = backwards } == "The end date is before the start date.")
+        #expect(problem { $0 = backwards } == "The end date is before the start date. Change one of them.")
         #expect(records.links == [link])
         #expect(problem { $0.role = "co-chair" } == nil)
         #expect(records.links.first?.details.role == "co-chair")
@@ -75,7 +75,7 @@ struct LinksModelTests {
         try vault.link([person], .memberOf, org)
         #expect(try await eventually { records.links.count == 2 })
         let past = try #require(records.links.first { !$0.details.isCurrent })
-        #expect(records.updateLink(past.id, to: LinkDraft()) == "These two already have a current link like this.")
+        #expect(records.updateLink(past.id, to: LinkDraft()) == "These two already have a current link like this. Edit that one instead.")
     }
 
     /// Dates are shown the way Drew types them, so opening the sheet and saving changes nothing.

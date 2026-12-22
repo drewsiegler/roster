@@ -16,7 +16,7 @@ struct RecoveryEntryView: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Enter your recovery key").font(.title2.bold())
             Text(onCancel == nil
-                ? "Roster's key isn't in this Mac's Keychain. Your recovery key opens your records and puts the key back."
+                ? "Roster’s key isn’t in this Mac’s Keychain. Your recovery key opens your records and puts the key back."
                 : "Your recovery key is the one you saved when you set up Roster.")
                 .foregroundStyle(.secondary)
             TextField("Recovery key", text: $text, prompt: Text("14 groups of 4 characters"), axis: .vertical)
@@ -62,17 +62,17 @@ struct RecoveryEntryView: View {
     static func message(for error: any Error) -> String {
         switch error {
         case RecoveryKey.ParseError.wrongLength:
-            "That isn't the whole key. It has 14 groups of 4 characters."
+            "That isn’t the whole key. It has 14 groups of 4 characters."
         case RecoveryKey.ParseError.invalidCharacter:
-            "That has a character recovery keys don't use. Check it and try again."
+            "That has a character recovery keys don’t use. Check it and try again."
         case RecoveryKey.ParseError.checksumMismatch:
-            "There's a typo somewhere. Check it against the key you saved."
+            "There’s a typo somewhere. Check it against the key you saved."
         case VaultError.databaseDamaged:
             "Roster’s data file is damaged. Your backups are separate, so you can restore one."
         case VaultError.wrongRecoveryKey:
-            "That's a recovery key, but not the one for these records. Look for another saved key."
+            "That’s a recovery key, but not the one for these records. Look for another saved key."
         default:
-            "Roster couldn't open your records. Quit Roster and try again."
+            "Roster couldn’t open your records. Quit Roster and try again."
         }
     }
 }

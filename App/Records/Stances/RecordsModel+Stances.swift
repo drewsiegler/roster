@@ -94,7 +94,7 @@ extension StanceError {
         switch self {
         case .inTheFuture: "That day hasn’t come yet. A stance can’t be dated after today."
         case .invalidDate: "Type a date like \(TypedDate.text(.now, isDay: true))."
-        case .wrongKind: "Only people and orgs can have a stance."
+        case .wrongKind: "Only people and orgs can have a stance. Select one of those first."
         case .gone: "That issue was deleted. Choose another one."
         case .emptyName: "Type a name for the new issue."
         case .inTheArchive: "An issue with that name is in the Archive. Restore it first, or use another name."

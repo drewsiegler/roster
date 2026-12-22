@@ -197,7 +197,7 @@ struct LinkTypeSettingsTests {
         #expect(try await eventually { window.shows("Hide it instead, or remove its links first.") })
         #expect(!window.isEnabled("Delete") && window.isEnabled("Rename…"))
         types.selection = BuiltInLinkType.memberOf.id
-        #expect(try await eventually { window.shows("so it can't be deleted") })
+        #expect(try await eventually { window.shows("so it can’t be deleted") })
         #expect(!window.isEnabled("Delete"))
         // The Delete key does nothing either.
         types.deleteSelected()

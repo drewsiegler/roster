@@ -282,7 +282,7 @@ struct LogSheetTests {
 
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: .now)!
         empty.when = TypedDate.text(tomorrow, isDay: false)
-        #expect(!records.save(empty) && empty.complaint == "That hasn't happened yet. Log it afterward, or set a follow-up.")
+        #expect(!records.save(empty) && empty.complaint == "That hasn’t happened yet. Log it afterward, or set a follow-up.")
         for nonsense in ["", "yesterday", "13/45/2026 1:00 PM"] {
             empty.when = nonsense
             #expect(!records.save(empty) && empty.complaint?.hasPrefix("Type when it was, like ") == true)

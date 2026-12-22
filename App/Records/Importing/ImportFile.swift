@@ -40,7 +40,7 @@ enum ImportFile {
         guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return .failure(unopened) }
         do {
             let rows = try DelimitedText.rows(in: data)
-            guard rows.count > 1 || !HeadingRow.isLikely(rows[0]) else { return .failure(Problem(message: "That file has headings but no rows under them.")) }
+            guard rows.count > 1 || !HeadingRow.isLikely(rows[0]) else { return .failure(Problem(message: "That file has headings but no rows under them. Check that it’s the right file.")) }
             return .success(rows)
         } catch {
             return .failure(problem(error, url))
@@ -50,7 +50,7 @@ enum ImportFile {
     private static func problem(_ error: DelimitedText.ReadError, _ url: URL) -> Problem {
         switch error {
         case .empty:
-            Problem(message: "That file is empty. Choose a spreadsheet with a row of headings and rows under them.")
+            Problem(message: "That file is empty. Choose a spreadsheet with rows in it.")
         case .notText:
             Problem(message: "That file isn’t a spreadsheet saved as CSV. Save it as CSV in a spreadsheet app, then import it again.")
         case .isSpreadsheetFile:

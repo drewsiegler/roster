@@ -102,7 +102,7 @@ struct LadderSettingsTests {
         try window.type("leader")
         try await Task.sleep(for: .milliseconds(50))
         try window.press(.enter)
-        #expect(try await eventually { window.shows("Another level is already called that, so the name didn't change.") })
+        #expect(try await eventually { window.shows("Another level is already called that, so the name didn’t change. Choose a different one.") })
         #expect(ladders.text(try use("Core").level) == "Core")
         // The next thing that works clears it.
         ladders.type("Organizer", for: try use("Core").level)
@@ -110,7 +110,7 @@ struct LadderSettingsTests {
         #expect(try await eventually { !window.shows("Another level is already called that") })
         ladders.type("  ", for: try use("Leader").level)
         ladders.saveNames()
-        #expect(try await eventually { window.shows("A level needs a name, so it didn't change.") })
+        #expect(try await eventually { window.shows("A level needs a name, so it didn’t change.") })
         #expect(records.levels[.person]?.map(\.name).suffix(2) == ["Leader", "Organizer"])
         window.close()
     }

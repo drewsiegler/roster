@@ -66,7 +66,7 @@ struct ColumnTests {
         draft.name = "email"
         #expect(draft.complaint == nil)
         #expect(!records.save(draft))
-        #expect(draft.complaint == "People already have a column with that name.")
+        #expect(draft.complaint == "People already have a column with that name. Choose a different one.")
         draft.name = "Color"
         draft.type = .choice
         #expect(draft.choices.count == 1)
@@ -76,7 +76,7 @@ struct ColumnTests {
         draft.addChoice()
         draft.choices[1].name = "RED"
         #expect(!records.save(draft))
-        #expect(draft.complaint == "Two choices have the same name.")
+        #expect(draft.complaint == "Two choices have the same name. Change one of them.")
         draft.choices[1].name = ""
         #expect(records.save(draft))
         #expect(records.fields(of: .person).map(\.choices.count) == [1])

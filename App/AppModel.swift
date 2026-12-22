@@ -201,7 +201,7 @@ final class AppModel {
             try vault.startOver()
             Self.logger.notice("Started over.")
         } catch {
-            Self.logger.error("Couldn't start over.")
+            Self.logger.error("Couldn’t start over.")
         }
     }
     #endif

@@ -72,7 +72,7 @@ struct LockScreenView: View {
         // Drew closed the prompt. The button is still there.
         case KeyStoreError.canceled: (nil, false)
         case VaultError.databaseDamaged: (RecoveryEntryView.message(for: error), true)
-        default: ("Roster couldn't unlock. Try again, or use your recovery key.", !(error is KeyStoreError))
+        default: ("Roster couldn’t unlock. Try again, or use your recovery key.", !(error is KeyStoreError))
         }
     }
 }

@@ -26,7 +26,7 @@ struct WikiSection: View {
                 }
             }
             if !records.linkedNotes.isEmpty, records.missingNotes == nil, !records.isCheckingNotes {
-                Text(records.wiki?.isChosen == true ? "Roster can’t find your vault right now." : "Choose your vault in Settings → Obsidian to open these.")
+                Text(records.wiki?.isChosen == true ? "Roster can’t find your vault right now." : "Choose your vault in Roster → Settings → Obsidian to open these.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

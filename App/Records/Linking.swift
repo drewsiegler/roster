@@ -124,7 +124,7 @@ final class Linking {
     var note: String? {
         guard target != nil else { return nil }
         if labels.isEmpty { return "No link type fits these records. Add one in Roster → Settings → Link Types." }
-        if isAllLinked { return linkable == 1 ? "These two are already linked this way." : "They're all linked this way already." }
+        if isAllLinked { return linkable == 1 ? "These two are already linked this way." : "They’re all linked this way already." }
         guard alreadyLinked > 0, !draft.isOver else { return nil }
         let count = "\(alreadyLinked.formatted()) of these \(linkable.formatted())"
         return alreadyLinked == 1

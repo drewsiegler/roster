@@ -175,7 +175,7 @@ final class ImportModel {
             return
         }
         guard !preview.rows.isEmpty else {
-            complaint = isCards ? "None of the cards has a name or an email." : "None of the rows has a name or an email. Choose which column has the names."
+            complaint = isCards ? "None of the cards has a name or an email, so there’s nothing to import. Choose a different file." : "None of the rows has a name or an email. Choose which column has the names."
             return
         }
         self.preview = preview
@@ -234,7 +234,7 @@ final class ImportModel {
         var parts = ["\(preview.rows.count.formatted()) \(noun)."]
         if preview.lookalikes > 0 {
             let (verb, pronoun) = preview.lookalikes == 1 ? ("looks", "it’s") : ("look", "they’re")
-            parts.append("\(preview.lookalikes.formatted()) \(verb) like someone in Roster or earlier in the \(file), and \(pronoun) listed first. Nothing is merged: you can merge them afterwards.")
+            parts.append("\(preview.lookalikes.formatted()) \(verb) like someone in Roster or earlier in the \(file), and \(pronoun) listed first. Nothing is merged: you can merge them afterward.")
         }
         if preview.skipped > 0 { parts.append("\(preview.skipped.formatted()) with no name or email \(preview.skipped == 1 ? "is" : "are") left out.") }
         if preview.unfitting > 0 {

@@ -7,7 +7,7 @@ struct CardsStartView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Import Contact Cards").font(.headline)
+            Text("Import vCards").font(.headline)
             Text(model.cardsText).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let first = model.orgLabels.first {
                 HStack {

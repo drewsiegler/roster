@@ -160,7 +160,7 @@ struct ImportSheetTests {
         ("empty.csv", Data(), "That file is empty."),
         ("photo.csv", Data([0x89, 0x50, 0x4E, 0x47, 0, 0]), "That file isn’t a spreadsheet saved as CSV."),
         ("quote.csv", Data("Name\n\"Jordan\nLee".utf8), "A quote that opens on line 2 never closes"),
-        ("headings.csv", Data("Name,Email\n".utf8), "That file has headings but no rows under them."),
+        ("headings.csv", Data("Name,Email\n".utf8), "That file has headings but no rows under them. Check that it’s the right file."),
     ] as [(String, Data, String)])
     func aFileThatCantBeImportedSaysWhatToDo(_ name: String, _ data: Data, _ message: String) async throws {
         await records.startImport([try file(name, data)])
@@ -315,7 +315,7 @@ struct ImportSheetTests {
         await save(model)
         #expect(model.added == 2 && model.addedLookalikes == 1)
         records.findDuplicates(after: model)
-        guard case .duplicates(let list) = records.sheet else { return #expect(Bool(false), "Find Duplicates didn't open") }
+        guard case .duplicates(let list) = records.sheet else { return #expect(Bool(false), "Find Duplicates didn’t open") }
         #expect(list.kind == .org && list.groups.count == 1)
     }
 
@@ -505,7 +505,7 @@ struct ImportSheetTests {
         await save(model)
         #expect(model.addedLookalikes == 1)
         records.findDuplicates(after: model)
-        guard case .duplicates(let list) = records.sheet else { return #expect(Bool(false), "Find Duplicates didn't open") }
+        guard case .duplicates(let list) = records.sheet else { return #expect(Bool(false), "Find Duplicates didn’t open") }
         #expect(list.kind == .person && list.groups.count == 1)
     }
 
@@ -518,7 +518,7 @@ struct ImportSheetTests {
         await save(model)
         #expect(model.addedLookalikes == 1)
         records.findDuplicates(after: model)
-        guard case .duplicates(let list) = records.sheet else { return #expect(Bool(false), "Find Duplicates didn't open") }
+        guard case .duplicates(let list) = records.sheet else { return #expect(Bool(false), "Find Duplicates didn’t open") }
         #expect(list.kind == .org && list.groups.count == 1)
     }
 
@@ -536,7 +536,7 @@ struct ImportSheetTests {
         let window = TestWindow(Host(records: records))
         defer { window.close() }
         await records.startImport([try file("people.vcf", Self.cards)])
-        #expect(try await eventually { window.shows("Import Contact Cards") })
+        #expect(try await eventually { window.shows("Import vCards") })
         #expect(window.shows("Roster imports names, companies, a job title, emails, phones, websites, addresses, notes, and groups as tags."))
         #expect(window.shows("Everything else is left out, like photos, birthdays, nicknames, departments, social media, related people, and labels like “mobile” or “work”."))
     }
@@ -545,7 +545,7 @@ struct ImportSheetTests {
         let window = TestWindow(Host(records: records))
         defer { window.close() }
         await records.startImport([try file("people.vcf", Self.cards)])
-        #expect(try await eventually { window.shows("Import Contact Cards") && window.isEnabled("Next") })
+        #expect(try await eventually { window.shows("Import vCards") && window.isEnabled("Next") })
         try await settle()
         try window.press(.enter)
         #expect(try await eventually { window.shows("Check the Cards") && window.isEnabled("Import 3 Cards") })

@@ -226,7 +226,7 @@ struct CardExportTests {
         #expect(try await shows(.kind(.person), 3))
         records.selection = [made.ada]
         records.askToExportCards()
-        #expect(try await eventually { window.shows("Export Contact Cards") && window.isEnabled("Export…") })
+        #expect(try await eventually { window.shows("Export vCards") && window.isEnabled("Export…") })
         #expect(window.shows("The file isn’t encrypted.") && window.shows("Include notes"))
         #expect(!window.shows("Notes can be private."))
         try await Task.sleep(for: .milliseconds(150))

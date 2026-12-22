@@ -50,7 +50,7 @@ struct JumpView: View {
     private func link(_ choice: RecordSearch.Choice) {
         guard canLink, case .record(let match) = choice else { return }
         if records.targets.map(\.id) == [match.id] {
-            complaint = "A record can't be linked to itself."
+            complaint = "A record can’t be linked to itself. Choose another one."
         } else {
             records.askToLink(to: match)
         }

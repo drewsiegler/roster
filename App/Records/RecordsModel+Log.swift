@@ -99,10 +99,10 @@ extension LogError {
     var complaint: String {
         switch self {
         case .noParticipants: "Add who was there."
-        case .inTheFuture: "That hasn't happened yet. Log it afterward, or set a follow-up."
+        case .inTheFuture: "That hasn’t happened yet. Log it afterward, or set a follow-up."
         case .invalidDate: "Type when it was, like \(TypedDate.text(.now, isDay: false))."
         case .emptyName: "Everyone new needs a name."
-        case .gone: "This entry was deleted, so it can't be changed."
+        case .gone: "This entry was deleted, so it can’t be changed. Close this, and log it again if you need it."
         }
     }
 }

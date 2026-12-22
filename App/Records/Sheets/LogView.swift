@@ -149,7 +149,7 @@ struct LogView: View {
         HStack {
             Text("⌘Return saves.").font(.caption).foregroundStyle(.secondary)
             Spacer()
-            Button(logging.isAboutFollowUp ? "Don't Log" : "Cancel", role: .cancel, action: cancel).keyboardShortcut(.cancelAction)
+            Button(logging.isAboutFollowUp ? "Don’t Log" : "Cancel", role: .cancel, action: cancel).keyboardShortcut(.cancelAction)
             Button(logging.editing == nil ? "Log" : "Save") { if records.save(logging) { dismiss() } }
                 .keyboardShortcut(.return, modifiers: .command)
                 .buttonStyle(.borderedProminent)
