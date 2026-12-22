@@ -33,7 +33,7 @@ struct RestoreView: View {
     @ViewBuilder private var keyEntry: some View {
         Text("Enter this backup’s recovery key").font(.headline)
         Text("It’s the recovery key you saved for the copy of Roster that made this backup.").foregroundStyle(.secondary)
-        TextField("Recovery key", text: $recoveryKey, prompt: Text("14 groups of 4 characters"), axis: .vertical)
+        NamedTextField("Recovery key", text: $recoveryKey, prompt: Text("14 groups of 4 characters"), axis: .vertical)
             .font(.body.monospaced())
             .lineLimit(2...4)
             .textFieldStyle(.roundedBorder)

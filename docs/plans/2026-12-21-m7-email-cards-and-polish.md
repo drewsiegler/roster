@@ -238,9 +238,9 @@ What this plan makes likeliest to go wrong. Each has a test in the task that own
 
 ### Task 15: VoiceOver
 
-- [ ] A probe that lists what VoiceOver would say on every screen and sheet, in order.
-- [ ] Failing test: `everyControlHasAName`, over every sheet, Settings tab and main screen. Fix what it finds.
-- [ ] Table rows, stance dots, engagement levels and badges say in words what they show in color.
+- [x] A probe that lists what VoiceOver would say on every screen and sheet, in order.
+- [x] Failing test: `everyControlHasAName`, over every sheet, Settings tab and main screen. Fix what it finds.
+- [x] Table rows, stance dots, engagement levels and badges say in words what they show in color.
 - [ ] **Drew listens for five minutes,** with steps. Only listening shows whether it makes sense. Commit.
 
 ### Task 16: Other display settings

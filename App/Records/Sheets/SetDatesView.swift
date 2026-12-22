@@ -48,7 +48,7 @@ struct SetDatesView: View {
     private func row(_ title: String, _ text: Binding<String>) -> some View {
         GridRow {
             Text(title)
-            TextField(title, text: text, prompt: Text("Like \(TypedDate.text(DateRow.nextHour, isDay: record.hasDaysOnly))"))
+            NamedTextField(title, text: text, prompt: Text("Like \(TypedDate.text(DateRow.nextHour, isDay: record.hasDaysOnly))"))
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)
                 .autocorrectionDisabled()

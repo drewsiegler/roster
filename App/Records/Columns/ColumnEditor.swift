@@ -30,7 +30,7 @@ struct ColumnEditor: View {
             Grid(alignment: .leadingFirstTextBaseline, verticalSpacing: 8) {
                 GridRow {
                     Text("Name")
-                    TextField("Name", text: $draft.name, prompt: Text("Like Neighborhood"))
+                    NamedTextField("Name", text: $draft.name, prompt: Text("Like Neighborhood"))
                         .labelsHidden()
                         .textFieldStyle(.roundedBorder)
                         .focused($cursor, equals: .name)
@@ -74,7 +74,7 @@ struct ColumnEditor: View {
                 ScrollView {
                     VStack(spacing: 5) {
                         ForEach($draft.choices) { $choice in
-                            TextField("Choice", text: $choice.name, prompt: Text("Like Downtown"))
+                            NamedTextField("Choice", text: $choice.name, prompt: Text("Like Downtown"))
                                 .labelsHidden()
                                 .textFieldStyle(.roundedBorder)
                                 .focused($cursor, equals: .choice(choice.id))

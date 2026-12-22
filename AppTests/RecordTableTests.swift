@@ -33,6 +33,29 @@ struct RecordTableTests {
         return (controller.table.view(atColumn: column, row: row, makeIfNecessary: true) as? NSTableCellView)?.textField?.stringValue
     }
 
+    /// In the Archive every row would have one.
+    @Test func onlyArchivedRowsAmongOthersHaveTheMark() throws {
+        let ids = try ["Active", "Archived"].map { try vault.records.create(.person, name: $0).id }
+        _ = try vault.records.archive([ids[1]])
+        func marks(_ column: String) throws -> [Bool] {
+            let index = controller.table.column(withIdentifier: .init(column))
+            return try (0..<controller.table.numberOfRows).map {
+                try #require(controller.table.view(atColumn: index, row: $0, makeIfNecessary: true) as? RecordCellView).isMarkedArchived
+            }
+        }
+        let layout = RecordsModel.Section.kind(.person).layout(saved: nil).columns
+        controller.update(.init(rows: try vault.records.rows(RecordQuery(kind: .person, scope: .includingArchived)), section: .kind(.person), columns: layout, selection: []))
+        #expect(try marks("name") == [false, true])
+        #expect(try marks("email") == [false, false])
+        // The same views are used again for other rows.
+        _ = try vault.records.restore([ids[1]])
+        _ = try vault.records.archive([ids[0]])
+        controller.update(.init(rows: try vault.records.rows(RecordQuery(kind: .person, scope: .includingArchived)), section: .kind(.person), columns: layout, selection: []))
+        #expect(try marks("name") == [true, false])
+        try show(.archive)
+        #expect(try marks("name") == [false])
+    }
+
     @Test func showsTheRecords() throws {
         for name in ["Beta", "Alpha"] { _ = try vault.records.create(.person, name: name) }
         try show()

@@ -37,7 +37,7 @@ struct FilterBar: View {
     private var searchField: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-            TextField("Search", text: $records.searchText)
+            NamedTextField("Search", text: $records.searchText)
                 .textFieldStyle(.plain)
                 .focused($isSearching)
                 .autocorrectionDisabled()

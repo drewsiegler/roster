@@ -12,7 +12,7 @@ struct EngagementChip: View {
             .padding(.vertical, 3)
             .foregroundStyle(color)
             .background(color.opacity(0.15), in: .capsule)
-            .accessibilityLabel("Engagement: \(level.name)")
+            .accessibilityLabel("Engagement: \(level.name)" + (level.isAdversarial ? ", adversarial" : ""))
     }
 
     private var color: Color { level.isAdversarial ? .red : .blue }

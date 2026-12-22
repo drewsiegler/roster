@@ -78,7 +78,7 @@ private struct LadderEditor: View {
 
     private func row(_ use: LevelUse) -> some View {
         HStack(spacing: 6) {
-            TextField(
+            NamedTextField(
                 use.level.name, text: Binding { ladders.text(use.level) } set: { ladders.type($0, for: use.level) },
                 prompt: Text(use.level.name))
                 .labelsHidden()

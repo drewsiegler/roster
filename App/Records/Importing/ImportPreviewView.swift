@@ -37,7 +37,7 @@ struct ImportPreviewView: View {
                 Button("Skip All That Look Alike") { model.skipLookalikes() }.disabled(model.preview.lookalikes == 0)
                 Spacer()
                 Text("Tag everyone:")
-                TextField("Tag everyone", text: $model.tag, prompt: Text("Optional"))
+                NamedTextField("Tag everyone", text: $model.tag, prompt: Text("Optional"))
                     .labelsHidden()
                     .frame(width: 160)
                     .autocorrectionDisabled()

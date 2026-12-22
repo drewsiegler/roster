@@ -174,7 +174,7 @@ struct EmailLogTests {
         try add("Jordan Example", "jordan@example.org")
         let window = TestWindow(Host(records: records))
         let logging = try await drop(Self.zoning)
-        #expect(try await eventually { window.isEnabled("Add Test Sam") && window.focus?.hasPrefix("Like “Coffee") == true }, "\(window.texts)")
+        #expect(try await eventually { window.isEnabled("Add Test Sam") && window.focus == "Summary" }, "\(window.texts)")
         try window.click("Add Test Sam")
         #expect(try await eventually { logging.chips.map(\.name) == ["Jordan Example", "Test Sam"] && !window.isEnabled("Add Test Sam") })
         // Summary, type, when, with, and then the first Add.

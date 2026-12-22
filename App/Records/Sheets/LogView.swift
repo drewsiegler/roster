@@ -55,7 +55,7 @@ struct LogView: View {
         Grid(alignment: .leadingFirstTextBaseline, verticalSpacing: 10) {
             GridRow {
                 Text("Summary")
-                TextField("Summary", text: $logging.summary, prompt: Text("Like “Coffee about the rent campaign”"))
+                NamedTextField("Summary", text: $logging.summary, prompt: Text("Like “Coffee about the rent campaign”"))
                     .labelsHidden()
                     .textFieldStyle(.roundedBorder)
                     .focused($isSummaryFocused)
@@ -72,7 +72,7 @@ struct LogView: View {
                         }
                     Spacer()
                     Text("When").accessibilityHidden(true)
-                    TextField("When", text: $logging.when, prompt: Text(TypedDate.text(.now, isDay: false)))
+                    NamedTextField("When", text: $logging.when, prompt: Text(TypedDate.text(.now, isDay: false)))
                         .labelsHidden()
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 170)

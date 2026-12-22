@@ -84,7 +84,7 @@ struct SetStanceView: View {
     }
 
     private func field(_ title: String, _ text: Binding<String>, _ prompt: String) -> some View {
-        TextField(title, text: text, prompt: Text(prompt)).labelsHidden().textFieldStyle(.roundedBorder)
+        NamedTextField(title, text: text, prompt: Text(prompt)).labelsHidden().textFieldStyle(.roundedBorder)
     }
 
     private func set() {

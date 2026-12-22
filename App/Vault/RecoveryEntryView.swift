@@ -19,7 +19,7 @@ struct RecoveryEntryView: View {
                 ? "Roster’s key isn’t in this Mac’s Keychain. Your recovery key opens your records and puts the key back."
                 : "Your recovery key is the one you saved when you set up Roster.")
                 .foregroundStyle(.secondary)
-            TextField("Recovery key", text: $text, prompt: Text("14 groups of 4 characters"), axis: .vertical)
+            NamedTextField("Recovery key", text: $text, prompt: Text("14 groups of 4 characters"), axis: .vertical)
                 .font(.body.monospaced())
                 .lineLimit(2...4)
                 .textFieldStyle(.roundedBorder)

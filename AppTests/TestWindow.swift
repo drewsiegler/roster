@@ -136,11 +136,20 @@ final class TestWindow {
         for character in text { editor.insertText(String(character), replacementRange: NSRange(location: NSNotFound, length: 0)) }
     }
 
-    /// The name of the field the cursor is in, or its prompt for SwiftUI's fields, which keep their names to themselves.
+    /// The name of the field the cursor is in, the way VoiceOver would hear it.
     var focus: String? {
-        guard let field = (front.firstResponder as? NSTextView)?.delegate as? NSTextField else { return nil }
-        return [field.accessibilityLabel(), field.placeholderString, field.placeholderAttributedString?.string].compactMap(\.self).first { !$0.isEmpty }
+        guard let field = fieldWithCursor else { return nil }
+        // SwiftUI only names its fields once something asks.
+        _ = elements(front.contentView)
+        return [field.accessibilityLabel(), field.cell?.accessibilityLabel(), prompt].compactMap(\.self).first { !$0.isEmpty }
     }
+
+    /// The gray hint in the field the cursor is in.
+    var prompt: String? {
+        [fieldWithCursor?.placeholderString, fieldWithCursor?.placeholderAttributedString?.string].compactMap(\.self).first { !$0.isEmpty }
+    }
+
+    private var fieldWithCursor: NSTextField? { (front.firstResponder as? NSTextView)?.delegate as? NSTextField }
 
     /// Does what a menu item like Select All does: the first thing that can, starting at the cursor.
     func choose(_ action: Selector) throws {
@@ -230,10 +239,15 @@ final class TestWindow {
 
     // MARK: What's showing
 
-    /// SwiftUI's accessibility elements only answer when they're asked by name.
+    /// SwiftUI's accessibility elements only answer when they're asked by name. The rows and cells of a table only know an
+    /// older way of asking.
     private func ask(_ element: NSObject, _ question: String) -> Any? {
-        let selector = NSSelectorFromString(question)
-        return element.responds(to: selector) ? element.perform(selector)?.takeUnretainedValue() : nil
+        let selector = NSSelectorFromString(question), older = NSSelectorFromString("accessibilityAttributeValue:")
+        if element.responds(to: selector) { return element.perform(selector)?.takeUnretainedValue() }
+        let names = ["accessibilityChildren": "AXChildren", "accessibilityRole": "AXRole", "accessibilityLabel": "AXDescription", "accessibilityTitle": "AXTitle",
+            "accessibilityValue": "AXValue"]
+        guard let name = names[question], element.responds(to: older) else { return nil }
+        return element.perform(older, with: name)?.takeUnretainedValue()
     }
 
     private func elements(_ root: NSObject?, depth: Int = 0) -> [NSObject] {
@@ -242,17 +256,31 @@ final class TestWindow {
         return [root] + children.flatMap { elements($0, depth: depth + 1) }
     }
 
+    /// A menu's title has a font and a color.
+    private func words(_ element: NSObject, _ question: String) -> String {
+        let answer = ask(element, question)
+        return answer as? String ?? (answer as? NSAttributedString)?.string ?? ""
+    }
+
     private func name(_ element: NSObject) -> String {
-        let names = ["accessibilityLabel", "accessibilityTitle", "accessibilityValue"].map { ask(element, $0) as? String ?? "" }
+        let names = ["accessibilityLabel", "accessibilityTitle", "accessibilityValue"].map { words(element, $0) }
         return names.first { !$0.isEmpty } ?? ""
     }
 
-    /// Every piece of text a screen reader would find, in order.
-    var texts: [String] { elements(front.contentView).map(name).filter { !$0.isEmpty } }
+    /// Every piece of text a screen reader would find, in order. A text field has a name, and then what's typed in it.
+    var texts: [String] {
+        elements(front.contentView).flatMap { element in
+            let name = name(element), isField = ["AXTextField", "AXTextArea"].contains(ask(element, "accessibilityRole") as? String)
+            let typed = isField ? words(element, "accessibilityValue") : ""
+            return typed == name ? [name] : [name, typed]
+        }.filter { !$0.isEmpty }
+    }
 
     /// What something is set to, like a pop-up menu.
     func value(_ name: String) -> String? {
-        elements(front.contentView).first { self.name($0) == name }.flatMap { ask($0, "accessibilityValue") as? String }
+        // A table's header, or a title in front of it, can have the same name as a field.
+        elements(front.contentView).lazy.filter { self.name($0) == name && self.ask($0, "accessibilityRole") as? String != "AXStaticText" }
+            .compactMap { self.ask($0, "accessibilityValue") as? String }.first
     }
 
     /// Where something is in the window.
@@ -271,6 +299,31 @@ final class TestWindow {
         let roles: Set<NSAccessibility.Role> = [.button, .link, .checkBox, .radioButton, .popUpButton]
         return elements(front.contentView).first {
             roles.contains(.init(rawValue: ask($0, "accessibilityRole") as? String ?? "")) && self.name($0).contains(name)
+        }
+    }
+
+    private func parents(of element: NSObject) -> String {
+        sequence(first: element) { self.ask($0, "accessibilityParent") as? NSObject }.dropFirst().prefix(3)
+            .map { "\(ask($0, "accessibilityRole") as? String ?? "?") “\(name($0))”" }.joined(separator: " in ")
+    }
+
+    /// Controls a screen reader could only call "button" or "text field". What's typed or chosen isn't a name.
+    var namelessControls: [String] {
+        let roles: Set<NSAccessibility.Role> = [
+            .button, .link, .checkBox, .radioButton, .popUpButton, .menuButton, .textField, .textArea, .comboBox, .slider, .incrementor, .disclosureTriangle, .colorWell, .init(rawValue: "AXDateTimeArea"),
+        ]
+        return elements(front.contentView).compactMap { element in
+            // macOS's own parts: scroll bars, and the arrows in a date picker, which has a name itself. A tag in a tag field
+            // says what it is.
+            let part = "\(Swift.type(of: element))"
+            guard let role = ask(element, "accessibilityRole") as? String, roles.contains(.init(rawValue: role)),
+                !part.contains("ScrollerPart"), !part.contains("Stepper"), part != "NSAccessibilityReparentingCellProxy"
+            else { return nil }
+            let titled = (ask(element, "accessibilityTitleUIElement") as? NSObject).map(name) ?? ""
+            // A pop-up's title is what's chosen.
+            let names = [words(element, "accessibilityLabel"), role == "AXPopUpButton" ? "" : words(element, "accessibilityTitle"), titled]
+            guard names.allSatisfy(\.isEmpty) else { return nil }
+            return "\(role) \(part) “\(words(element, "accessibilityValue"))\(words(element, "accessibilityTitle"))” at \((element.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue ?? .zero) in \(parents(of: element))"
         }
     }
 

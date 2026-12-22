@@ -185,6 +185,7 @@ final class RecordTableController: NSObject {
         let isDimmed = content.rows[row].archivedAt != nil && content.section != .archive
         cell.textField?.textColor = isDimmed ? .secondaryLabelColor : .labelColor
         cell.textField?.alignment = column.headerCell.alignment
+        cell.isMarkedArchived = isDimmed && id(column) == .field(.name)
     }
 
     func id(_ column: NSTableColumn) -> ColumnID? { ColumnID(rawValue: column.identifier.rawValue) }

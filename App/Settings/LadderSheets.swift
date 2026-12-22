@@ -24,7 +24,7 @@ struct AddLevelSheet: View {
             Grid(alignment: .leadingFirstTextBaseline, verticalSpacing: 8) {
                 GridRow {
                     Text("Name")
-                    TextField("Name", text: $name, prompt: Text("Like Organizer"))
+                    NamedTextField("Name", text: $name, prompt: Text("Like Organizer"))
                         .labelsHidden()
                         .textFieldStyle(.roundedBorder)
                         .autocorrectionDisabled()

@@ -212,7 +212,7 @@ struct ActivitySectionTests {
         try log("Chat", with: ids)
         let window = try await window(showing: ids[side], of: side == 0 ? .person : .org)
         records.askToEdit(records.activity[0])
-        #expect(try await eventually { window.focus?.hasPrefix("Like") == true && window.shows("Edit Entry") })
+        #expect(try await eventually { window.focus == "Summary" && window.shows("Edit Entry") })
         // An entry's follow-up and attendees aren't part of it.
         #expect(!window.shows("Set a follow-up"))
         try window.type("Longer chat")

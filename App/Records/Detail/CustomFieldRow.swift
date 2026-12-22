@@ -19,7 +19,7 @@ struct CustomFieldRow: View {
         case .text, .number, .url:
             textField
         case .longText:
-            TextField(field.name, text: text, axis: .vertical)
+            NamedTextField(field.name, text: text, axis: .vertical)
                 .focused(focus, equals: .field(.custom(field.id)))
                 .onSubmit { records.saveDrafts() }
         case .date:
@@ -53,7 +53,7 @@ struct CustomFieldRow: View {
     }
 
     private var textField: some View {
-        TextField(field.name, text: text, prompt: field.type == .date ? Text(TypedDate.text(.now, isDay: true)) : nil)
+        NamedTextField(field.name, text: text, prompt: field.type == .date ? Text(TypedDate.text(.now, isDay: true)) : nil)
             .focused(focus, equals: .field(.custom(field.id)))
             .onSubmit { records.saveDrafts() }
     }

@@ -129,7 +129,7 @@ struct LinkTypeSheet: View {
     private func row(_ title: String, _ text: Binding<String>, _ prompt: String) -> some View {
         GridRow {
             Text(title)
-            TextField(title, text: text, prompt: Text(prompt))
+            NamedTextField(title, text: text, prompt: Text(prompt))
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)
                 .autocorrectionDisabled()

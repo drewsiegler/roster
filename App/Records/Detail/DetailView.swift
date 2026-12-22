@@ -34,7 +34,7 @@ private struct RecordDetailView: View {
                 // Not `.focused`, or the date would count as a text field and lose the cursor after each part of it.
                 FollowUpRow(records: records, record: record, leaveTextField: leaveTextField)
                 if record.row.followUpOn != nil {
-                    TextField("About", text: text(.followUpNote), axis: .vertical)
+                    NamedTextField("About", text: text(.followUpNote), axis: .vertical)
                         .focused($focus, equals: .field(.field(.followUpNote)))
                         .onSubmit { records.saveDrafts() }
                 }
@@ -82,7 +82,7 @@ private struct RecordDetailView: View {
                 Image(systemName: record.kind.symbol)
                     .foregroundStyle(.secondary)
                     .accessibilityLabel(record.kind.singular)
-                TextField("Name", text: text(.name), axis: .vertical)
+                NamedTextField("Name", text: text(.name), axis: .vertical, showsTitle: false)
                     .labelsHidden()
                     .font(.title2.bold())
                     .textFieldStyle(.plain)
@@ -139,13 +139,12 @@ private struct RecordDetailView: View {
                         }
                     }
                 } label: {
-                    Image(systemName: "chevron.up.chevron.down")
+                    Label("Suggested categories", systemImage: "chevron.up.chevron.down").labelStyle(.iconOnly)
                 }
                 .menuStyle(.button)
                 .buttonStyle(.borderless)
                 .menuIndicator(.hidden)
                 .fixedSize()
-                .accessibilityLabel("Suggested categories")
             }
         case .email:
             HStack {
@@ -167,7 +166,7 @@ private struct RecordDetailView: View {
     }
 
     private func textField(_ field: RecordField) -> some View {
-        TextField(field.title, text: text(field))
+        NamedTextField(field.title, text: text(field))
             .focused($focus, equals: .field(.field(field)))
             .onSubmit { records.saveDrafts() }
     }

@@ -120,7 +120,7 @@ struct LadderSettingsTests {
         try window.press(.tab)
         #expect(try await eventually { window.focus == "Leader" && ladders.current?.level.name == "Leader" })
         try window.press(.commandN)
-        #expect(try await eventually { window.focus == "Like Organizer" })
+        #expect(try await eventually { window.focus == "Name" })
         try window.type("Captain")
         try await Task.sleep(for: .milliseconds(50))
         try window.press(.enter)
@@ -133,7 +133,7 @@ struct LadderSettingsTests {
     @Test func addingAtTheBottomOfAnotherLadder() async throws {
         let window = try await tab()
         try window.press(.commandN)
-        #expect(try await eventually { window.focus == "Like Organizer" })
+        #expect(try await eventually { window.focus == "Name" })
         try window.type("Skeptical")
         try window.press(.tab)
         try await Task.sleep(for: .milliseconds(100))
@@ -158,7 +158,7 @@ struct LadderSettingsTests {
         for name in ["Six", "Seven"] { #expect(ladders.add(name, to: people, above: 5) == nil) }
         #expect(try await eventually { names(people).count == 7 })
         try window.press(.commandN)
-        #expect(try await eventually { window.focus == "Like Organizer" })
+        #expect(try await eventually { window.focus == "Name" })
         try window.press(.enter)
         #expect(try await eventually { window.shows("Type a name.") })
         try window.type("Eight")
@@ -404,7 +404,7 @@ struct LadderSettingsTests {
             #expect(test.model.canActFromMenus)
         }
         ladders.askToAdd()
-        #expect(try await eventually { window.focus == "Like Organizer" })
+        #expect(try await eventually { window.focus == "Name" })
         test.model.lock(.menu)
         #expect(ladders.sheet == nil)
         #expect(try await eventually { window.window.attachedSheet == nil })

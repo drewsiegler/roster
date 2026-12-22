@@ -35,11 +35,11 @@ struct LinkTypeSettingsTests {
     @Test func addingWithTheKeyboard() async throws {
         let window = try await tab()
         types.sheet = .add
-        #expect(try await eventually { window.focus == "Like mentors" })
+        #expect(try await eventually { window.focus == "Reads as" })
         try window.type("mentors")
         #expect(try await eventually { window.shows("Person · mentors · Person") })
         try window.press(.tab)
-        #expect(try await eventually { window.focus == "Like mentored by" })
+        #expect(try await eventually { window.focus == "From the other side" })
         try window.type("mentored by")
         #expect(try await eventually { window.shows("Person · mentored by · Person") })
         try window.press(.enter)
@@ -64,7 +64,7 @@ struct LinkTypeSettingsTests {
     @Test func whatIsWrongStaysInTheSheet() async throws {
         let window = try await tab()
         types.sheet = .add
-        #expect(try await eventually { window.focus == "Like mentors" })
+        #expect(try await eventually { window.focus == "Reads as" })
         try window.press(.enter)
         #expect(try await eventually { window.shows("Type how it reads.") })
         try window.type("knows")
@@ -72,7 +72,7 @@ struct LinkTypeSettingsTests {
         try window.press(.enter)
         #expect(try await eventually { window.shows("Type how it reads from the other side.") })
         try window.press(.tab)
-        #expect(try await eventually { window.focus == "Like mentored by" })
+        #expect(try await eventually { window.focus == "From the other side" })
         try window.type("x")
         try await Task.sleep(for: .milliseconds(50))
         try window.press(.enter)
@@ -85,10 +85,10 @@ struct LinkTypeSettingsTests {
     @Test func theCheckboxesAreReachedWithTab() async throws {
         let window = try await tab()
         types.sheet = .add
-        #expect(try await eventually { window.focus == "Like mentors" })
+        #expect(try await eventually { window.focus == "Reads as" })
         try window.type("neighbor of")
         try window.press(.tab)
-        #expect(try await eventually { window.focus == "Like mentored by" })
+        #expect(try await eventually { window.focus == "From the other side" })
         func tabAndSpace() async throws {
             try window.press(.tab)
             try await Task.sleep(for: .milliseconds(100))
@@ -143,7 +143,7 @@ struct LinkTypeSettingsTests {
         let window = try await tab()
         types.selection = type.id
         types.sheet = .rename(type)
-        #expect(try await eventually { window.focus == "Like mentors" })
+        #expect(try await eventually { window.focus == "Reads as" })
         #expect(!window.shows("From the other side"))
         try window.type("knows well")
         try await Task.sleep(for: .milliseconds(50))
@@ -163,7 +163,7 @@ struct LinkTypeSettingsTests {
         table.selectRowIndexes([16], byExtendingSelection: false)
         #expect(try await eventually { types.selection == type.id && window.isEnabled("Delete") })
         try window.press(.enter)
-        #expect(try await eventually { window.focus == "Like mentors" })
+        #expect(try await eventually { window.focus == "Reads as" })
         try window.press(.escape)
         #expect(try await eventually { window.window.attachedSheet == nil })
         window.window.makeFirstResponder(table)
@@ -240,7 +240,7 @@ struct LinkTypeSettingsTests {
         let window = try await tab()
         let types = types
         types.sheet = .add
-        #expect(try await eventually { window.focus == "Like mentors" })
+        #expect(try await eventually { window.focus == "Reads as" })
         try window.type("something private")
         test.model.lock(.menu)
         #expect(types.types.isEmpty && types.sheet == nil && types.selection == nil)

@@ -84,7 +84,7 @@ struct OnboardingView: View {
     @ViewBuilder private var confirm: some View {
         Text("Check your saved key").font(.title.bold())
         Text("Open the key you saved and type its last two groups.")
-        TextField("Last two groups", text: $confirmation, prompt: Text("XXXX-XXXX"))
+        NamedTextField("Last two groups", text: $confirmation, prompt: Text("XXXX-XXXX"))
             .font(.title3.monospaced())
             .textFieldStyle(.roundedBorder)
             .autocorrectionDisabled()

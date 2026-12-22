@@ -38,7 +38,8 @@ struct FinderField: NSViewRepresentable {
         cell.placeholderString = prompt
         field.cell = cell
         field.delegate = context.coordinator
-        field.setAccessibilityLabel(name)
+        // VoiceOver asks the cell.
+        cell.setAccessibilityLabel(name)
         field.stringValue = text
         return field
     }

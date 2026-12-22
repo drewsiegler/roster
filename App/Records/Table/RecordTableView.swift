@@ -23,6 +23,14 @@ final class RecordTableView: NSTableView {
 
 /// One cell. It's only a label until the controller edits it, so a single click never starts typing.
 final class RecordCellView: NSTableCellView {
+    /// Shows and says that the record is archived, because being a bit grayer is easy to miss.
+    var isMarkedArchived = false {
+        didSet { if isMarkedArchived != oldValue { showMark() } }
+    }
+    /// Only made for rows that need one.
+    private var mark: NSImageView?
+    private var textEnd: NSLayoutConstraint?
+
     init(identifier: NSUserInterfaceItemIdentifier) {
         super.init(frame: .zero)
         self.identifier = identifier
@@ -35,11 +43,31 @@ final class RecordCellView: NSTableCellView {
         text.translatesAutoresizingMaskIntoConstraints = false
         addSubview(text)
         textField = text
+        let end = text.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2)
+        textEnd = end
         NSLayoutConstraint.activate([
             text.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
-            text.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2),
+            end,
             text.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
+    }
+
+    private func showMark() {
+        if mark == nil, isMarkedArchived {
+            let new = NSImageView(image: NSImage(systemSymbolName: "archivebox", accessibilityDescription: "Archived") ?? NSImage())
+            new.setAccessibilityLabel("Archived")
+            new.contentTintColor = .secondaryLabelColor
+            new.symbolConfiguration = .init(scale: .small)
+            new.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(new)
+            NSLayoutConstraint.activate([
+                new.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
+                new.centerYAnchor.constraint(equalTo: centerYAnchor),
+            ])
+            mark = new
+        }
+        mark?.isHidden = !isMarkedArchived
+        textEnd?.constant = isMarkedArchived ? -22 : -2
     }
 
     @available(*, unavailable)

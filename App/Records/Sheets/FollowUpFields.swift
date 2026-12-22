@@ -26,7 +26,7 @@ struct FollowUpFields: View {
     }
 
     private func field(_ title: String, _ text: Binding<String>, _ prompt: String) -> some View {
-        TextField(title, text: text, prompt: Text(prompt))
+        NamedTextField(title, text: text, prompt: Text(prompt))
             .labelsHidden()
             .textFieldStyle(.roundedBorder)
             .onSubmit(onReturn)

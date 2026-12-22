@@ -33,7 +33,8 @@ struct TagField: NSViewRepresentable {
         cell.placeholderString = "Add tags"
         field.cell = cell
         field.delegate = context.coordinator
-        field.setAccessibilityLabel("Tags")
+        // VoiceOver asks the cell.
+        cell.setAccessibilityLabel("Tags")
         field.objectValue = Tag.names(in: text)
         return field
     }
@@ -136,6 +137,9 @@ private final class StartingTokenField: NSTokenField {
 
 /// Keeps what's typed inside Roster, like the table's cells.
 private final class QuietTokenFieldCell: NSTokenFieldCell {
+    /// For VoiceOver. Each tag says its own name, but the field as a whole would be a blank for each one.
+    override func accessibilityValue() -> Any? { (objectValue as? [String])?.joined(separator: ", ") }
+
     override func setUpFieldEditorAttributes(_ text: NSText) -> NSText {
         let text = super.setUpFieldEditorAttributes(text)
         (text as? NSTextView)?.keepTypingInsideRoster()

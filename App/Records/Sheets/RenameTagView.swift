@@ -18,7 +18,7 @@ struct RenameTagView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Rename Tag").font(.headline)
-            TextField("Name", text: $name)
+            NamedTextField("Name", text: $name)
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)
                 .focused($isFocused)

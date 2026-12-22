@@ -44,7 +44,7 @@ struct ColumnSheetTests {
     @Test func aChoiceColumnIsMadeWithTheKeyboard() async throws {
         let window = try await mainWindow()
         records.askForNewColumn()
-        #expect(try await eventually { window.window.attachedSheet != nil && window.focus == "Like Neighborhood" })
+        #expect(try await eventually { window.window.attachedSheet != nil && window.focus == "Name" })
         try window.type("Neighborhood")
         try await pause()
         try window.press(.tab)
@@ -58,7 +58,7 @@ struct ColumnSheetTests {
         #expect(try await eventually { window.shows("Add Choice") })
         try await pause()
         try window.press(.commandN)
-        #expect(try await eventually { window.focus == "Like Downtown" && draft.choices.count == 2 }, "\(window.focus ?? "nothing") \(draft.choices.count) \(draft.cursorRequests)")
+        #expect(try await eventually { window.focus == "Choice" && draft.choices.count == 2 }, "\(window.focus ?? "nothing") \(draft.choices.count) \(draft.cursorRequests)")
         for name in ["North", "South"] {
             try window.type(name)
             try await pause()
@@ -100,7 +100,7 @@ struct ColumnSheetTests {
     @Test func whatIsWrongShowsInTheSheet() async throws {
         let window = try await mainWindow()
         records.askForNewColumn()
-        #expect(try await eventually { window.focus == "Like Neighborhood" })
+        #expect(try await eventually { window.focus == "Name" })
         try window.type("Email")
         try await pause()
         try window.press(.enter)
@@ -124,7 +124,7 @@ struct ColumnSheetTests {
         try await pause()
         // Rename it.
         try window.press(.enter)
-        #expect(try await eventually { window.focus == "Like Neighborhood" })
+        #expect(try await eventually { window.focus == "Name" })
         try await pause()
         try window.type("Shirt")
         try await pause()
@@ -162,7 +162,7 @@ struct ColumnSheetTests {
         guard case .editColumns(let columns) = records.sheet else { Issue.record("No sheet"); return }
         #expect(try await eventually { columns.selection == size.id })
         columns.edit(records.fields[0])
-        #expect(try await eventually { window.focus == "Like Neighborhood" })
+        #expect(try await eventually { window.focus == "Name" })
         let draft = try #require(columns.draft)
         draft.currentChoice = size.choices[0].id
         draft.removeChoice()
@@ -211,7 +211,7 @@ struct ColumnSheetTests {
         #expect(try await eventually { !records.isShown(hours) })
         #expect(test.model.canActFromMenus)
         try window.press(.commandN)
-        #expect(try await eventually { window.focus == "Like Neighborhood" })
+        #expect(try await eventually { window.focus == "Name" })
         // ⌘N in the menu would add a record in the window behind.
         #expect(!test.model.canActFromMenus)
         try window.type("Budget")

@@ -40,7 +40,7 @@ struct LogSheetTests {
     private func sheet() async throws -> TestWindow {
         let window = TestWindow(Host(records: records))
         records.askToLog()
-        #expect(try await eventually { window.focus?.hasPrefix("Like “Coffee") == true }, "\(window.focus ?? "nil") \(window.texts)")
+        #expect(try await eventually { window.focus == "Summary" }, "\(window.focus ?? "nil") \(window.texts)")
         return window
     }
 
@@ -96,7 +96,7 @@ struct LogSheetTests {
         #expect(try await eventually { !(window.front.firstResponder is NSTextView) })
         try window.press(.down)
         try window.press(.enter)
-        #expect(try await eventually { window.focus == TypedDate.text(.now, isDay: false) || window.focus?.contains("/") == true }, "\(window.focus ?? "nil")")
+        #expect(try await eventually { window.focus == "When" }, "\(window.focus ?? "nil")")
         try window.press(.enter)
         #expect(try await eventually { window.focus == "With" }, "\(window.focus ?? "nil")")
         try window.type("sample")
@@ -386,7 +386,7 @@ struct LogSheetTests {
         #expect(try await eventually { window.window.attachedSheet == nil })
 
         records.askToLog()
-        #expect(try await eventually { window.focus?.hasPrefix("Like") == true })
+        #expect(try await eventually { window.focus == "Summary" })
         try window.type("Coffee")
         try await pause()
         try window.press(.escape)
@@ -504,7 +504,7 @@ struct LogSheetTests {
         let window = TestWindow(Host(records: later))
         #expect(try await eventually { window.shows("Roster locked before this was saved.") })
         #expect(try DraftRepository(database).load() != nil)
-        #expect(try await eventually { window.focus?.hasPrefix("Like") == true })
+        #expect(try await eventually { window.focus == "Summary" })
         if isSaved {
             try window.press(.commandReturn)
         } else {

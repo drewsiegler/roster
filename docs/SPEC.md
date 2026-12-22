@@ -409,7 +409,7 @@ This column is the spreadsheet.
   - for orgs, opposition at or above a level ("Adversary or stronger")
   - stance on an issue, in Filter…: tick any of the five, and Unknown. Each issue has its own filter
   - has an overdue follow-up (also in the View menu)
-  - include archived (also in the View menu)
+  - include archived (also in the View menu). Archived records are grayer, with a small box at the end of the name.
   - **Filter…** (also in the View menu), for Drew's columns, engagement and tags: choose a column, then what it has. Choices and checkboxes filter by value, and any column by blank or not blank. Each column has one filter, and they add up. Each one on Drew's columns shows under the search field, with a button that takes it off. Number and date ranges can come later.
 - **Bulk actions** for the selected rows, in the context menu and the Records menu:
   - Add tag
@@ -562,7 +562,8 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
 - Standard macOS 26 controls and materials, with no custom window chrome.
 - Dense, readable tables at spreadsheet density.
 - Light and dark mode.
-- Full keyboard navigation, and VoiceOver labels on chips and badges.
+- Full keyboard navigation.
+- VoiceOver gets a name for every control, and in words whatever a color shows.
 
 ## 6. Obsidian integration
 
