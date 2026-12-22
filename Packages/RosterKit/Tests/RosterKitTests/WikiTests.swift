@@ -145,7 +145,8 @@ import Testing
         #expect(try links() == ["A.md", "B.md"])
     }
 
-    @Test func watchingSeesEveryChange() async throws {
+    /// Without the limit, a change that never arrives would hold up every other test.
+    @Test(.timeLimit(.minutes(1))) func watchingSeesEveryChange() async throws {
         var updates = test.wiki.observeLinks(of: jordan.id).makeAsyncIterator()
         #expect(try await updates.next()?.isEmpty == true)
         try test.wiki.link(jordan.id, to: WikiNote("Zoning.md"), inVault: "Wiki")

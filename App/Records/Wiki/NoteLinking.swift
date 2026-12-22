@@ -38,15 +38,19 @@ final class NoteLinking {
 
     /// Reads the names of the notes.
     func read(_ wiki: WikiVault?) {
+        if let wiki, wiki.isChosen {
+            read { try await wiki.notes() }
+        } else {
+            step = .noVault
+        }
+    }
+
+    func read(_ notes: @escaping @Sendable () async throws -> [WikiNote]) {
         work?.cancel()
         guard !isForgotten else { return }
-        guard let wiki, wiki.isChosen else {
-            step = .noVault
-            return
-        }
         step = .reading
         work = Task { [weak self] in
-            let index = try? await Self.index(of: wiki)
+            let index = try? await Self.index(of: notes)
             guard let self, !Task.isCancelled, !isForgotten else { return }
             self.index = index ?? .empty
             step = index == nil ? .unavailable : .ready
@@ -79,7 +83,9 @@ final class NoteLinking {
     private static let limit = 50
 
     /// Off the main thread, because sorting thousands of names takes a moment.
-    nonisolated private static func index(of wiki: WikiVault) async throws -> WikiNoteIndex { WikiNoteIndex(try await wiki.notes()) }
+    nonisolated private static func index(of notes: @Sendable () async throws -> [WikiNote]) async throws -> WikiNoteIndex {
+        WikiNoteIndex(try await notes())
+    }
 }
 
 extension NoteLinking: Equatable {

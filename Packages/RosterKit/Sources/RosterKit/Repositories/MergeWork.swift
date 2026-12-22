@@ -276,13 +276,13 @@ struct MergeWork {
     }
 
     private func changeWikiLinks(_ db: Database, _ change: inout RowsChange) throws {
-        struct Note: Hashable { var vault: String, path: String }
         let sql = """
-            SELECT id, recordId, vaultName, relativePath FROM wikiLink WHERE recordId IN (SELECT value FROM json_each(?)) ORDER BY recordId <> ?, createdAt, id
+            SELECT id, recordId, relativePath FROM wikiLink WHERE recordId IN (SELECT value FROM json_each(?)) ORDER BY recordId <> ?, createdAt, id
             """
-        var seen: Set<Note> = []
+        // Whatever the vault was called when it was linked, as `WikiRepository` does.
+        var seen: Set<WikiNote> = []
         for row in try Row.fetchAll(db, sql: sql, arguments: [RecordRepository.json(merge.ids), kept.id]) {
-            let isNew = seen.insert(Note(vault: row[2], path: row[3])).inserted, key = RowsChange.Key(.wikiLink, row[0] as String)
+            let isNew = seen.insert(WikiNote(row[2])).inserted, key = RowsChange.Key(.wikiLink, row[0] as String)
             if row[1] == kept.id { continue }
             if isNew { change.editing[key] = ["recordId": kept.id.databaseValue] } else { change.removing.insert(key) }
         }

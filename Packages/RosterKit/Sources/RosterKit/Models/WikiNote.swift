@@ -5,10 +5,9 @@ public struct WikiNote: Hashable, Sendable {
     /// From the vault's folder, like "People/Jordan Example.md".
     public let relativePath: String
 
-    /// An accent can be written as one character or two. They're the same file, so they have to be the same note.
-    public init(_ relativePath: String) {
-        self.relativePath = relativePath.precomposedStringWithCanonicalMapping
-    }
+    /// - Parameter relativePath: As the drive has it. An accent can be written as one character or two, and Swift takes both
+    ///   for the same text, so they're the same note.
+    public init(_ relativePath: String) { self.relativePath = relativePath }
 
     /// The file's name without ".md", as Obsidian shows it.
     public var title: String {

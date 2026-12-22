@@ -215,6 +215,21 @@ struct WikiSectionTests {
         #expect(!linking.holdsNames && linking.matches.isEmpty)
     }
 
+    /// The names can arrive just after the sheet lets go of everything.
+    @Test func namesThatArriveAfterLockingArentKept() async throws {
+        let (arrivals, arrival) = AsyncStream.makeStream(of: Void.self)
+        let linking = NoteLinking(recordID: jordan.id, linked: [])
+        linking.read {
+            // Cancelling ends this early, and the names come back all the same.
+            for await _ in arrivals { break }
+            return [WikiNote("Zoning.md")]
+        }
+        linking.forget()
+        arrival.yield()
+        await linking.work?.value
+        #expect(!linking.holdsNames && linking.matches.isEmpty && linking.step == .reading)
+    }
+
     // MARK: On screen
 
     @Test func theDetailColumnShowsNotesAndMarksBrokenOnes() async throws {

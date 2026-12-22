@@ -380,6 +380,17 @@ struct MergeTests {
         #expect(try test.count("wikiLink") == 2)
     }
 
+    /// The same note, linked before and after the vault's folder was renamed, or with its accent written another way.
+    @Test func aNoteThatBothHaveIsKeptOnceWhateverTheVaultWasCalled() throws {
+        let a = try test.records.create(.person, name: "Jordan Example").id, b = try test.records.create(.person, name: "Jordan Example").id
+        try test.wiki.link(a, to: WikiNote("José.md"), inVault: "Wiki")
+        try test.execute("INSERT INTO wikiLink VALUES ('w2', ?, 'New Wiki', ?, '')", [b, "Jose\u{301}.md"])
+        let undo = try test.merges.merge(Merge(ids: [a, b], kept: a))
+        #expect(try test.wiki.links(of: a).map(\.note.title) == ["José"])
+        _ = try undo.applied(to: test.database)
+        #expect(try test.wiki.links(of: b).map(\.vaultName) == ["New Wiki"])
+    }
+
     @Test func aHalfWrittenEntryNamesTheKeptRecord() throws {
         let draft = LogDraft(
             details: InteractionDetails(occurredAt: "2027-01-15T00:00:00.000Z", summary: "Half written"), participants: [.record(b), .record(union), .record(a)],
