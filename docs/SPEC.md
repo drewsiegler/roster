@@ -739,7 +739,7 @@ Plan: `docs/plans/2026-12-20-m6-merge-import-obsidian.md`.
 - [x] Find Duplicates…, with Not the Same remembered
 - [x] CSV import with column mapping, duplicate handling and linked-record columns
 - [x] vCard import (moved up from M8)
-- [ ] CSV and JSON export
+- [x] CSV and JSON export
 - [ ] Vault picker and bookmark; wiki link picker; opening `obsidian://` links
 - **Accept:**
   - Two people from different sources, each with part of the information, merge into one with nothing lost, and ⌘Z brings both back.

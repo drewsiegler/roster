@@ -72,9 +72,12 @@ final class RememberingKeyStore: KeyStore, @unchecked Sendable {
     private var recoveryKey: String?
     /// What asking for the key throws, if anything.
     var error: KeyStoreError?
+    /// Why Touch ID was asked for, each time.
+    private(set) var reasons: [String] = []
 
     func hasKey() throws -> Bool { recoveryKey != nil }
     func loadKey(reason: String) async throws -> DatabaseKey {
+        reasons.append(reason)
         if let error { throw error }
         guard let recoveryKey else { throw KeyStoreError.notFound }
         return try RecoveryKey.databaseKey(from: recoveryKey)
