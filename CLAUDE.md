@@ -56,6 +56,7 @@ These rules protect real people's information. Don't trade them for convenience.
 ```
 project.yml              XcodeGen spec: targets, configs, entitlements, signing
 App/                     macOS app target: SwiftUI views, lock/onboarding UI, AppKit glue
+App/Icons/               The two icons, one per build. Open them in Icon Composer (inside Xcode)
   Records/               The main window. RecordsModel holds what it shows, and what's typed but not saved
     Table/               The AppKit table: RecordTableController and its extensions
     Columns/             Making and editing Drew's own columns, and editors for their values

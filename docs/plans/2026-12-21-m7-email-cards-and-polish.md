@@ -214,9 +214,9 @@ What this plan makes likeliest to go wrong. Each has a test in the task that own
 
 ### Task 12: The icon
 
-- [ ] Draw three ideas as pictures, each at full size and at the size of the Dock and the menu, light and dark. **Drew picks one,** or says what to change.
-- [ ] Make it with Apple's Icon Composer format, so macOS can tint it. The Debug copy gets the same icon in another color, with a band across it.
-- [ ] A test that both builds have an icon, and that they're different. Look at both in the Dock and on the lock screen. Commit.
+- [x] Draw three ideas as pictures, each at full size and at the size of the Dock and the menu, light and dark. **Drew picks one,** or says what to change. Drew picked the rooster on 2026-12-22.
+- [x] Make it with Apple's Icon Composer format, so macOS can tint it. The Debug copy gets the same icon in another color, with a band across it.
+- [x] A test that both builds have an icon, and that they're different. Look at both in the Dock and on the lock screen. Commit.
 
 ### Task 13: The welcome and the empty lists
 
