@@ -11,6 +11,7 @@ struct SettingsView: View {
                 Tab("Columns", systemImage: "tablecells") { ColumnSettingsView() }
                 Tab("Ladders", systemImage: "stairs") { LadderSettingsView() }
                 Tab("Link Types", systemImage: "link") { LinkTypeSettingsView() }
+                Tab("Obsidian", systemImage: "doc.text") { ObsidianSettingsView() }
                 Tab("Backups", systemImage: "externaldrive") { BackupSettingsView() }
             }
             .frame(width: 580)

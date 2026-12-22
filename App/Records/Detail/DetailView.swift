@@ -47,6 +47,7 @@ private struct RecordDetailView: View {
                 }
             }
             if record.kind != .event { LinksSection(records: records) }
+            WikiSection(records: records)
             if record.kind.hasStances { StancesSection(records: records) }
             if record.kind == .issue { SpectrumSection(records: records) }
             ActivitySection(records: records, recordID: record.id)

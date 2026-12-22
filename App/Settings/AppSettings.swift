@@ -18,6 +18,7 @@ final class AppSettings {
         static let lastBackupFailure = "lastBackupFailure"
         static let coldLevel = "goingColdLevel"
         static let coldDays = "goingColdDays"
+        static let wikiBookmark = "wikiBookmark"
     }
 
     var idleMinutes: Int {
@@ -45,6 +46,11 @@ final class AppSettings {
         }
     }
 
+    /// Where Drew's Obsidian vault is. Only `WikiVault` uses it.
+    var wikiBookmark: Data? {
+        didSet { defaults.set(wikiBookmark, forKey: Key.wikiBookmark) }
+    }
+
     @ObservationIgnored private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -54,6 +60,7 @@ final class AppSettings {
         hidesFromScreenSharing = defaults.object(forKey: Key.hidesFromScreenSharing) as? Bool ?? true
         let savedBackups = defaults.integer(forKey: Key.backupsToKeep)
         backupsToKeep = Self.backupChoices.contains(savedBackups) ? savedBackups : Self.defaultBackups
+        wikiBookmark = defaults.data(forKey: Key.wikiBookmark)
         goingCold = GoingCold()
         let savedLevel = defaults.integer(forKey: Key.coldLevel), savedDays = defaults.integer(forKey: Key.coldDays)
         if savedLevel > 0 { goingCold.minimumRank = savedLevel }

@@ -447,7 +447,7 @@ This column is the spreadsheet.
   - Clicking one opens its notes below it. Clicking a name opens that record.
   - **+ Log** opens Quick Log with this record filled in.
   - Right-clicking one offers Edit Entry… and Delete Entry…. Deleting asks first, because it goes from everyone who was in it. Records → Edit Activity… does the same from the keyboard.
-- **Wiki.** Linked Obsidian notes. Clicking one opens it in Obsidian, and broken links are flagged with a "Relink…" button.
+- **Wiki.** Linked Obsidian notes, by title, with their folders. Clicking one opens it in Obsidian, and broken links are flagged with a "Relink…" button. **+ Link Note** adds one. Records → Edit Linked Notes… opens, relinks and removes them from the keyboard.
 - **Notes.** Free text.
 - **Kind-specific detail:**
   - Issue records show how many people and orgs are at each stance, how many are Unknown, and **Open Spectrum**, in place of the Stances section.
@@ -540,7 +540,7 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
 - **Ladders:** the people ladder and both org ladders, strongest at the top, with how many records are on each level. Names are edited in place, and levels can be added anywhere or removed (§4).
 - **Link Types:** add, rename or hide, and delete the ones Drew added that no link uses.
 - **Columns:** every column Drew has made, for each kind: add, rename, reorder, show or hide, and delete. Their order here is their order in the detail column. Records → Edit Columns… opens the same list.
-- **Obsidian:** the vault folder.
+- **Obsidian:** the vault folder: choose it, choose another, or stop using it.
 - **Backups:** when the last one was made, how many days to keep, Back Up Now, Show in Finder, Export Encrypted Backup…, Restore from Backup….
 
 ### Look and feel
@@ -551,13 +551,15 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
 
 ## 6. Obsidian integration
 
-**Setup.** In Settings → Obsidian, Drew picks his vault folder once. It is stored as an app-scoped security bookmark. The vault name is the folder name, which is how Obsidian names vaults.
+**Setup.** In Settings → Obsidian, Drew picks his vault folder once. It is stored as an app-scoped security bookmark that only allows reading. The vault name is the folder name, which is how Obsidian names vaults. If the folder is renamed or moved, the bookmark follows it. If no vault is chosen yet, the Link Note sheet asks for it.
 
 **Linking a record to a note** (+ Link Note in the Wiki section):
 - Type-ahead over the `.md` file names in the vault, searched recursively, skipping `.obsidian/` and `.trash/`.
-- Results show the title (the file name without `.md`) and its folder.
+- Results show the title (the file name without `.md`) and its folder. Titles that match come before notes that only match with their folder. Notes the record already has aren't offered.
 - Clicking a linked note opens `obsidian://open?vault=‹vault›&file=‹relative path›`, URL-encoded.
-- If the file has moved or been renamed, the link shows as broken and offers "Relink…".
+- If the file has moved or been renamed, the link shows as broken and offers "Relink…", which starts with the old name typed in. Roster looks when the record opens, when Drew comes back to Roster, and again before opening a note.
+- If the vault itself can't be found, or none is chosen, Roster says that and calls no note broken.
+- Links are matched to the vault by path, so renaming the vault's folder breaks nothing.
 
 **One way only.** Links go from Roster to the wiki, never back. Drew may publish the wiki to crowdsource information, so Roster treats the vault as public:
 - Roster reads file names only and never reads note contents.

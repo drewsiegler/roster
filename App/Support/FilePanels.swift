@@ -10,6 +10,7 @@ final class FilePanels {
     lazy var chooseSpreadsheet: () async -> URL? = { [unowned self] in await openSpreadsheet() }
     lazy var chooseCards: () async -> [URL] = { [unowned self] in await openCards() }
     lazy var chooseExport: (_ name: String, _ type: UTType) async -> URL? = { [unowned self] in await saveExport(named: $0, type: $1) }
+    lazy var chooseWiki: () async -> URL? = { [unowned self] in await openWiki() }
 
     private(set) var panel: NSSavePanel?
 
@@ -59,6 +60,16 @@ final class FilePanels {
         panel.allowedContentTypes = [type]
         panel.message = "This file isn’t encrypted. Anyone who can open it can read it."
         panel.prompt = "Export"
+        return await show(panel)
+    }
+
+    private func openWiki() async -> URL? {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = false
+        panel.message = "Choose your Obsidian vault’s folder. Roster only reads the names of the notes in it."
+        panel.prompt = "Choose"
         return await show(panel)
     }
 

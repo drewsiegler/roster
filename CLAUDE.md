@@ -65,11 +65,12 @@ App/                     macOS app target: SwiftUI views, lock/onboarding UI, Ap
     Importing/           File → Import CSV… and Import vCards…: reading the file, matching the columns, the preview and saving
     Exporting/           File → Export List as CSV… and Export Everything as JSON…: the warning, Touch ID, and writing the file
     Finder/              Finding a record by name as Drew types. The Link sheet and ⌘K use it
+    Wiki/                Linking a record to notes in Drew's Obsidian vault, opening them, and relinking renamed ones
     Detail/              The selected record
     Sheets/              Questions the window asks (RecordsModel.Sheet)
   Settings/              The Settings window, one file for each tab
   Vault/                 Welcome, lock, recovery and restore screens
-  Support/               Locking, screen-share protection, undo, typing and text menu helpers
+  Support/               Locking, screen-share protection, undo, typing and text menu helpers, and where the Obsidian vault is (WikiVault)
   Roster.entitlements
 AppTests/                Tests that run inside the Debug app (bundle ID, sandbox). TestWindow types, presses keys and clicks in a real window
 Packages/RosterKit/      All non-UI logic. No SwiftUI or AppKit imports.
@@ -78,6 +79,7 @@ Packages/RosterKit/      All non-UI logic. No SwiftUI or AppKit imports.
     Models/              GRDB record structs
     Repositories/        Read/write APIs the app uses
     Vault/               Key generation, KeyStore protocol, recovery-key encoding
+    Wiki/                Finding the names of the notes in the Obsidian vault. It never opens one
     ImportExport/        BackupFile (write and check one), BackupStore (the folder), DelimitedText (reading and writing CSV), ContactCards (reading vCards), EverythingFile (the JSON export), and the import's guessing, preview and fitting
   Tests/RosterKitTests/
 Vendor/GRDB.swift/       Vendored GRDB with SQLCipher enabled. Change it only as Vendor/README.md describes.
@@ -178,7 +180,7 @@ How they work:
 - **SQLCipher and system SQLite must not mix.** Nothing may link the system `libsqlite3` or upstream GRDB. If you see duplicate-symbol warnings, or `PRAGMA cipher_version` returns nothing, the wrong SQLite is linked.
 - **FTS5.** Check in M0 that the SQLCipher build includes FTS5 (`PRAGMA compile_options`). If it doesn't, tell Drew and fall back to indexed `LIKE` search behind the same search API.
 - **Touch ID in tests.** `.userPresence` Keychain items prompt the user, so keep them out of automated tests.
-- **Security-scoped bookmarks.** Wrap vault access in `startAccessingSecurityScopedResource()` / `stopAccessingSecurityScopedResource()`. If a bookmark is stale, refresh it.
+- **Security-scoped bookmarks.** Wrap vault access in `startAccessingSecurityScopedResource()` / `stopAccessingSecurityScopedResource()`. If a bookmark is stale, refresh it. Only `WikiBookmark` does this. It asks for read-only access, never shows a prompt or connects a drive, and works off the main thread.
 - **Screen-share protection.** `sharingType = .none` has to be applied to every window, including Settings and windows created later. Put `ScreenShareProtected` behind the content of every new scene and sheet. Check with `screencapture` on the running app: in Xcode's test runner a window can't go back from `.none`, though in the real app it can. Recheck after macOS updates, because developers have reported it failing on some versions. It doesn't cover the menu bar, which still shows up in captures, so never put record names or other user data in menu bar menus. Window titles show in the Window menu, so they never have a tag's or record's name in them. Pop-up menus, context menus, popovers and suggestion lists are covered, because `ScreenShareProtection` also watches while a menu is open. Use a sheet and not an alert for a question with a name in it, since an alert can be captured for a moment before it's hidden. The same goes for tooltips: never put a name or anything else Drew typed in `.help`. SwiftUI adds no tooltip of its own to text that's cut off.
 - **macOS offers every window's title to Spotlight,** so it can find windows (27.4, `AppKitWindowTab` in the log). It was turned down 2,951 times out of 2,951 in a Debug build, and only the title, the window's number and a date were in it. There's no setting for it, so the rule about titles above is what keeps names out. `WindowTitleTests` checks it.
 - **Don't call `pool.interrupt()` before closing the database.** It also cancels SQLite's last step of moving the WAL into the main file.
@@ -237,6 +239,9 @@ How they work:
 - **Undoing a big import rebuilds the search index** instead of deleting words one record at a time (`RowsChange.bulk`). Deleting them one by one took 18.9 seconds for 5,000 rows. Only the speed test notices if that's lost, because the result is the same.
 - **`RowsChange` covers tags and Drew's columns too,** so undoing an import takes away the tags and columns it made. `RecordsModel.catchUp(withColumns:)` follows columns that undo or redo add or take away.
 - **A sheet that changes from one step to the next hooks Return up to the new step's button a moment after the button shows.** A test waits for the button, then 150 ms (`ImportSheetTests.settle`). A `List` that appears with a new step takes the keyboard late too, so `ImportPreviewView.placeCursor` asks until it has it.
+- **In code, "vault" is Roster's own encrypted one, and Drew's Obsidian vault is "wiki"** (`WikiVault`, `WikiFolder`, `WikiNote`). In what Drew reads, the Obsidian one is "your vault".
+- **A note that can't be found isn't always broken.** `WikiVault.missing` gives nil when the vault itself can't be looked in, like when its drive isn't connected. Don't take nil for an empty set.
+- **A note's address needs every character but plain letters and digits encoded.** A bare & or # cuts the name short, and Obsidian opens the wrong note. `WikiNote.url` does it.
 - **An export writes straight into the file Drew chose,** with `Data.write` and no `.atomic`, which would write a temporary copy first. `ExportSheetTests` checks it with a folder that can't change. Touch ID comes before the save panel, and Roster checks it's still unlocked after each step, so locking writes nothing.
 - **An export takes Drew's columns, levels and issues as they are when it writes,** not when the sheet opened. Settings can delete a column while the sheet is open (`ListExport.catchingUp`).
 - **Find Duplicates… has to stay under a tenth of a second for 10,000 people.** Sorting them all by name in SQL took 40 ms, and checking each person against every group took 300. Run the speed tests after changing `DuplicateFinder`.

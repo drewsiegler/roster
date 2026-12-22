@@ -14,6 +14,8 @@ final class AppModel {
     /// What the main window shows. It only exists while Roster is unlocked.
     private(set) var records: RecordsModel?
     let panels = FilePanels()
+    /// Drew's Obsidian vault.
+    let wiki: WikiVault
     /// The questions about restoring a backup.
     @ObservationIgnored private(set) lazy var restore = RestoreModel(app: self)
 
@@ -27,6 +29,7 @@ final class AppModel {
     /// - Parameter vault: Only tests pass one.
     init(settings: AppSettings = AppSettings(), vault: VaultSession? = nil) {
         self.settings = settings
+        wiki = WikiVault(settings: settings)
         // Debug and Release have different bundle IDs, so each has its own Keychain item and database.
         keyStore = KeychainKeyStore(service: Bundle.main.bundleIdentifier ?? "io.github.drewsiegler.roster")
         self.vault = vault ?? VaultSession(
@@ -121,6 +124,9 @@ final class AppModel {
                 return false
             }
         }
+        records?.wiki = wiki
+        records?.chooseWiki = { [weak self] in await self?.panels.chooseWiki() }
+        records?.openURL = { NSWorkspace.shared.open($0) }
         records?.chooseExportFile = { [weak self] name, type in await self?.panels.chooseExport(name, type) }
         // The time spent locked shouldn't count toward the next idle lock.
         lockMonitor?.restart()

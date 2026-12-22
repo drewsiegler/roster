@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 import RosterKit
 import UniformTypeIdentifiers
@@ -75,6 +75,12 @@ final class RecordsModel {
     private(set) var detail: Record?
     /// The open record's links.
     private(set) var links: [RecordLink] = []
+    /// The open record's notes in Drew's wiki.
+    private(set) var linkedNotes: [LinkedNote] = []
+    /// Notes that were linked and aren't in the vault anymore. Nil if the vault can't be looked in.
+    var missingNotes: Set<WikiNote>?
+    var isCheckingNotes = false
+    @ObservationIgnored var noteCheck: Task<Void, Never>?
     /// What's logged about the open record, newest first.
     private(set) var activity: [Interaction] = []
     /// The day it is here, like `2026-12-19`.
@@ -119,6 +125,7 @@ final class RecordsModel {
     @ObservationIgnored let id = UUID()
     @ObservationIgnored let records: RecordRepository
     @ObservationIgnored let linkRepository: LinkRepository
+    @ObservationIgnored let wikiRepository: WikiRepository
     @ObservationIgnored let interactions: InteractionRepository
     @ObservationIgnored let logDrafts: DraftRepository
     @ObservationIgnored let fieldRepository: FieldRepository
@@ -132,6 +139,17 @@ final class RecordsModel {
     @ObservationIgnored var confirmPresence: (String) async -> Bool = { _ in false }
     /// Asks where to save an export, with a name for the file. `AppModel` sets it.
     @ObservationIgnored var chooseExportFile: (String, UTType) async -> URL? = { _, _ in nil }
+    /// Drew's Obsidian vault. `AppModel` sets it.
+    @ObservationIgnored var wiki: WikiVault? {
+        didSet {
+            wiki?.onChange = { [weak self] in self?.checkNotes() }
+            checkNotes()
+        }
+    }
+    /// Asks for the vault's folder. `AppModel` sets it.
+    @ObservationIgnored var chooseWiki: () async -> URL? = { nil }
+    /// Opens a note's address, and says whether anything could. `AppModel` sets it, so tests never open Obsidian.
+    @ObservationIgnored var openURL: (URL) -> Bool = { _ in false }
     /// For Settings.
     @ObservationIgnored let columnSettings = ColumnsModel()
     @ObservationIgnored let linkTypes: LinkTypesModel
@@ -152,6 +170,7 @@ final class RecordsModel {
     @ObservationIgnored private var rowsTask: Task<Void, Never>?
     @ObservationIgnored private var detailTask: Task<Void, Never>?
     @ObservationIgnored private var linksTask: Task<Void, Never>?
+    @ObservationIgnored private var linkedNotesTask: Task<Void, Never>?
     /// For the open record's stances.
     @ObservationIgnored private var historyTask: Task<Void, Never>?
     /// For the open issue's counts.
@@ -182,6 +201,7 @@ final class RecordsModel {
         today = Timestamp.day(from: now())
         records = RecordRepository(database)
         linkRepository = LinkRepository(database)
+        wikiRepository = WikiRepository(database)
         interactions = InteractionRepository(database)
         logDrafts = DraftRepository(database)
         fieldRepository = FieldRepository(database)
@@ -211,6 +231,9 @@ final class RecordsModel {
             let changes = center.notifications(named: name).map { _ in }
             otherTasks.append(Task { [weak self] in for await _ in changes { self?.checkDay() } })
         }
+        // Drew may have renamed a note in Obsidian just now.
+        let returns = center.notifications(named: NSApplication.didBecomeActiveNotification).map { _ in }
+        otherTasks.append(Task { [weak self] in for await _ in returns { self?.checkNotes() } })
         resumeLog()
     }
 
@@ -222,7 +245,7 @@ final class RecordsModel {
         keepLogDraft()
         ladders.close()
         isClosed = true
-        for task in [searchTask, rowsTask, detailTask, linksTask, historyTask, countsTask, notesTask, valuesTask, stancesTask, layoutTask, overdueTask].compactMap(\.self) + otherTasks { task.cancel() }
+        for task in [searchTask, rowsTask, detailTask, linksTask, linkedNotesTask, noteCheck, historyTask, countsTask, notesTask, valuesTask, stancesTask, layoutTask, overdueTask].compactMap(\.self) + otherTasks { task.cancel() }
         undoManager = nil
         drafts = [:]
         newRecord = nil
@@ -231,6 +254,9 @@ final class RecordsModel {
         selection = []
         detail = nil
         links = []
+        linkedNotes = []
+        missingNotes = nil
+        isCheckingNotes = false
         activity = []
         history = History()
         linkTypes.close()
@@ -449,6 +475,7 @@ final class RecordsModel {
         if let newRecord, !selection.contains(newRecord.id) { self.newRecord = nil }
         detailTask?.cancel()
         linksTask?.cancel()
+        linkedNotesTask?.cancel()
         historyTask?.cancel()
         reloadDetail()
         notesToUndo = detail.map { ($0.id, $0.notes) }
@@ -458,6 +485,7 @@ final class RecordsModel {
         // This one also hears about the log.
         detailTask = follow(records.observeRecord(id: detail.id)) { model, _ in model.reloadDetail() }
         linksTask = follow(linkRepository.observeLinks(of: detail.id)) { model, _ in model.reloadDetail() }
+        linkedNotesTask = follow(wikiRepository.observeLinks(of: detail.id)) { model, _ in model.reloadDetail() }
         historyTask = follow(stanceRepository.observeHistory(of: detail.id)) { model, _ in model.reloadDetail() }
     }
 
@@ -475,6 +503,11 @@ final class RecordsModel {
             if record != detail { detail = record }
             let links = try record.map { try linkRepository.links(of: $0.id) } ?? []
             if links != self.links { self.links = links }
+            let notes = try record.map { try wikiRepository.links(of: $0.id) } ?? []
+            if notes != linkedNotes {
+                linkedNotes = notes
+                checkNotes()
+            }
             let activity = try record.map { try interactions.interactions(of: $0.id) } ?? []
             if activity != self.activity { self.activity = activity }
             let values = try record.map { try fieldRepository.values(ofRecord: $0.id) } ?? [:]
