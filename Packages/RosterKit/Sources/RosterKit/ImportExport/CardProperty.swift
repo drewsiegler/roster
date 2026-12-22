@@ -66,9 +66,9 @@ struct CardProperty {
 
     /// Decoded, with its escapes still in it, and every line break as `\n`.
     var text: String {
-        let bytes = isQuotedPrintable ? Self.quotedPrintable(raw) : Array(raw)
+        let bytes = isQuotedPrintable ? EncodedText.quotedPrintable(raw) : Array(raw)
         let text = String(validating: bytes, as: UTF8.self)
-            ?? values(of: "CHARSET").first.flatMap(Self.encoding).flatMap { String(bytes: bytes, encoding: $0) }
+            ?? values(of: "CHARSET").first.flatMap(EncodedText.encoding).flatMap { String(bytes: bytes, encoding: $0) }
             ?? String(bytes: bytes, encoding: .windowsCP1252)
             ?? String(decoding: bytes, as: UTF8.self)
         return text.replacing("\r\n", with: "\n").replacing("\r", with: "\n")
@@ -122,35 +122,5 @@ struct CardProperty {
             index = text.index(after: index)
         }
         return result
-    }
-
-    private static func quotedPrintable(_ raw: ArraySlice<UInt8>) -> [UInt8] {
-        func hex(_ byte: UInt8) -> UInt8? {
-            switch byte {
-            case UInt8(ascii: "0")...UInt8(ascii: "9"): byte - UInt8(ascii: "0")
-            case UInt8(ascii: "A")...UInt8(ascii: "F"): byte - UInt8(ascii: "A") + 10
-            case UInt8(ascii: "a")...UInt8(ascii: "f"): byte - UInt8(ascii: "a") + 10
-            default: nil
-            }
-        }
-        var bytes: [UInt8] = [], index = raw.startIndex
-        bytes.reserveCapacity(raw.count)
-        while index < raw.endIndex {
-            let byte = raw[index]
-            if byte == UInt8(ascii: "="), index + 2 < raw.endIndex, let high = hex(raw[index + 1]), let low = hex(raw[index + 2]) {
-                bytes.append(high << 4 | low)
-                index += 3
-            } else {
-                bytes.append(byte)
-                index += 1
-            }
-        }
-        return bytes
-    }
-
-    private static func encoding(_ charset: String) -> String.Encoding? {
-        let encoding = CFStringConvertIANACharSetNameToEncoding(charset as CFString)
-        guard encoding != kCFStringEncodingInvalidId else { return nil }
-        return String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(encoding))
     }
 }

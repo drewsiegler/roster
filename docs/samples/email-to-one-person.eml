@@ -1,0 +1,22 @@
+Return-Path: <test.riley@example.org>
+X-Test-Sample: made up
+From: Test Riley Chen <riley.chen@example.org>
+To: Test Sam Sample <sam@example.org>
+Subject: =?UTF-8?Q?Caf=C3=A9_meeting_about_the_zoning_vote?=
+Date: Wed, 16 Dec 2026 09:14:03 -0800
+Message-Id: <sample-1@example.org>
+Mime-Version: 1.0
+Content-Type: multipart/mixed; boundary="sample"
+
+--sample
+Content-Type: text/plain; charset=utf-8
+
+THIS IS THE MESSAGE. Roster never reads it, so none of these words should show up anywhere.
+To: not.a.person@example.org
+
+--sample
+Content-Type: text/plain; name="notes.txt"
+Content-Disposition: attachment; filename="notes.txt"
+
+THIS IS AN ATTACHMENT. Roster never reads it either.
+--sample--
