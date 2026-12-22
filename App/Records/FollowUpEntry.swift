@@ -7,6 +7,8 @@ import RosterKit
 @Observable
 final class FollowUpEntry {
     let ids: [String]
+    /// True if Roster locked before it was set.
+    let wasInterrupted: Bool
     /// How many of them have a follow-up that isn't shown here, and would lose it.
     let replaces: Int
     var day = "" {
@@ -17,10 +19,15 @@ final class FollowUpEntry {
     var complaint: String?
     /// True if they started with a follow-up, so emptying the day takes it off.
     @ObservationIgnored private let hadOne: Bool
+    /// What it opened with.
+    @ObservationIgnored private var start: FollowUpDraft?
 
-    /// - Parameter current: The follow-up each record has.
-    init(_ ids: [String], current: [FollowUp?]) {
+    /// - Parameters:
+    ///   - current: The follow-up each record has.
+    ///   - draft: What was typed before Roster locked, if anything.
+    init(_ ids: [String], current: [FollowUp?], resuming draft: FollowUpDraft? = nil) {
         self.ids = ids
+        wasInterrupted = draft != nil
         let shared = Set(current.map { $0.map { [$0.on, $0.note ?? ""] } ?? [] })
         hadOne = shared.count == 1 && current.first.flatMap(\.self) != nil
         replaces = hadOne ? 0 : current.count { $0 != nil }
@@ -28,7 +35,16 @@ final class FollowUpEntry {
             day = LinkDetails.typed(followUp.on)
             note = followUp.note ?? ""
         }
+        start = self.draft
+        if let draft { (day, note) = (draft.day, draft.note) }
     }
+
+    convenience init(resuming draft: FollowUpDraft, current: [FollowUp?]) { self.init(draft.ids, current: current, resuming: draft) }
+
+    var draft: FollowUpDraft { FollowUpDraft(ids: ids, day: day, note: note) }
+
+    /// Whether locking keeps it.
+    var isWorthKeeping: Bool { wasInterrupted || draft != start }
 
     /// Nil takes off the one they have.
     func followUp() throws(Logging.Complaint) -> FollowUp? {
@@ -39,6 +55,7 @@ final class FollowUpEntry {
     func forget() {
         day = ""
         note = ""
+        start = nil
     }
 }
 

@@ -22,10 +22,19 @@ extension RecordsModel {
         let issueID = issueID ?? spectrumIssueID
         let issues = issues.filter { !$0.isArchived || $0.id == issueID }
         let start = issueID ?? lastIssueID ?? (issues.count == 1 ? issues[0].id : nil)
-        let repository = stanceRepository
         sheet = .setStance(StanceEntry(
-            targets.map(\.id), issues: issues, issueID: start.flatMap { id in issues.first { $0.id == id }?.id }, today: today
-        ) { (try? repository.current(on: $0)) ?? [:] })
+            targets.map(\.id), issues: issues, issueID: start.flatMap { id in issues.first { $0.id == id }?.id }, today: today, lookUp: lookUpStances))
+    }
+
+    /// Opens Set Stance again if Roster locked before it was set.
+    func resume(_ draft: StanceDraft) throws {
+        let issues = try stanceRepository.issues().filter { !$0.isArchived || $0.id == draft.issueID }
+        sheet = .setStance(StanceEntry(resuming: draft, issues: issues, lookUp: lookUpStances))
+    }
+
+    private var lookUpStances: (String) -> [String: StanceLevel] {
+        let repository = stanceRepository
+        return { (try? repository.current(on: $0)) ?? [:] }
     }
 
     /// - Returns: False if something has to be put right first. The sheet says what.

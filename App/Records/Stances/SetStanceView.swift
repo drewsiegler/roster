@@ -12,7 +12,12 @@ struct SetStanceView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(entry.ids.count == 1 ? "Set Stance" : "Set Stance for \(entry.ids.count.formatted()) Records").font(.headline)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(entry.ids.count == 1 ? "Set Stance" : "Set Stance for \(entry.ids.count.formatted()) Records").font(.headline)
+                if entry.wasInterrupted {
+                    Text("Roster locked before this was set.").font(.callout).foregroundStyle(.secondary)
+                }
+            }
             if entry.issues.isEmpty {
                 Text("There are no issues yet. Choose Issues from the View menu, then press ⌘N to add one.")
                     .foregroundStyle(.secondary)

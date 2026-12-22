@@ -406,6 +406,22 @@ struct MergeTests {
         #expect(try test.drafts.load() == nil)
     }
 
+    @Test func theOtherDraftsNameTheKeptRecordToo() throws {
+        try test.drafts.save(StanceDraft(ids: [a, b, union], note: "Half"))
+        try test.drafts.save(FollowUpDraft(ids: [b], note: "Half"))
+        let undo = try merge([a, b])
+        #expect(try test.drafts.loadStance()?.ids == [a, union] && test.drafts.loadFollowUp()?.ids == [a])
+        _ = try undo.applied(to: test.database)
+        #expect(try test.drafts.loadStance()?.ids == [a, b, union] && test.drafts.loadFollowUp()?.ids == [b])
+    }
+
+    @Test func aDraftNamesTheKeptIssue() throws {
+        let rent = try test.records.create(.issue, name: "Rent").id, other = try test.records.create(.issue, name: "Rents").id
+        try test.drafts.save(StanceDraft(ids: [a], issueID: other, level: .ally))
+        _ = try test.merges.merge(Merge(ids: [rent, other], kept: rent))
+        #expect(try test.drafts.loadStance() == StanceDraft(ids: [a], issueID: rent, level: .ally))
+    }
+
     // MARK: The records themselves
 
     @Test func theOthersGoToTheArchiveAsTheyWere() throws {

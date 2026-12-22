@@ -65,7 +65,46 @@ struct DraftTests {
     }
 
     @Test func oneThatCannotBeReadIsNoDraft() throws {
-        try test.execute("INSERT INTO draft VALUES ('log', '{')")
-        #expect(try test.drafts.load() == nil)
+        try test.execute("INSERT INTO draft VALUES ('log', '{'), ('stance', '{'), ('followUp', '{')")
+        #expect(try test.drafts.load() == nil && test.drafts.loadStance() == nil && test.drafts.loadFollowUp() == nil)
+    }
+
+    // MARK: Stances and follow-ups
+
+    @Test func eachSheetHasItsOwn() throws {
+        let issue = try test.records.create(.issue, name: "Sample Issue").id
+        let stance = StanceDraft(ids: [person], issueID: issue, level: .activeOpponent, day: "12/", note: "Signed the le")
+        let followUp = FollowUpDraft(ids: [person], day: "12/", note: "Bring fly")
+        try test.drafts.save(draft)
+        try test.drafts.save(stance)
+        try test.drafts.save(followUp)
+        #expect(try test.drafts.load() == draft && test.drafts.loadStance() == stance && test.drafts.loadFollowUp() == followUp)
+        try test.drafts.clear(.stance)
+        #expect(try test.drafts.load() == draft && test.drafts.loadStance() == nil && test.drafts.loadFollowUp() == followUp)
+        try test.drafts.clear(.followUp)
+        #expect(try test.drafts.load() == draft && test.drafts.loadFollowUp() == nil)
+    }
+
+    @Test func aDraftLeavesOutWhoeverWasDeleted() throws {
+        let other = try test.records.create(.person, name: "Sample Two").id
+        try test.drafts.save(StanceDraft(ids: [person, other], note: "Half"))
+        try test.drafts.save(FollowUpDraft(ids: [person, other], note: "Half"))
+        try test.records.archive([person, other])
+        #expect(try test.drafts.loadStance()?.ids == [person, other] && test.drafts.loadFollowUp()?.ids == [person, other])
+        try test.records.deleteForever([person])
+        #expect(try test.drafts.loadStance() == StanceDraft(ids: [other], note: "Half"))
+        #expect(try test.drafts.loadFollowUp() == FollowUpDraft(ids: [other], note: "Half"))
+        // With nobody left, there's nothing to go back to.
+        try test.records.deleteForever([other])
+        #expect(try test.drafts.loadStance() == nil && test.drafts.loadFollowUp() == nil)
+    }
+
+    @Test func aDraftForADeletedIssueAsksForOne() throws {
+        let issue = try test.records.create(.issue, name: "Sample Issue").id
+        try test.drafts.save(StanceDraft(ids: [person], issueID: issue, level: .ally, day: "12/1", note: "Half"))
+        try test.records.archive([issue])
+        #expect(try test.drafts.loadStance()?.issueID == issue)
+        try test.records.deleteForever([issue])
+        #expect(try test.drafts.loadStance() == StanceDraft(ids: [person], day: "12/1", note: "Half"))
     }
 }

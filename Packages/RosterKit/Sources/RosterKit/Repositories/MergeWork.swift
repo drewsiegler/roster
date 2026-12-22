@@ -126,7 +126,7 @@ struct MergeWork {
         changeStances(try stances(db), &change)
         try changeWikiLinks(db, &change)
         try changeKeptApart(db, &change)
-        if let draft = try DraftRepository.naming(kept.id, insteadOf: otherIDs, db) { change.editing[draft.key] = draft.values }
+        change.editing.merge(try DraftRepository.naming(kept.id, insteadOf: otherIDs, db)) { $1 }
         return change
     }
 

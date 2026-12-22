@@ -66,21 +66,10 @@ extension RecordsModel {
         change("Delete Entry") { try interactions.delete(entry.id) }
     }
 
-    // MARK: Half-written entries
-
-    /// Keeps what's in Quick Log, because Roster is about to lock.
-    func keepLogDraft() {
-        guard case .log(let logging) = sheet, logging.isWorthKeeping else { return }
-        attempt(Problem.saving) { try logDrafts.save(logging.draft) }
-    }
-
     /// Opens Quick Log again if Roster locked before an entry was saved.
-    func resumeLog() {
-        attempt(Problem.reading) {
-            guard let draft = try logDrafts.load() else { return }
-            let ids = draft.participants.compactMap { if case .record(let id) = $0 { id } else { nil } }
-            sheet = .log(Logging(resuming: draft, try chips(for: ids), search: try searchForParticipants()))
-        }
+    func resume(_ draft: LogDraft) throws {
+        let ids = draft.participants.compactMap { if case .record(let id) = $0 { id } else { nil } }
+        sheet = .log(Logging(resuming: draft, try chips(for: ids), search: try searchForParticipants()))
     }
 
     // MARK: Helpers

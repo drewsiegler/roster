@@ -127,7 +127,7 @@ final class RecordsModel {
     @ObservationIgnored let linkRepository: LinkRepository
     @ObservationIgnored let wikiRepository: WikiRepository
     @ObservationIgnored let interactions: InteractionRepository
-    @ObservationIgnored let logDrafts: DraftRepository
+    @ObservationIgnored let sheetDrafts: DraftRepository
     @ObservationIgnored let fieldRepository: FieldRepository
     @ObservationIgnored let stanceRepository: StanceRepository
     @ObservationIgnored let merges: MergeRepository
@@ -203,7 +203,7 @@ final class RecordsModel {
         linkRepository = LinkRepository(database)
         wikiRepository = WikiRepository(database)
         interactions = InteractionRepository(database)
-        logDrafts = DraftRepository(database)
+        sheetDrafts = DraftRepository(database)
         fieldRepository = FieldRepository(database)
         stanceRepository = StanceRepository(database)
         merges = MergeRepository(database)
@@ -234,7 +234,7 @@ final class RecordsModel {
         // Drew may have renamed a note in Obsidian just now.
         let returns = center.notifications(named: NSApplication.didBecomeActiveNotification).map { _ in }
         otherTasks.append(Task { [weak self] in for await _ in returns { self?.checkNotes() } })
-        resumeLog()
+        resumeDraft()
     }
 
     /// Saves what's being typed, then lets go of everything. Call this before the database closes.
@@ -242,7 +242,7 @@ final class RecordsModel {
         guard !isClosed else { return }
         saveDrafts()
         saveLayout()
-        keepLogDraft()
+        keepDraft()
         ladders.close()
         isClosed = true
         for task in [searchTask, rowsTask, detailTask, linksTask, linkedNotesTask, noteCheck, historyTask, countsTask, notesTask, valuesTask, stancesTask, layoutTask, overdueTask].compactMap(\.self) + otherTasks { task.cancel() }
@@ -289,8 +289,7 @@ final class RecordsModel {
             sheet.list?.forget()
             return sheet.forget()
         }
-        // Saved or thrown away, so it doesn't come back.
-        if case .log(let logging) = sheet, logging.wasInterrupted { attempt(Problem.saving) { try logDrafts.clear() } }
+        clearDraft(of: sheet)
         Task {
             try? await Task.sleep(for: .milliseconds(500))
             // Find Duplicates… comes back after a merge, so its list stays until both are closed.

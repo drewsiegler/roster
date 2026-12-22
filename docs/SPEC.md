@@ -246,9 +246,9 @@ CREATE TABLE tableLayout (
   layout TEXT NOT NULL                        -- JSON: columns in order, with widths and which ones show, and the sort
 );
 
--- What's half-written in Quick Log when Roster locks. It has one row at most, and saving or canceling empties it
+-- What's half done in Quick Log, Set Stance or Set Follow-up when Roster locks. Saving or canceling empties it
 CREATE TABLE draft (
-  kind     TEXT PRIMARY KEY,                  -- always "log"
+  kind     TEXT PRIMARY KEY,                  -- "log", "stance" or "followUp"
   contents TEXT NOT NULL                      -- JSON
 );
 
@@ -463,7 +463,7 @@ A sheet for logging an interaction from anywhere in the app.
 - "Set a follow-up," with a date and note, applied to some or all participants. It starts with every person ticked, or everyone if there are no people. If someone already has a follow-up, their row says which date it replaces.
 - When an event record is a participant, a checkbox: "Add people as attendees" (creates `attended` links).
 - ⌘Return saves. Canceling asks first only if something was typed.
-- If Roster locks or quits first, what was typed is kept (after Done, the follow-up's note too) in the encrypted database, and Quick Log opens with it at the next unlock.
+- If Roster locks or quits first, what was typed is kept (after Done, the follow-up's note too) in the encrypted database, and Quick Log opens with it at the next unlock. Set Stance and Set Follow-up do the same.
 
 ### Jump / Link palette (⌘K)
 - Fuzzy search for any record by name, or by the start of an email address. Archived records are found too.

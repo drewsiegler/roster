@@ -479,4 +479,67 @@ struct FollowUpTests {
         #expect(records.overdueCount == 0 && records.sheet == nil)
         #expect(!records.save(entry))
     }
+
+    private func locked() throws -> (RecordsModel, AppDatabase) {
+        records.close()
+        let database = try vault.reopenedDatabase()
+        return (RecordsModel(database: database), database)
+    }
+
+    @Test func lockingKeepsWhatWasTyped() async throws {
+        let people = try add(.person, "Sample Person", "Sample Two")
+        try set(day(3), "Flyers", for: [people[0]])
+        try await select(people)
+        let entry = try #require(entry())
+        entry.day = "12/"
+        entry.note = "Bring fly"
+        let (later, database) = try locked()
+        guard case .setFollowUp(let back) = later.sheet else { return #expect(Bool(false)) }
+        #expect(back.wasInterrupted && Set(back.ids) == Set(people) && back.day == "12/" && back.note == "Bring fly" && back.replaces == 1)
+        // Locking again before it's finished keeps it again.
+        later.close()
+        guard case .setFollowUp(let again) = RecordsModel(database: database).sheet else { return #expect(Bool(false)) }
+        #expect(again.note == "Bring fly")
+    }
+
+    /// Emptying the day takes off the one they have, after unlocking too.
+    @Test func lockingKeepsAnEmptiedDay() async throws {
+        let person = try add(.person, "Sample Person")
+        try set(day(3), "Flyers", for: person)
+        try await select(person)
+        try #require(entry()).day = ""
+        let (later, database) = try locked()
+        guard case .setFollowUp(let back) = later.sheet else { return #expect(Bool(false)) }
+        #expect(back.day.isEmpty && later.save(back))
+        #expect(try RecordRepository(database).record(id: person[0])?.row.followUpOn == nil)
+    }
+
+    @Test(arguments: [true, false]) func savingOrCancelingForgetsTheDraft(isSaved: Bool) async throws {
+        let person = try add(.person, "Sample Person")
+        try await select(person)
+        let entry = try #require(entry())
+        entry.day = LinkDetails.typed(day(5))
+        entry.note = "Bring flyers"
+        let (later, database) = try locked()
+        let window = TestWindow(Host(records: later))
+        #expect(try await eventually { window.shows("Roster locked before this was set.") })
+        #expect(try DraftRepository(database).loadFollowUp() != nil)
+        try await pause()
+        try window.press(isSaved ? .enter : .escape)
+        #expect(try await eventually { window.window.attachedSheet == nil })
+        #expect(try DraftRepository(database).loadFollowUp() == nil)
+        #expect(try RecordRepository(database).record(id: person[0])?.row.followUpNote == (isSaved ? "Bring flyers" : nil))
+        #expect(RecordsModel(database: database).sheet == nil)
+        window.close()
+    }
+
+    @Test func anUntouchedSheetLeavesNoDraft() async throws {
+        let person = try add(.person, "Sample Person")
+        try set(day(3), "Flyers", for: person)
+        try await select(person)
+        _ = try #require(entry())
+        let (later, database) = try locked()
+        #expect(later.sheet == nil)
+        #expect(try DraftRepository(database).loadFollowUp() == nil)
+    }
 }

@@ -32,6 +32,12 @@ extension RecordsModel {
         }
     }
 
+    /// Opens Set Follow-up again if Roster locked before it was set.
+    func resume(_ draft: FollowUpDraft) throws {
+        let found = try records.matches(draft.ids)
+        sheet = .setFollowUp(FollowUpEntry(resuming: draft, current: draft.ids.map { found[$0]?.followUp }))
+    }
+
     /// - Returns: False if the day has to be put right first. The sheet says so.
     func save(_ entry: FollowUpEntry) -> Bool {
         do {

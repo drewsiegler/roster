@@ -7,6 +7,8 @@ import RosterKit
 @Observable
 final class StanceEntry {
     let ids: [String]
+    /// True if Roster locked before it was set.
+    let wasInterrupted: Bool
     /// The issues to choose from, in name order.
     private(set) var issues: [RecordMatch]
     var issueID: String? {
@@ -27,6 +29,8 @@ final class StanceEntry {
     /// What has to be put right, until something changes.
     var complaint: String?
     @ObservationIgnored private let lookUp: (String) -> [String: StanceLevel]
+    /// What it opened with.
+    @ObservationIgnored private var start: StanceDraft?
 
     /// - Parameter lookUp: Where everyone stands on an issue, by record ID.
     init(_ ids: [String], issues: [RecordMatch], issueID: String?, today: String, lookUp: @escaping (String) -> [String: StanceLevel]) {
@@ -34,9 +38,29 @@ final class StanceEntry {
         self.issues = issues
         self.issueID = issueID
         self.lookUp = lookUp
+        wasInterrupted = false
         day = LinkDetails.typed(today)
         load()
+        start = draft
     }
+
+    /// - Parameter draft: What was typed before Roster locked.
+    init(resuming draft: StanceDraft, issues: [RecordMatch], lookUp: @escaping (String) -> [String: StanceLevel]) {
+        ids = draft.ids
+        self.issues = issues
+        issueID = draft.issueID
+        self.lookUp = lookUp
+        wasInterrupted = true
+        day = draft.day
+        load()
+        level = draft.level
+        note = draft.note
+    }
+
+    var draft: StanceDraft { StanceDraft(ids: ids, issueID: issueID, level: level, day: day, note: note) }
+
+    /// Whether locking keeps it.
+    var isWorthKeeping: Bool { wasInterrupted || draft != start }
 
     private func load() {
         complaint = nil
@@ -60,7 +84,9 @@ final class StanceEntry {
     func forget() {
         issueID = nil
         issues = []
+        day = ""
         note = ""
+        start = nil
     }
 }
 

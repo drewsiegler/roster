@@ -12,6 +12,9 @@ struct SetFollowUpView: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(entry.ids.count == 1 ? "Set Follow-up" : "Set Follow-up for \(entry.ids.count.formatted()) Records").font(.headline)
+                if entry.wasInterrupted {
+                    Text("Roster locked before this was set.").font(.callout).foregroundStyle(.secondary)
+                }
                 if entry.replaces > 0 {
                     Text(entry.replaces == 1
                         ? "1 of them has a follow-up already. This replaces it."
