@@ -44,9 +44,7 @@ public struct MergeRepository: Sendable {
         for (offset, a) in ids.enumerated() {
             for b in ids[(offset + 1)...] {
                 let pair = DuplicateFinder.Pair(a, b)
-                change.adding[RowsChange.Key(.notDuplicate, pair.first, pair.second)] = [
-                    "firstId": pair.first.databaseValue, "secondId": pair.second.databaseValue,
-                ]
+                change.adding[pair.key] = pair.values
             }
         }
         return try change.applied(to: database)
@@ -59,4 +57,10 @@ public struct MergeRepository: Sendable {
     public func merge(_ merge: Merge) throws -> RowsChange {
         try database.pool.write { try MergeWork(merge, $0).change(at: now(), $0).apply($0) }
     }
+}
+
+extension DuplicateFinder.Pair {
+    /// Its row in `notDuplicate`.
+    var key: RowsChange.Key { .init(.notDuplicate, first, second) }
+    var values: RowsChange.Values { ["firstId": first.databaseValue, "secondId": second.databaseValue] }
 }

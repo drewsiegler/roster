@@ -11,24 +11,12 @@ struct MergeView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Merge \(entry.merge.ids.count.formatted()) \(entry.kind?.plural ?? "Records")").font(.headline)
             if let preview = entry.preview {
-                Grid(alignment: .leadingFirstTextBaseline, verticalSpacing: 8) {
-                    GridRow {
-                        // The pop-up has the same name, for VoiceOver.
-                        Text("Keep").accessibilityHidden(true)
-                        KeyboardPicker(title: "Keep", selection: $entry.kept, choices: labels(preview.records))
-                            .focused($isChoosingKept)
-                    }
-                    if !preview.conflicts.isEmpty {
-                        GridRow {
-                            Text("Where they differ, choose what to keep:").foregroundStyle(.secondary).gridCellColumns(2).padding(.top, 4)
-                        }
-                    }
-                    ForEach(preview.conflicts) { conflict in
-                        GridRow {
-                            Text(title(conflict.column)).accessibilityHidden(true)
-                            KeyboardPicker(title: title(conflict.column), selection: choice(conflict), choices: options(conflict, preview))
-                        }
-                    }
+                // Drew can have any number of columns, and the buttons have to stay on the screen.
+                if preview.conflicts.count > Self.mostWithoutScrolling {
+                    // The last row that shows is cut in half, so it's clear that there are more.
+                    ScrollView { choices(preview).frame(maxWidth: .infinity, alignment: .leading) }.frame(height: 396)
+                } else {
+                    choices(preview)
                 }
                 Text(summary(preview)).fixedSize(horizontal: false, vertical: true)
             }
@@ -42,6 +30,30 @@ struct MergeView: View {
         .padding(20)
         .frame(width: 480)
         .onAppear { isChoosingKept = true }
+    }
+
+    private func choices(_ preview: MergePreview) -> some View {
+        Grid(alignment: .leadingFirstTextBaseline, verticalSpacing: 8) {
+            GridRow {
+                // The pop-up has the same name, for VoiceOver.
+                Text("Keep").accessibilityHidden(true)
+                KeyboardPicker(title: "Keep", selection: $entry.kept, choices: labels(preview.records))
+                    .focused($isChoosingKept)
+            }
+            if !preview.conflicts.isEmpty {
+                GridRow {
+                    Text(preview.conflicts.count > Self.mostWithoutScrolling
+                        ? "They differ in \(preview.conflicts.count.formatted()) places. Choose what to keep:" : "Where they differ, choose what to keep:")
+                        .foregroundStyle(.secondary).gridCellColumns(2).padding(.top, 4)
+                }
+            }
+            ForEach(preview.conflicts) { conflict in
+                GridRow {
+                    Text(title(conflict.column)).accessibilityHidden(true)
+                    KeyboardPicker(title: title(conflict.column), selection: choice(conflict), choices: options(conflict, preview))
+                }
+            }
+        }
     }
 
     /// Tells apart records with the same name. The day each was added is there only if nothing else tells them apart.
@@ -86,6 +98,16 @@ struct MergeView: View {
         }
     }
 
+    /// Whether Drew chose something else over what the kept record says. Names and contact info have their own sentence.
+    private func isReplacing(_ conflict: Merge.Conflict) -> Bool {
+        guard !Self.listed.contains(conflict.column.field), conflict.column.field != .sortName, conflict.values[entry.kept] != nil else { return false }
+        let chosen = entry.choice(for: conflict)
+        return entry.options(for: conflict).first { $0.ids.contains(chosen) }?.ids.contains(entry.kept) == false
+    }
+
+    private static let mostWithoutScrolling = 10
+    private static let listed: [RecordField?] = [.name, .email, .phone, .website, .address]
+
     private func summary(_ preview: MergePreview) -> String {
         func count(_ number: Int, _ one: String, _ many: String) -> String? {
             number == 0 ? nil : "\(number.formatted()) \(number == 1 ? one : many)"
@@ -96,10 +118,12 @@ struct MergeView: View {
         ].compactMap(\.self)
         let kept = preview.records.first { $0.id == entry.kept }?.name ?? ""
         let others = preview.records.count - 1
+        let isListing = preview.conflicts.contains { Self.listed.contains($0.column.field) }, isReplacing = preview.conflicts.contains(where: isReplacing)
         return [
             gets.isEmpty ? nil : "\(kept) gets \(gets.formatted(.list(type: .and)))",
-            preview.conflicts.contains { [.name, .email, .phone, .website, .address].contains($0.column.field) }
-                ? "Names and contact info that aren’t kept go in its notes" : nil,
+            isListing && isReplacing ? "Names and contact info that aren’t kept, and what you replace on \(kept), go in its notes"
+                : isListing ? "Names and contact info that aren’t kept go in its notes"
+                : isReplacing ? "What you replace on \(kept) goes in its notes" : nil,
             others == 1 ? "The other one goes to the Archive, as it is now" : "The other \(others.formatted()) go to the Archive, as they are now",
             preview.linksBetween == 0 ? nil
                 : preview.linksBetween == 1 ? "The link between them goes away" : "The \(preview.linksBetween.formatted()) links between them go away",

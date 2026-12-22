@@ -495,7 +495,7 @@ Only Drew starts a merge. Nothing is ever merged automatically, by an import or 
   |---|---|
   | A field only one of them has | is filled in |
   | Name, email, phone, website or address that wasn't chosen | goes into the notes, under "Also known as" or "Other contact info" |
-  | Any other value that wasn't chosen | stays on the record in the Archive |
+  | Any other value that wasn't chosen | stays on the record in the Archive. If it was the kept record's own, it goes into the notes under "Replaced in a merge", because that record isn't in the Archive |
   | Notes | are joined, the kept record's first. The same text isn't repeated |
   | Tags, several-choice columns | all of them |
   | Checkboxes | ticked if any was |
@@ -504,15 +504,16 @@ Only Drew starts a merge. Nothing is ever merged automatically, by an import or 
   | Log entries | move. One they were both in lists the person once |
   | Stances | move with their whole history, and the latest one is current. An exact repeat is kept once |
   | Links to wiki notes | move |
+  | Not the Same | whoever isn't the same as one of them isn't the same as the kept one either |
   | "Added" date | the earliest |
 
 - The others go to the Archive with their own fields, so a wrong merge can still be looked up.
 - Merging issues moves everyone's stances to the kept one, and the stance columns, sorts and filters follow.
-- ⌘Z undoes a merge in one step, until Roster locks.
+- ⌘Z undoes a merge in one step, until Roster locks. Notes typed just before are a step of their own.
 
 **Find Duplicates…** (Records menu) lists groups of one kind that may be the same, the surest first, and says why: the same email; the same phone number, however it's typed; the same name, also as "Lee, Jordan", ignoring accents, capitals and punctuation; or, for people, a similar name (the same last name, and one first name starts the other, or only a middle name differs), offered two at a time.
 - Emails and phones under "Other contact info" in the notes count too, so a third source still matches after two have been merged. An email or phone shared by more than 10 records doesn't count, since it's an office's main line or a family's address. Nicknames like Bob and Robert aren't matched. The Archive is left out.
-- **Merge…** opens the Merge sheet for a group, and comes back to the list after. **Not the Same** is remembered, and ⌘Z undoes it.
+- **Merge…** opens the Merge sheet for a group, and comes back to the list after. **Not the Same** is remembered, and ⌘Z undoes it. Two records Drew said aren't the same are never in one group, even when a third looks like both. The third is offered with one of them, and with the next if that isn't the same either.
 - It only makes a list. Nothing changes until Drew merges a group or says it isn't the same.
 
 ### Keyboard shortcuts
@@ -570,18 +571,18 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
 ## 7. Getting data in and out
 
 **CSV import** (File → Import CSV…, or drop a `.csv` file on the window)
-- Handles exports from Excel, Numbers and Google Sheets: UTF-8 with or without a BOM, UTF-16 and Windows-1252; quoted fields and line breaks inside fields; commas, semicolons or tabs between cells, and Excel's `sep=` line. Up to 50,000 rows or 50 MB at a time.
+- Handles exports from Excel, Numbers and Google Sheets: UTF-8 with or without a BOM (a bad byte only spoils its own character), UTF-16 and Windows-1252; quoted fields and line breaks inside fields; commas, semicolons or tabs between cells, and Excel's `sep=` line. Up to 50,000 rows or 50 MB at a time.
 - A file Roster can't read says what to do instead: an Excel or Numbers file is saved as CSV first, a quote that never closes names its line, and several files at once are imported one by one.
 - Steps:
   1. Choose the record kind. It starts as the kind showing.
   2. Map each column. Roster guesses from the heading, and from the values when the heading says nothing. A column can become:
-     - a built-in field, or for people a first or last name (joined into the name, with "Last, First" as the sort name)
+     - a built-in field, or for people a first or last name (joined into the name, with "Last, First" as the sort name). Google puts several emails, phones, websites or addresses in one cell with `:::` between them: the first goes in the field and the rest under "Other contact info"
      - the notes
      - an existing custom field
      - a new custom field, typed from its values, with the choices the file has
      - tags (commas or semicolons between them)
-     - **a linked record**, which finds or creates records of a chosen kind and links them with a chosen link type (for example, an "Organization" column becomes orgs linked as "member of"), and a role column for those links. A name that's in Roster links to that record; otherwise a name that's a row of the same file links to that row. Nothing links to itself.
-     - ignore
+     - **a linked record**, which finds or creates records of a chosen kind and links them with a chosen link type (for example, an "Organization" column becomes orgs linked as "member of"), and a role column for those links. A role in a row that links to nobody goes in the notes with its heading. A name that's in Roster links to that record; otherwise a name that's a row of the same file links to that row. Nothing links to itself.
+     - ignore. Roster only starts a column with values there if it says what kind of email or phone the one beside it is, or repeats part of an address. Columns with nothing in them aren't listed
   3. Preview, with duplicate detection: email match first, then phone, then an exact name match within the kind, then a similar name. A row can look like a record in Roster or an earlier row of the file, and the rows that do are listed first. Each row is Create or Skip, and Skip All That Look Alike skips them all at once. An import only adds records: it never merges or changes one that's there, and never makes two rows one. Drew merges afterwards, with Find Duplicates… (§5).
      - A linked name that two records have asks which one. The oldest is chosen until Drew picks.
      - "Tag everyone" gives every new record a tag.
@@ -599,7 +600,7 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
 - vCard (nice-to-have, M8; see below).
 - Every export is plaintext, so each one needs Touch ID and shows a warning (§3).
   - The file goes only where Drew chooses, written straight into it, with no temporary file. The suggested file name has no names in it.
-  - Locking cancels an export, and nothing is written.
+  - Locking cancels an export, and nothing is written. If a new file can't be finished, the part that was written is deleted.
 
 **vCard import** *(M6)* **and export** *(nice-to-have, M8)*
 
@@ -616,7 +617,7 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
   | the preferred EMAIL, TEL, URL, ADR | `email`, `phone`, `website`, `address` |
   | the others | added to notes under "Other contact info" |
   | ORG (+ TITLE) | an org record, found or created, linked with the chosen link type; TITLE becomes the role of the link to the first org. If every link type from people to orgs is hidden, "Company:" and "Title:" go in the notes instead |
-  | a company's own card (KIND:org, "show as company" in Contacts, or a card with only an org name) | an org named after the company. A person's name on it goes in the notes as "Contact:" |
+  | a company's own card (KIND:org, "show as company" in Contacts, or a card with only an org name) | an org named after the company. A person's name on it goes in the notes as "Contact:", and TITLE as "Title:" |
   | CATEGORIES | tags, except Google's own "myContacts" and "starred" |
   | NOTE | added to notes |
   | PHOTO, BDAY, everything else | ignored |

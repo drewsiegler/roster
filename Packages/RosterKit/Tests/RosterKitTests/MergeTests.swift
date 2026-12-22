@@ -61,8 +61,9 @@ struct MergeTests {
         try merge([a, b, c], choosing: [.field(.engagement): b])
         #expect(try record(a).pronouns == "she/her")
         #expect(try record(a).engagementRank == 3)
-        // Only names and ways to reach someone go in the notes.
-        #expect(try record(a).notes == "")
+        // Her other pronouns are in the Archive, and the engagement she had is only here.
+        let level = try #require(try test.records.engagementLevels(for: .person).first { $0.rank == 1 }).name
+        #expect(try record(a).notes == "Replaced in a merge\nEngagement: \(level)")
         #expect(try record(b).pronouns == "they/them")
     }
 
@@ -461,6 +462,87 @@ struct MergeTests {
         #expect(kept.tags.count == 3)
         #expect(try test.stances.history(of: a).count == 3)
         #expect(try test.interactions.interactions(of: a).count == 3)
+    }
+
+    /// The kept record isn't in the Archive, so its notes are the only place left for what Drew replaces.
+    @Test func whatIsReplacedOnTheKeptRecordGoesInItsNotes() throws {
+        let story = try test.fields.add(CustomField(kind: .person, name: "Background", type: .longText))
+        let side = try test.fields.add(CustomField(kind: .person, name: "Side of Town", type: .choice, choices: [.init(name: "East"), .init(name: "West")]))
+        for (id, word, number) in [(a, "KEPT", 1), (b, "OTHER", 3)] {
+            try test.fields.set("\(word) story", of: story.id, for: [id])
+            try test.fields.set(side.choices[number / 2].id, of: side.id, for: [id])
+            try set(.pronouns, "\(word) pronouns", of: id)
+            try test.records.setEngagement(number, for: [id])
+            try test.records.setFollowUp(FollowUp(on: "2027-02-0\(number)", note: "\(word) follow-up"), for: [id])
+            try test.records.setNotes("\(word) notes", for: id)
+        }
+        let before = try tables(), level = try #require(try test.records.engagementLevels(for: .person).first { $0.rank == 1 }).name
+        let columns: [ColumnID] = [.custom(story.id), .custom(side.id), .field(.pronouns), .field(.engagement), .field(.followUpOn)]
+        let undo = try merge([a, b], choosing: Dictionary(uniqueKeysWithValues: columns.map { ($0, b) }))
+        let kept = try record(a), day = try #require(Timestamp.date(fromDay: "2027-02-01")).formatted(date: .abbreviated, time: .omitted)
+        #expect(kept.pronouns == "OTHER pronouns" && kept.engagementRank == 3)
+        #expect(kept.notes == """
+            KEPT notes
+
+            OTHER notes
+
+            Replaced in a merge
+            Pronouns: KEPT pronouns
+            Engagement: \(level)
+            Follow-up: \(day), KEPT follow-up
+            Background: KEPT story
+            Side of Town: East
+            """)
+        _ = try undo.applied(to: test.database)
+        #expect(try tables() == before)
+    }
+
+    @Test func whatIsOnlyFilledInOrLeftBehindIsntCalledReplaced() throws {
+        try set(.website, "example.org", of: b)
+        try set(.name, "Jordan M. Lee", of: b)
+        try set(.sortName, "Lee, Jordan", of: a)
+        try set(.sortName, "Lee, Jordan M.", of: b)
+        try set(.pronouns, "she/her", of: a)
+        try set(.pronouns, "they/them", of: b)
+        // The website was blank, the pronouns stay, and the old sort name is only the old name again.
+        try merge([a, b], choosing: [.field(.name): b, .field(.sortName): b])
+        #expect(try record(a).notes == "Also known as: Jordan Lee")
+    }
+
+    @Test func choosingTheSameValueReplacesNothing() throws {
+        for id in [a, b] {
+            try set(.pronouns, "they/them", of: id)
+            try test.records.setEngagement(2, for: [id])
+            try test.records.setFollowUp(FollowUp(on: "2027-02-01", note: "Call"), for: [id])
+        }
+        try merge([a, b], choosing: [.field(.pronouns): b, .field(.engagement): b, .field(.followUpOn): b])
+        #expect(try record(a).notes == "")
+    }
+
+    @Test func anEndThatGoesWithAnotherStartIsInTheNotes() throws {
+        let (first, second) = (try test.records.create(.campaign, name: "Rent Strike").id, try test.records.create(.campaign, name: "Rent Strike").id)
+        try set(.startsAt, "2026-03-01", of: first)
+        try set(.endsAt, "2026-03-31", of: first)
+        try set(.startsAt, "2026-05-01", of: second)
+        try merge([first, second], choosing: [.field(.startsAt): second])
+        let kept = try record(first)
+        func shown(_ day: String) throws -> String { try #require(Timestamp.date(fromDay: day)).formatted(date: .abbreviated, time: .omitted) }
+        #expect(kept.startsAt == "2026-05-01" && kept.endsAt == nil)
+        #expect(kept.notes == "Replaced in a merge\nStarts: \(try shown("2026-03-01"))\nEnds: \(try shown("2026-03-31"))")
+    }
+
+    @Test func aMergeRemembersWhoIsntTheSame() throws {
+        try test.merges.keepApart([a, b])
+        // The new one is the one kept.
+        let undo = try merge([c, a])
+        #expect(try test.merges.duplicates(of: .person).isEmpty)
+        _ = try undo.applied(to: test.database)
+        #expect(try test.count("notDuplicate") == 1)
+        // And the other way around, where it knows already, so undo leaves that alone.
+        let other = try merge([a, c])
+        #expect(try test.merges.duplicates(of: .person).isEmpty && test.count("notDuplicate") == 1)
+        _ = try other.applied(to: test.database)
+        #expect(try test.count("notDuplicate") == 1)
     }
 
     // MARK: Undo

@@ -50,18 +50,21 @@ public struct ImportColumns: Equatable, Sendable {
 
     private func record(_ cells: [String]) -> ImportedRecord {
         var record = ImportedRecord(kind: kind, name: "")
-        var first: [String] = [], last: [String] = [], addresses: [String] = [], notes: [(heading: String, text: String)] = []
-        var role: String?, roleLinks: Range<Int>?
+        var first: [String] = [], last: [String] = [], addresses: [String] = [], notes: [(heading: String, text: String, isNotes: Bool)] = []
+        var role: (heading: String, text: String)?, roleLinks: Range<Int>?
         for (index, target) in targets.enumerated() {
             let text = index < cells.count ? DelimitedText.unguarded(cells[index].trimmingCharacters(in: .whitespacesAndNewlines)) : ""
             guard !text.isEmpty else { continue }
             switch target {
             case .ignore: break
-            case .field(.address): addresses.append(text)
+            case .field(let field) where OtherContactInfo.fields.contains(field):
+                var several = Self.several(in: text)[...]
+                if field == .address { addresses += several.popFirst().map { [$0] } ?? [] }
+                else if record.values[.field(field)] == nil { record.values[.field(field)] = several.popFirst() }
+                record.extraContacts += several.map { .init(field: field, value: $0) }
             case .field(let field) where record.values[.field(field)] == nil: record.values[.field(field)] = text
-            case .field(let field) where [.email, .phone, .website].contains(field): record.extraContacts.append(.init(field: field, value: text))
             case .custom(let id) where record.values[.custom(id)] == nil: record.values[.custom(id)] = text
-            case .field, .custom, .notes: notes.append((names[index], text))
+            case .field, .custom, .notes: notes.append((names[index], text, target == .notes))
             case .firstName: first.append(text)
             case .lastName: last.append(text)
             case .newColumn: record.newValues[String(index)] = text
@@ -69,14 +72,18 @@ public struct ImportColumns: Equatable, Sendable {
             case .linked(let kind, let label):
                 let start = record.links.count
                 for name in Self.linkedNames(in: text) { record.links.append(.init(name: name, kind: kind, label: label)) }
-                if roleLinks == nil { roleLinks = start..<record.links.count }
-            case .role: role = role ?? text
+                if roleLinks == nil, record.links.count > start { roleLinks = start..<record.links.count }
+            case .role where role == nil: role = (names[index], text)
+            case .role: notes.append((names[index], text, false))
             }
         }
-        if let role, let roleLinks { for index in roleLinks { record.links[index].role = role } }
+        if let role {
+            // With nobody to have it with, it goes in the notes so it isn't lost.
+            if let roleLinks { for index in roleLinks { record.links[index].role = role.text } } else { notes.append((role.heading, role.text, false)) }
+        }
         if !addresses.isEmpty { record.values[.field(.address)] = addresses.joined(separator: ", ") }
-        // One notes column goes in as it is. With more, each says which column it came from.
-        record.notes = notes.count == 1 ? [notes[0].text] : notes.map { "\($0.heading): \($0.text)" }
+        // One notes column goes in as it is. Anything else says which column it came from.
+        record.notes = notes.count == 1 && notes[0].isNotes ? [notes[0].text] : notes.map { "\($0.heading): \($0.text)" }
 
         let full = (first + last).joined(separator: " ")
         record.name = record.values.removeValue(forKey: .field(.name)) ?? (full.isEmpty ? record.values[.field(.email)] ?? "" : full)
@@ -85,6 +92,9 @@ public struct ImportColumns: Equatable, Sendable {
         }
         return record
     }
+
+    /// Google puts several emails, phones, websites or addresses in one cell, with `:::` between them.
+    static func several(in text: String) -> [String] { text.split(separator: ":::").compactMap { RecordRepository.cleaned(String($0)) } }
 
     /// Commas or semicolons between them, or Google's `:::`. Google's own groups, like `* starred`, are left out.
     static func tagNames(in text: String) -> [String] {

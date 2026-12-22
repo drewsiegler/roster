@@ -10,13 +10,13 @@ struct ImportPreviewView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(model.isCards ? "Check the Cards" : "Check the Rows").font(.headline)
             Text(model.summary).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            ForEach(model.ambiguousNames, id: \.self) { name in
-                if let matches = model.preview.ambiguous[name], let first = matches.first {
-                    HStack {
-                        Text("\(matches.count) \(name.kind.plural.lowercased()) are named “\(name.name)”. Link to:")
-                        KeyboardPicker(title: "Link to", selection: chosen(name, or: first.id), choices: matches.map { ($0.id, label($0)) }).fixedSize()
-                    }
-                }
+            // The list and the buttons have to stay on the screen.
+            if model.ambiguousNames.count > 4 {
+                Text("\(model.ambiguousNames.count.formatted()) names match more than one record. Choose which to link to:")
+                // The last one that shows is cut in half, so it's clear that there are more.
+                ScrollView { ambiguousNames.frame(maxWidth: .infinity, alignment: .leading) }.frame(height: 122)
+            } else if !model.ambiguousNames.isEmpty {
+                ambiguousNames
             }
             List(model.preview.rows, selection: $model.selection) { row in
                 HStack {
@@ -45,6 +45,19 @@ struct ImportPreviewView: View {
             }
         }
         .task { await placeCursor() }
+    }
+
+    private var ambiguousNames: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(model.ambiguousNames, id: \.self) { name in
+                if let matches = model.preview.ambiguous[name], let first = matches.first {
+                    HStack {
+                        Text("\(matches.count) \(name.kind.plural.lowercased()) are named “\(name.name)”. Link to:")
+                        KeyboardPicker(title: "Link to", selection: chosen(name, or: first.id), choices: matches.map { ($0.id, label($0)) }).fixedSize()
+                    }
+                }
+            }
+        }
     }
 
     /// The list may not be there yet when this first asks for the keyboard, so it asks until it has it.

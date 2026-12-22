@@ -38,7 +38,7 @@ struct DuplicateFinder {
 
     /// - Parameters:
     ///   - candidates: In the order they were made.
-    ///   - apart: Pairs Drew said aren't the same.
+    ///   - apart: Pairs Drew said aren't the same. They're never in one group, whoever else is like both of them.
     /// - Returns: The surest first.
     static func groups(_ candidates: [Candidate], of kind: RecordKind, apart: Set<Pair>) -> [DuplicateGroup] {
         var parent = Array(candidates.indices), reasons: [Int: DuplicateGroup.Reason] = [:]
@@ -47,10 +47,21 @@ struct DuplicateFinder {
             while parent[index] != index { (parent[index], index) = (parent[parent[index]], parent[index]) }
             return index
         }
+        // By the first of each group, the ones in it that have someone to stay apart from.
+        var wary: [Int: [Int]] = [:]
+        if !apart.isEmpty {
+            let ids = Set(apart.flatMap { [$0.first, $0.second] })
+            for index in candidates.indices where ids.contains(candidates[index].id) { wary[index] = [index] }
+        }
         func join(_ a: Int, _ b: Int, _ reason: DuplicateGroup.Reason) {
-            guard !apart.contains(Pair(candidates[a].id, candidates[b].id)) else { return }
             let (first, second) = (root(a), root(b))
-            if first != second { parent[second] = first }
+            if first != second {
+                if let some = wary[first], let others = wary[second] {
+                    guard !some.contains(where: { one in others.contains { apart.contains(Pair(candidates[one].id, candidates[$0].id)) } }) else { return }
+                }
+                parent[second] = first
+                if let others = wary.removeValue(forKey: second) { wary[first, default: []] += others }
+            }
             reasons[first] = [reasons[first], reasons[second], reason].compactMap(\.self).min()
         }
 
@@ -66,7 +77,9 @@ struct DuplicateFinder {
             var buckets: [String: [Int]] = [:]
             for index in candidates.indices { for key in Set(keys(index)) { buckets[key, default: []].append(index) } }
             // An office's main line or a family's email says nothing about who's who, and the group couldn't be merged.
-            for bucket in buckets.values where bucket.count > 1 && (reason == .name || bucket.count <= Merge.limit) {
+            let shared = buckets.values.filter { $0.count > 1 && (reason == .name || $0.count <= Merge.limit) }
+            // In the order they were made, because with two kept apart, whoever is joined first decides the groups.
+            for bucket in shared.sorted(by: { $0.lexicographicallyPrecedes($1) }) {
                 for (offset, a) in bucket.enumerated() { for b in bucket[(offset + 1)...] { join(a, b, reason) } }
             }
         }

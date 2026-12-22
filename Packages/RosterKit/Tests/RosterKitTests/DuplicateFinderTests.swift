@@ -123,12 +123,43 @@ struct DuplicateFinderTests {
         #expect(try groups() == [[d, e]])
         #expect(try test.count("notDuplicate") == 4)
         #expect(try MergeRepository(test.database).duplicates(of: .person).map { Set($0.ids) } == [[d, e]])
-        // A third one is new, so they're all asked about again.
+        // Another one is new, so it's asked about, one at a time: those three never come up together.
         let f = try add("Jordan Lee")
-        #expect(try groups() == [[a, b, c, f], [d, e]])
+        #expect(try groups() == [[a, f], [d, e]])
+        try test.merges.keepApart([a, f])
+        #expect(try groups() == [[b, f], [d, e]])
+        try test.merges.keepApart([b, f])
+        try test.merges.keepApart([c, f])
+        #expect(try groups() == [[d, e]])
         try test.records.archive([a])
         try test.records.deleteForever([a])
-        #expect(try test.count("notDuplicate") == 2)
+        #expect(try test.count("notDuplicate") == 4)
+    }
+
+    /// Whatever they have in common with someone in between.
+    @Test func twoKeptApartAreNeverInOneGroup() throws {
+        let (father, son) = (try add("Jordan Lee", email: "lee@example.org"), try add("Jordan Lee", phone: "555-010-0199"))
+        try test.merges.keepApart([father, son])
+        _ = try add("J. Lee", email: "lee@example.org", phone: "555-010-0199")
+        let found = try groups()
+        #expect(found.count == 1 && !found.contains { $0.contains(father) && $0.contains(son) })
+        for _ in 1...5 { #expect(try groups() == found) }
+    }
+
+    /// The one that's like both of them can be the oldest.
+    @Test func twoKeptApartAreNeverInTheGroupOfAnOlderOne() throws {
+        let (oldest, father, son) = (try add("Jordan Lee"), try add("Jordan Lee"), try add("Jordan Lee"))
+        try test.merges.keepApart([father, son])
+        #expect(try groups() == [[oldest, father]])
+    }
+
+    /// Or the list would change from one time to the next.
+    @Test func whoeverWasMadeFirstIsOfferedFirst() throws {
+        let one = try add("Ann Poe", email: "ann@example.org"), other = try add("Sam Roe", email: "sam@example.org")
+        try test.merges.keepApart([one, other])
+        let both = try add("Kim Doe", email: "ann@example.org")
+        try test.records.setNotes("Other contact info\nEmail: sam@example.org", for: both)
+        for _ in 1...5 { #expect(try groups() == [[one, both]]) }
     }
 
     @Test func notTheSameCanBeUndone() throws {

@@ -124,6 +124,64 @@ struct ImportTests {
         #expect(try person("Jordan Lee").notes == "Met at the rally")
     }
 
+    /// There's nobody to have the role with, so it would be lost.
+    @Test func aRoleWithNoOrgGoesInTheNotes() throws {
+        try importing("Name,Email,Title\nSam Roe,sam@example.org,Shop steward")
+        #expect(try person("Sam Roe").notes == "Title: Shop steward")
+        try importing("Name,Organization,Title,Role\nAnn Poe,,Captain,\nKim Doe,Example Union,Steward,Driver")
+        #expect(try person("Ann Poe").notes == "Title: Captain")
+        // One link has one role.
+        #expect(try person("Kim Doe").notes == "Role: Driver")
+        #expect(try test.strings("SELECT role FROM link") == ["Steward"])
+    }
+
+    @Test(arguments: ["Membership Type", "Housing Type", "Event Type", "Warning Label"])
+    func aColumnOfTypesIsntLeftOut(_ heading: String) throws {
+        let (columns, _) = try columns("Name,\(heading)\nSam Roe,Alpha\nAnn Poe,Beta")
+        #expect(columns.targets[1] == .newColumn(.text))
+    }
+
+    @Test(arguments: ["E-mail 1 - Type", "Phone 1 - Label", "Event 1 - Label", "Custom Field 2 - Label", "Relation 1 - Label", "Phone Type"])
+    func whatKindOfPhoneItIsIsLeftOut(_ heading: String) throws {
+        let (columns, _) = try columns("Name,\(heading)\nSam Roe,Alpha\nAnn Poe,Beta")
+        #expect(columns.targets[1] == .ignore)
+    }
+
+    /// Google puts several in one cell, with `:::` between them.
+    @Test func severalInOneCellComeApart() throws {
+        try importing("""
+            Name,E-mail 1 - Value,Phone 1 - Value,Address 1 - Formatted,Website 1 - Value
+            Sam Roe,sam@example.org ::: roe@example.org,555-010-0100 ::: 555-010-0101,1 Example St ::: 2 Example St,example.org ::: example.com
+            """)
+        let sam = try person("Sam Roe")
+        #expect(sam.email == "sam@example.org" && sam.phone == "555-010-0100" && sam.address == "1 Example St" && sam.website == "example.org")
+        #expect(sam.notes == "Other contact info\nEmail: roe@example.org\nPhone: 555-010-0101\nWebsite: example.com\nAddress: 2 Example St")
+    }
+
+    @Test func theSameEmailTwiceIsKeptOnce() throws {
+        try importing("Name,Email,Work Email,Phone,Mobile\nSam Roe,sam@example.org,SAM@example.org,555-010-0100,(555) 010-0100")
+        #expect(try person("Sam Roe").notes == "")
+    }
+
+    @Test func aColumnDeletedSinceTheMatchingGoesInTheNotes() throws {
+        let building = try test.fields.add(CustomField(kind: .person, name: "Building", type: .text))
+        let (columns, body) = try columns("Name,Building\nSam Roe,North Tower")
+        try test.fields.delete(building.id)
+        try test.imports.run(test.imports.preview(columns.records(from: body)), tag: nil)
+        #expect(try person("Sam Roe").notes == "North Tower")
+    }
+
+    /// Reading a date takes a while, so a long column is guessed from some of its values, from all over the file.
+    @Test func aLongColumnOfDatesCanHaveOneThatIsnt() throws {
+        let rows = (0..<3_000).map { "Person \($0),\($0 == 1_501 ? "soon" : "2026-03-\($0 % 28 + 1)")" }
+        let csv = "Name,Joined\n" + rows.joined(separator: "\n")
+        #expect(try columns(csv).0.targets[1] == .newColumn(.date))
+        #expect(try preview(csv).unfitting == 1)
+        // The start alone doesn't say.
+        let sorted = "Name,Joined\n" + (0..<3_000).map { "Person \($0),\($0 < 1_000 ? "2026-03-01" : "Neighbor \($0)")" }.joined(separator: "\n")
+        #expect(try columns(sorted).0.targets[1] == .newColumn(.text))
+    }
+
     @Test func aNameWrittenTwiceInOneCellIsLinkedOnce() throws {
         let (columns, body) = try columns("Name,Organization\nJordan Lee,Tenants United; TENANTS  united\n", .person, [.field(.name), .linked(.org, Self.member)])
         #expect(columns.records(from: body)[0].links.map(\.name) == ["Tenants United"])

@@ -10,6 +10,7 @@ struct MergeWork {
     let fields: [CustomField]
     /// What's in them, by record and then by column.
     let values: [String: [String: String]]
+    private let levels: [EngagementLevel]
 
     private var kept: Record { records.first { $0.id == merge.kept }! }
     private var others: [Record] { records.filter { $0.id != merge.kept } }
@@ -36,6 +37,7 @@ struct MergeWork {
             values[row[0], default: [:]][row[1]] = row[2] as String
         }
         self.values = values
+        levels = try LadderRepository.fetchLevels(db).filter { $0.kind == records[0].kind }
     }
 
     // MARK: Choosing
@@ -123,6 +125,7 @@ struct MergeWork {
         changeEntries(try participations(db), &change)
         changeStances(try stances(db), &change)
         try changeWikiLinks(db, &change)
+        try changeKeptApart(db, &change)
         if let draft = try DraftRepository.naming(kept.id, insteadOf: otherIDs, db) { change.editing[draft.key] = draft.values }
         return change
     }
@@ -156,6 +159,8 @@ struct MergeWork {
             if !other.text.isEmpty, !texts.contains(where: { $0.contains(other.text) }) { texts.append(other.text) }
             all.add(names: other.names, lines: other.lines)
         }
+        let replaced = replaced()
+        if !replaced.isEmpty { texts.append((["Replaced in a merge"] + replaced).joined(separator: "\n")) }
         all.text = texts.filter { !$0.isEmpty }.joined(separator: "\n\n")
         all.add(names: inOrder.map(\.name), lines: OtherContactInfo.fields.filter { columns.contains(.field($0)) }.flatMap { field in
             inOrder.compactMap { record in record.row[field].map { .init(field: field, value: $0) } }
@@ -168,6 +173,39 @@ struct MergeWork {
             all.lines.removeAll { $0.isSame(as: .init(field: field, value: value)) }
         }
         return all == own ? nil : all.notes
+    }
+
+    /// What the kept record says now and won't after this, like "Pronouns: she/her". The others are in the Archive as they
+    /// were, but this record isn't. Its name and contact info have their own places in the notes.
+    private func replaced() -> [String] {
+        let changed = keptFields(), listed: [RecordField] = [.name] + OtherContactInfo.fields
+        return columns.compactMap { column in
+            guard let old = self[column, kept] else { return nil }
+            // An end can also go because the start does.
+            let isReplaced = if column == .field(.endsAt), let end = changed["endsAt"] { end != old.databaseValue }
+                else { source(of: column).flatMap { self[column, $0] } != old }
+            guard isReplaced else { return nil }
+            switch column {
+            case .field(let field) where listed.contains(field): return nil
+            case .field(.sortName) where DuplicateFinder.tokens(old, isPerson: true) == DuplicateFinder.tokens(kept.name, isPerson: true): return nil
+            case .field(.engagement):
+                return "\(RecordField.engagement.title): \(levels.first { $0.rank == kept.engagementRank }?.name ?? old)"
+            case .field(.followUpOn):
+                return "\(RecordField.followUpOn.title): " + [kept.followUpOn.map(Self.shown), kept.followUpNote].compactMap(\.self).joined(separator: ", ")
+            case .field(let field):
+                return "\(field.title): \([.startsAt, .endsAt].contains(field) ? Self.shown(old) : old)"
+            case .custom(let id):
+                guard let field = fields.first(where: { $0.id == id }) else { return nil }
+                return "\(field.name): \(field.type == .longText ? old : field.text(old))"
+            case .stance: return nil
+            }
+        }
+    }
+
+    /// A day or a time, the way the rest of Roster shows it.
+    private static func shown(_ stored: String) -> String {
+        if let day = Timestamp.date(fromDay: stored) { return day.formatted(date: .abbreviated, time: .omitted) }
+        return Timestamp.date(from: stored)?.formatted(date: .abbreviated, time: .shortened) ?? stored
     }
 
     private func changeValues(_ change: inout RowsChange) {
@@ -285,6 +323,22 @@ struct MergeWork {
             let isNew = seen.insert(WikiNote(row[2])).inserted, key = RowsChange.Key(.wikiLink, row[0] as String)
             if row[1] == kept.id { continue }
             if isNew { change.editing[key] = ["recordId": kept.id.databaseValue] } else { change.removing.insert(key) }
+        }
+    }
+
+    /// Whoever Drew said isn't one of the others isn't the kept one either.
+    private func changeKeptApart(_ db: Database, _ change: inout RowsChange) throws {
+        let sql = """
+            SELECT firstId, secondId FROM notDuplicate
+            WHERE firstId IN (SELECT value FROM json_each(:ids)) OR secondId IN (SELECT value FROM json_each(:ids))
+            """
+        let pairs = try Row.fetchAll(db, sql: sql, arguments: ["ids": RecordRepository.json(merge.ids)]).map { DuplicateFinder.Pair($0[0], $0[1]) }
+        for pair in pairs {
+            let apart = [pair.first, pair.second].filter { !merge.ids.contains($0) }
+            guard let someone = apart.first else { continue }
+            let new = DuplicateFinder.Pair(kept.id, someone)
+            // One that's there already is left alone, by undo too.
+            change.adding[new.key] = new.values
         }
     }
 }

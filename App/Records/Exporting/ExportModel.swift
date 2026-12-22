@@ -79,14 +79,17 @@ final class ExportModel {
 
     func beginWriting() { step = .exporting }
 
-    func finish(writing data: Data, to url: URL) {
+    /// - Parameter write: Not `.atomic`, which would write a temporary file first.
+    func finish(writing data: Data, to url: URL, by write: (Data, URL) throws -> Void = { try $0.write(to: $1) }) {
+        let isNew = !FileManager.default.fileExists(atPath: url.path)
         do {
-            // Not `.atomic`, which would write a temporary file first.
-            try data.write(to: url)
+            try write(data, url)
             exported = count
             step = .done
             Self.logger.notice("Exported \(self.content == .list ? "a list" : "everything", privacy: .public).")
         } catch {
+            // Part of it may be there, and it isn't encrypted. A file Drew had before stays, whatever is in it now.
+            if isNew { try? FileManager.default.removeItem(at: url) }
             fail()
         }
     }

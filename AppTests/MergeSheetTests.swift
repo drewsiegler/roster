@@ -52,6 +52,31 @@ struct MergeSheetTests {
         return window
     }
 
+    /// The buttons have to stay on the screen of a small laptop.
+    @Test func manyDifferencesScroll() async throws {
+        for number in 1...25 {
+            let field = try vault.fields.add(CustomField(kind: .person, name: "Column \(number)", type: .text))
+            for id in [a, b] { _ = try vault.fields.set(id, of: field.id, for: [id]) }
+        }
+        let window = try await window(merging: [a, b])
+        let count = try #require(entry?.preview?.conflicts.count)
+        #expect(count >= 25 && window.shows("They differ in \(count) places."))
+        #expect(try #require(window.window.attachedSheet).frame.height < 700)
+        window.close()
+    }
+
+    @Test func itSaysWhereWhatDrewReplacesGoes() async throws {
+        for (id, pronouns) in [(a, "she/her"), (b, "they/them")] { _ = try vault.records.setText(pronouns, of: .pronouns, for: [id]) }
+        let window = try await window(merging: [a, b])
+        let entry = try #require(entry), conflict = try #require(entry.preview?.conflicts.first { $0.column == .field(.pronouns) })
+        entry.kept = a
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(!window.shows("What you replace"))
+        entry.choose(b, for: conflict)
+        #expect(try await eventually { window.shows("What you replace on Jordan Lee goes in its notes.") })
+        window.close()
+    }
+
     @Test func onlyTwoToTenOfOneKindCanBeMerged() async throws {
         let org = try vault.records.create(.org, name: "Example Org").id
         try await select([a])

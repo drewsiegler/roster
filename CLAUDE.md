@@ -233,6 +233,9 @@ How they work:
   - A line that starts with a space or tab goes on from the one before. In quoted-printable, so does the next line after one that ends in `=`.
   - A card is damaged when a new one starts before it ends, or the file ends first. A damaged card is counted and the rest go on.
 - **Only Drew merges.** Nothing merges records by itself: an import only adds them, and Find Duplicates… only makes a list.
+- **A merge archives every record but the kept one.** So a value it replaces on the kept record has no other copy, and `MergeWork.replaced` puts it in the notes. A new one-value field gets that by being in `columns`.
+- **A change that writes in a record's notes passes `writesNotes: true` to `RecordsModel.change`.** Otherwise the notes that are open look like Drew typed the difference, and the first ⌘Z takes only that away.
+- **Anything dropped on the window can be a web link.** Check `isFileURL` before reading a URL, because `Data(contentsOf:)` would load it.
 - **A new table that points to a record has to be handled by a merge.** `MergeWork` moves every row that points at the merged records, and `RowsChange.Table` lists the tables undo knows. Add a new one to both, or a merge leaves its rows behind on the record in the Archive.
 - **An import puts in every record before any link,** so a linked name can find a row of the same file. A name in Roster still comes first.
 - **An import saves off the main thread, in one `pool.write`.** From inside it, `Task.isCancelled` can't see the task that started it, so `ImportModel` checks a `StopFlag` between rows. Locking and Stop set it, and nothing is saved.

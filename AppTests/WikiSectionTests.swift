@@ -207,6 +207,12 @@ struct WikiSectionTests {
         #expect(linking.text.isEmpty && linking.matches.isEmpty && linking.choice == nil && !linking.holdsNames)
     }
 
+    @Test func lockingDropsTheNameOfARenamedNote() async throws {
+        let linking = try await ask(insteadOf: try link("Zoning.md"))
+        records.close()
+        #expect(linking.old == nil && !linking.holdsNames)
+    }
+
     @Test func lockingWhileTheVaultIsReadKeepsNothing() async throws {
         records.askToLinkNote()
         let linking = try #require(linking)

@@ -45,15 +45,15 @@ struct CardReader {
     }
 
     private mutating func take(_ text: UnsafeBufferPointer<UInt8>) {
-        // A line that starts with a space or a tab goes on from the one before.
-        if let first = text.first, first == Self.space || first == Self.tab {
-            if case .building = line { pending.append(contentsOf: text.dropFirst()) }
-            return
-        }
-        // In quoted-printable, an equals sign at the end means the next line goes on.
+        // In quoted-printable, an equals sign at the end means the next line goes on, and a space there is only a space.
         if case .building(true) = line, pending.last == Self.equals {
             pending.removeLast()
             pending.append(contentsOf: text)
+            return
+        }
+        // Otherwise a line that starts with a space or a tab goes on from the one before.
+        if let first = text.first, first == Self.space || first == Self.tab {
+            if case .building = line { pending.append(contentsOf: text.dropFirst()) }
             return
         }
         // Blank lines come between cards, and after an old-style photo.

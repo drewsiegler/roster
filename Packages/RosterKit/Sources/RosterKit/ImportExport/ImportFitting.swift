@@ -53,6 +53,8 @@ struct ImportFitting {
             case .unfitting: lines.append("\(field.name): \(text)")
             }
         }
+        // A column that was deleted after Drew matched it.
+        for case (.custom(let id), let text) in record.values.sorted(by: { $0.value < $1.value }) where !fields.contains(where: { $0.id == id }) { lines.append(text) }
         fitted.unfitting = lines.count
         let notes = (record.notes + [lines.joined(separator: "\n")]).filter { !$0.isEmpty }.joined(separator: "\n\n")
         if record.extraContacts.isEmpty {
@@ -60,7 +62,9 @@ struct ImportFitting {
         } else {
             var info = OtherContactInfo(notes: notes)
             info.add(lines: record.extraContacts.compactMap { contact in
-                RecordRepository.cleaned(contact.value).map { OtherContactInfo.Line(field: contact.field, value: $0) }
+                guard let line = RecordRepository.cleaned(contact.value).map({ OtherContactInfo.Line(field: contact.field, value: $0) }) else { return nil }
+                let own = record.values[.field(contact.field)].map { OtherContactInfo.Line(field: contact.field, value: $0) }
+                return own?.isSame(as: line) == true ? nil : line
             })
             fitted.notes = info.notes
         }

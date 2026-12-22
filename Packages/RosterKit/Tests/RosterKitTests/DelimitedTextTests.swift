@@ -105,4 +105,17 @@ struct DelimitedTextTests {
         #expect(error(Data("a,b\r\nc,\"d\ne,f\n".utf8)) == .unclosedQuote(line: 2))
         #expect(error(Data("\"a\nb\",c\nd,\"e".utf8)) == .unclosedQuote(line: 3))
     }
+
+    @Test func columnsWithNothingInThemAreLeftOut() throws {
+        #expect(try DelimitedText.rows(in: Data("Name,,Email,,,\nSam Roe,,sam@example.org,,,\n".utf8)) == [["Name", "Email"], ["Sam Roe", "sam@example.org"]])
+        // A heading or a value is enough to keep one.
+        #expect(try DelimitedText.rows(in: Data("Name,Phone,\nSam Roe,,x\n".utf8)) == [["Name", "Phone", ""], ["Sam Roe", "", "x"]])
+    }
+
+    @Test func oneBadByteLeavesTheOtherAccentsAlone() throws {
+        let data = Data("Name\nJosé Núñez\nAnn".utf8) + Data([0xE9]) + Data(" Poe\nZoë Kay\n".utf8)
+        for start in [Data(), Data([0xEF, 0xBB, 0xBF])] {
+            #expect(try DelimitedText.rows(in: start + data) == [["Name"], ["José Núñez"], ["Ann\u{FFFD} Poe"], ["Zoë Kay"]])
+        }
+    }
 }

@@ -18,7 +18,7 @@ struct ImportGuess {
     func target(_ index: Int, values: [String]) -> ImportTarget {
         let heading = headings[index], words = Self.words(heading)
         if let field = fields.first(where: { $0.kind == kind && $0.name.readsAs == heading.readsAs }) { return .custom(field.id) }
-        if words.contains(" "), words.hasSuffix(" type") || words.hasSuffix(" label") { return .ignore }
+        if Self.isGooglesLabel(heading, words) { return .ignore }
         // Google lists an address both whole and in parts.
         if Self.googleAddressParts.contains(words), headings.contains(where: { Self.words($0) == "address formatted" }) { return .ignore }
         if [kind.rawValue, kind.rawValue + " name"].contains(words) || (words == "title" && [.event, .campaign, .issue].contains(kind)) {
@@ -48,6 +48,14 @@ struct ImportGuess {
     static func words(_ heading: String) -> String {
         let folded = heading.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
         return folded.split { !$0.isLetter && !$0.isNumber }.filter { !$0.allSatisfy(\.isNumber) }.joined(separator: " ")
+    }
+
+    /// "Phone 1 - Type" only says which kind of phone it is. Any other type, like "Housing Type", is about the person.
+    private static func isGooglesLabel(_ heading: String, _ words: String) -> Bool {
+        guard let ending = [" type", " label"].first(where: words.hasSuffix) else { return false }
+        let rest = String(words.dropLast(ending.count))
+        return ["email", "e mail", "phone", "address", "website", "im"].contains(rest)
+            || (heading.contains(where: \.isNumber) && ["event", "relation", "custom field", "organization", "external id", "calendar link", "jot"].contains(rest))
     }
 
     private static let googleAddressParts: Set<String> = [
@@ -92,7 +100,9 @@ struct ImportGuess {
         let values = values.filter { !$0.isEmpty }
         guard !values.isEmpty else { return nil }
         if values.allSatisfy({ checkboxWords.keys.contains($0.lowercased()) }) { return .checkbox }
-        if values.allSatisfy({ dates.day(from: $0) != nil }) { return .date }
+        // Reading a date is slow, so with many values it's some of them from all over the file.
+        let step = max(1, values.count / 200)
+        if stride(from: 0, to: values.count, by: step).allSatisfy({ dates.day(from: values[$0]) != nil }) { return .date }
         if values.allSatisfy({ isNumber($0, locale) }) { return .number }
         if values.allSatisfy(isURL) { return .url }
         if values.contains(where: { $0.contains(where: \.isNewline) || $0.count > 200 }) { return .longText }

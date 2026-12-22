@@ -403,4 +403,15 @@ struct ContactCardsTests {
         #expect(try test.strings("SELECT email FROM record WHERE kind = 'org'") == ["info@example.org"])
         #expect(try test.count("link") == 2)
     }
+
+    /// The next line's space is a space, not the start of a folded line.
+    @Test func aBrokenLineOfAnOldNoteCanGoOnWithASpace() throws {
+        let card = try card("BEGIN:VCARD\r\nVERSION:2.1\r\nFN:Sam Roe\r\nNOTE;ENCODING=QUOTED-PRINTABLE:Met at the=\r\n library, then=\r\n bad news\r\nEND:VCARD\r\n")
+        #expect(card.notes == ["Met at the library, then bad news"])
+    }
+
+    @Test func aCompanysContactKeepsTheirTitle() throws {
+        let card = try card("BEGIN:VCARD\nVERSION:3.0\nN:Roe;Sam;;;\nFN:Example Union\nORG:Example Union\nTITLE:Organizer\nX-ABShowAs:COMPANY\nEND:VCARD")
+        #expect(card.kind == .org && card.notes == ["Contact: Sam Roe\nTitle: Organizer"])
+    }
 }

@@ -17,6 +17,10 @@ enum ImportFile {
 
     /// - Parameter orgLabel: How a person on a card is linked to their company.
     static func contents(of urls: [URL], orgLabel: LinkLabel?) async -> Result<Contents, Problem> {
+        // A link dropped on the window. Reading it would use the network.
+        guard urls.allSatisfy(\.isFileURL) else {
+            return .failure(Problem(message: "Roster only imports files on your Mac. Download it first, then import the file."))
+        }
         let cards = urls.filter { ["vcf", "vcard"].contains($0.pathExtension.lowercased()) }
         guard cards.isEmpty else {
             guard cards.count == urls.count else { return .failure(Problem(message: "Import contact cards and spreadsheets separately.")) }

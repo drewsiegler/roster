@@ -285,12 +285,17 @@ final class RecordsModel {
     /// Not every sheet hears that it closed, so this is what empties them. It waits until the sheet is out of sight, unless
     /// Roster is locking.
     private func sheetClosed(_ sheet: Sheet) {
-        guard !isClosed else { return sheet.forget() }
+        guard !isClosed else {
+            sheet.list?.forget()
+            return sheet.forget()
+        }
         // Saved or thrown away, so it doesn't come back.
         if case .log(let logging) = sheet, logging.wasInterrupted { attempt(Problem.saving) { try logDrafts.clear() } }
         Task {
             try? await Task.sleep(for: .milliseconds(500))
-            // Find Duplicates… comes back after a merge.
+            // Find Duplicates… comes back after a merge, so its list stays until both are closed.
+            if self.sheet?.list !== sheet.list { sheet.list?.forget() }
+            if case .duplicates = sheet { return }
             if self.sheet != sheet { sheet.forget() }
         }
     }
@@ -795,17 +800,21 @@ final class RecordsModel {
 
     /// - Parameter name: What the Edit menu says after "Undo". The menu bar can't be hidden from a screen share, so this
     ///   never has anything from a record in it.
-    func change(_ name: String, _ work: () throws -> any UndoableChange) {
+    /// - Parameter writesNotes: Whether it can change the notes that are open, like a merge does.
+    func change(_ name: String, writesNotes: Bool = false, _ work: () throws -> any UndoableChange) {
         guard !isClosed else { return }
         undone = []
         // What's typed came first, so it has to be undone last.
         saveDrafts()
+        if writesNotes { registerUndoForNotes() }
         attempt(Problem.saving) {
             let opposite = try work()
             registerUndo(name, for: opposite)
             if opposite is StanceChange { reloadSpectrum() }
         }
         reloadDetail()
+        // Or what the change wrote would look like Drew's typing.
+        if writesNotes { notesToUndo = detail.map { ($0.id, $0.notes) } }
     }
 
     /// What `change` does after its work, for a change that was made off the main thread.

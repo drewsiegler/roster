@@ -10,7 +10,7 @@ struct LinkNoteView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(linking.old == nil ? "Link Note" : "Relink Note").font(.headline)
+                Text(linking.isRelinking ? "Relink Note" : "Link Note").font(.headline)
                 if let old = linking.old {
                     Text("Choose the note that used to be “\(old.note.title)”.").font(.callout).foregroundStyle(.secondary).lineLimit(2)
                 }
@@ -28,7 +28,7 @@ struct LinkNoteView: View {
                 case .noVault, .unavailable:
                     Button("Choose Vault…") { Task { await records.chooseVault(for: linking) } }.keyboardShortcut(.defaultAction)
                 case .reading, .ready:
-                    Button(linking.old == nil ? "Link" : "Relink") { records.finish(linking) }
+                    Button(linking.isRelinking ? "Relink" : "Link") { records.finish(linking) }
                         .keyboardShortcut(.defaultAction)
                         .disabled(linking.choice == nil)
                 }

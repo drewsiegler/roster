@@ -72,6 +72,15 @@ extension RecordsModel {
 
 extension RecordsModel.Sheet {
     /// Lets go of the names that a sheet looks through. Its window can outlast it.
+    /// The list of duplicates that it shows, or that it goes back to.
+    @MainActor var list: DuplicatesList? {
+        switch self {
+        case .duplicates(let list): list
+        case .merge(let entry): entry.list
+        default: nil
+        }
+    }
+
     @MainActor func forget() {
         switch self {
         case .jump(let search): search.forget()

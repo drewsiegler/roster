@@ -383,4 +383,19 @@ struct ExportSheetTests {
         #expect(try await eventually { records.sheet == nil })
         #expect(asked.reasons.isEmpty && written.isEmpty)
     }
+
+    /// Like when the disk fills up halfway.
+    @Test func partOfAFileIsntLeftBehind() throws {
+        struct Full: Error {}
+        let url = folder.appending(path: "Roster.json"), model = ExportModel()
+        model.finish(writing: Data("Jordan Example".utf8), to: url) { data, url in
+            try data.prefix(6).write(to: url)
+            throw Full()
+        }
+        #expect(written.isEmpty && model.step == .asking && model.complaint != nil)
+        // A file that was there already isn't Roster's to take away.
+        try Data("Drew's".utf8).write(to: url)
+        model.finish(writing: Data(), to: url) { _, _ in throw Full() }
+        #expect(written == ["Roster.json"])
+    }
 }

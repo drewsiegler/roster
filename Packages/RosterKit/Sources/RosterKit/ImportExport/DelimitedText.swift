@@ -12,15 +12,17 @@ public enum DelimitedText {
     /// Not counting the headings.
     public static let mostRows = 50_000
 
-    /// Every row has as many cells as the longest one. Blank rows are left out, and each cell is trimmed.
+    /// Every row has as many cells as the longest one. Blank rows and columns are left out, and each cell is trimmed.
     public static func rows(in data: Data) throws(ReadError) -> [[String]] {
         if data.count > largestFile { throw .tooBig }
         if isSpreadsheetFile(data) { throw .isSpreadsheetFile }
         var reader = Reader(bytes: Array(try text(of: data).utf8))
         let rows = try reader.read()
         if rows.isEmpty { throw .empty }
-        let width = rows.map(\.count).max() ?? 0
-        return rows.map { $0.count == width ? $0 : $0 + Array(repeating: "", count: width - $0.count) }
+        var isUsed = Array(repeating: false, count: rows.map(\.count).max() ?? 0)
+        for row in rows { for index in row.indices where !isUsed[index] && !row[index].isEmpty { isUsed[index] = true } }
+        let used = isUsed.indices.filter { isUsed[$0] }
+        return rows.map { row in row.count == used.count && used.count == isUsed.count ? row : used.map { $0 < row.count ? row[$0] : "" } }
     }
 
     /// An Excel or Numbers file, which is a zip archive, or Excel's older format.
@@ -47,7 +49,14 @@ public enum DelimitedText {
 
     /// UTF-8, or else the older Windows encoding that Excel still writes.
     private static func eightBit(_ data: Data) -> String? {
-        String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1252) ?? String(data: data, encoding: .isoLatin1)
+        String(data: data, encoding: .utf8) ?? mostlyUTF8(data) ?? String(data: data, encoding: .windowsCP1252) ?? String(data: data, encoding: .isoLatin1)
+    }
+
+    /// UTF-8 with a few bad bytes, which become �. In any other encoding, hardly any accent is good UTF-8.
+    private static func mostlyUTF8(_ data: Data) -> String? {
+        let text = String(decoding: data, as: UTF8.self)
+        let bad = text.unicodeScalars.count { $0 == "\u{FFFD}" }, good = text.unicodeScalars.count { !$0.isASCII } - bad
+        return good > bad ? text : nil
     }
 
     /// Text that's mostly plain letters has a zero in every other byte in UTF-16.

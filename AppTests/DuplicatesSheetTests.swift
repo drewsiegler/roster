@@ -67,6 +67,70 @@ struct DuplicatesSheetTests {
         window.close()
     }
 
+    /// The merge writes in the notes of the record that's open, which isn't Drew typing in them.
+    @Test(arguments: [true, false]) func undoingAMergeIsOneStep(_ isKeptOpen: Bool) throws {
+        let undo = undoManager()
+        _ = try vault.records.setNotes("Own notes", for: a)
+        _ = try vault.records.setNotes("Wants a ride", for: b)
+        records.selection = [isKeptOpen ? a : b]
+        records.askToFindDuplicates()
+        records.askToMerge(try #require(list))
+        let entry = try #require(merging)
+        entry.kept = a
+        #expect(records.save(entry))
+        records.leave(entry)
+        records.sheet = nil
+        #expect(try vault.records.record(id: a)?.notes.contains("Wants a ride") == true)
+        records.selection = []
+        #expect(undo.undoActionName == RecordsModel.mergeChange)
+        undo.undo()
+        #expect(try vault.records.record(id: a)?.notes == "Own notes" && vault.records.record(id: b)?.archivedAt == nil)
+        #expect(!undo.canUndo)
+    }
+
+    /// Notes typed just before are a step of their own, from before the merge.
+    @Test func notesTypedBeforeAMergeAreUndoneAfterIt() throws {
+        let undo = undoManager()
+        records.selection = [a]
+        _ = try vault.records.setNotes("Typed", for: a)
+        records.askToFindDuplicates()
+        records.askToMerge(try #require(list))
+        let entry = try #require(merging)
+        entry.kept = a
+        #expect(records.save(entry))
+        records.sheet = nil
+        records.selection = []
+        undo.undo()
+        #expect(try vault.records.record(id: b)?.archivedAt == nil && vault.records.record(id: a)?.notes == "Typed")
+        undo.undo()
+        #expect(try vault.records.record(id: a)?.notes == "" && !undo.canUndo)
+    }
+
+    @Test func theListKeepsItsPlaceWhileDrewMerges() async throws {
+        let x = try vault.records.create(.person, name: "Ann Poe").id, y = try vault.records.create(.person, name: "Ann Poe").id
+        records.askToFindDuplicates()
+        let list = try #require(list)
+        list.selection = list.groups.first { !$0.ids.contains(x) }?.id
+        records.askToMerge(list)
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(list.groups.count == 2)
+        let entry = try #require(merging)
+        records.leave(entry)
+        #expect(list.selected.map { Set($0.ids) } == [a, b] && [x, y].count == 2)
+        // Locking lets go of both.
+        records.askToMerge(list)
+        records.close()
+        #expect(list.groups.isEmpty)
+    }
+
+    @Test(arguments: [true, false]) func theListIsEmptiedOnceItsClosed(_ isMerging: Bool) async throws {
+        records.askToFindDuplicates()
+        let list = try #require(list)
+        if isMerging { records.askToMerge(list) }
+        records.sheet = nil
+        #expect(try await eventually { list.groups.isEmpty })
+    }
+
     @Test func notTheSameTakesThemOffAndUndoPutsThemBack() throws {
         let undo = undoManager()
         records.askToFindDuplicates()

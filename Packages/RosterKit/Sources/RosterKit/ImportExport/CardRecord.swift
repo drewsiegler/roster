@@ -39,7 +39,11 @@ enum CardRecord {
         record.tags = distinct(all("CATEGORIES").flatMap { CardProperty.list($0.text[...]) }.compactMap(RecordRepository.cleaned)) { $0.lowercased() }
             .filter { !ownGroups.contains($0.lowercased()) }
         record.notes = all("NOTE").map { $0.value.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-        if isCompany, hasPersonName, let partsName, partsName.readsAs != record.name.readsAs { record.notes.append("Contact: \(partsName)") }
+        if isCompany {
+            let contact = hasPersonName && partsName?.readsAs != record.name.readsAs ? partsName : nil
+            let lines = [contact.map { "Contact: \($0)" }, title.map { "Title: \($0)" }].compactMap(\.self)
+            if !lines.isEmpty { record.notes.append(lines.joined(separator: "\n")) }
+        }
 
         if !isCompany {
             if let orgLabel {

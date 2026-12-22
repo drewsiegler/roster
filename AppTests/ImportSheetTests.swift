@@ -61,6 +61,24 @@ struct ImportSheetTests {
         await model.work?.value
     }
 
+    /// A link dropped on the window. Nothing is loaded: Roster never uses the network.
+    @Test(arguments: ["http://127.0.0.1:9/people.csv", "http://127.0.0.1:9/people.vcf"])
+    func aWebLinkIsRefused(_ link: String) async throws {
+        await records.startImport([try #require(URL(string: link))])
+        #expect(records.sheet == nil && records.problem == "Roster only imports files on your Mac. Download it first, then import the file.")
+    }
+
+    @Test func manyNamesToChooseBetweenScroll() async throws {
+        for number in 1...25 { for _ in 1...2 { _ = try vault.records.create(.org, name: "Org \(number)") } }
+        let model = try await previewing("Name,Organization\n" + (1...25).map { "Person \($0),Org \($0)" }.joined(separator: "\n"))
+        #expect(model.ambiguousNames.count == 25)
+        let window = TestWindow(Host(records: records))
+        defer { window.close() }
+        #expect(try await eventually { window.window.attachedSheet != nil && window.shows("Check the Rows") })
+        #expect(window.shows("25 names match more than one record."))
+        #expect(try #require(window.window.attachedSheet).frame.height < 700)
+    }
+
     /// The acceptance file: a byte order mark, quotes, line breaks inside cells and an Organization column.
     private static let messy = "\u{FEFF}" + #"""
         First Name,Last Name,E-mail Address,Organization,Notes

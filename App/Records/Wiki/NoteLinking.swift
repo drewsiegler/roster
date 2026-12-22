@@ -11,8 +11,9 @@ final class NoteLinking {
 
     private(set) var step = Step.reading
     let recordID: String
-    /// The link to point at another note, if that's what this is for.
-    let old: LinkedNote?
+    /// The link to point at another note, if that's what this is for. Nil once it's forgotten.
+    private(set) var old: LinkedNote?
+    let isRelinking: Bool
     var text = "" {
         didSet { if text != oldValue { find() } }
     }
@@ -29,6 +30,7 @@ final class NoteLinking {
     init(recordID: String, linked: [LinkedNote], insteadOf old: LinkedNote? = nil) {
         self.recordID = recordID
         self.old = old
+        isRelinking = old != nil
         self.linked = Set(linked.map(\.note))
         // A renamed note often starts the same.
         text = old?.note.title ?? ""
@@ -69,6 +71,7 @@ final class NoteLinking {
         work?.cancel()
         index = .empty
         linked = []
+        old = nil
         text = ""
         matches = []
         choice = nil

@@ -63,7 +63,7 @@ extension RecordsModel {
     func save(_ entry: MergeEntry) -> Bool {
         guard !isClosed else { return false }
         var complaint: String?, isMerged = false
-        change(Self.mergeChange) {
+        change(Self.mergeChange, writesNotes: true) {
             do {
                 let change = try merges.merge(entry.merge)
                 isMerged = true
