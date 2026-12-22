@@ -205,6 +205,17 @@ struct PerformanceTests {
         #expect(typical < 250)
     }
 
+    /// Finding them happens once as the Link Note sheet opens, and matching on every key.
+    @Test func aVaultWithTenThousandNotesIsQuickToSearch() throws {
+        let wiki = try TestWiki((0..<10_000).map { "Folder \($0 % 100)/Sample Note \($0) Rent.md" })
+        let (reading, slowestReading, found) = try time { try WikiFolder.find(in: wiki.url) }
+        let (indexing, _, index) = try time { WikiNoteIndex(found) }
+        let (matching, slowestMatch, matches) = try time { index.matches("note rent 99") }
+        print("SPEED 10,000 notes: finding \(reading) ms (slowest \(slowestReading)), indexing \(indexing) ms, matching \(matching) ms (slowest \(slowestMatch))")
+        #expect(found.count == 10_000 && !matches.isEmpty)
+        #expect(reading + indexing < 1_000 && matching < 50)
+    }
+
     /// 50,000 rows of 8 cells, some with quotes, commas and line breaks in them.
     @Test func readingFiftyThousandRowsTakesUnderASecond() throws {
         let row = "Sample Person,sample@example.org,555-010-0100,\"Sample Union, Local 5\",\"line one\nline two\",Tenant list,2026-01-02,José"
@@ -254,15 +265,15 @@ struct PerformanceTests {
         #expect(try test.count("record") == 10_000)
     }
 
-    private func time(_ work: () throws -> Int) throws -> (typical: Int, slowest: Int, result: Int) {
+    private func time<Result>(_ work: () throws -> Result) throws -> (typical: Int, slowest: Int, result: Result) {
         var times: [Duration] = []
-        var result = 0
+        var result: Result?
         for _ in 0..<20 {
             let start = ContinuousClock.now
             result = try work()
             times.append(ContinuousClock.now - start)
         }
         times.sort()
-        return (Int(times[10] / .milliseconds(1)), Int(times[19] / .milliseconds(1)), result)
+        return (Int(times[10] / .milliseconds(1)), Int(times[19] / .milliseconds(1)), result!)
     }
 }
