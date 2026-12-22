@@ -20,6 +20,8 @@ extension RecordTableController: NSMenuDelegate {
         add(table.selectedRowIndexes.count > 1 ? "Log Interaction with Selected…" : "Log Interaction…") { records.askToLog() }
         add("Set Follow-up…") { records.askForFollowUp() }
         if records.canFinishFollowUp { add("Follow-up Done") { records.finishFollowUps() } }
+        if records.canWriteEmail { add("Write Email…") { records.writeEmail() } }
+        if records.canOpenMap { add("Open in Maps") { records.openMap() } }
         menu.addItem(.separator())
         add("Add Tags…") { records.askForTags() }
         add("Link to…") { records.askToLink() }

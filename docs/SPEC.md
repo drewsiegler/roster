@@ -417,6 +417,7 @@ This column is the spreadsheet.
   - Set engagement (for orgs, the menu lists both ladders)
   - Set Stance…: an issue, a level, a day and a note. It starts on the issue that was used last, and says where everyone stands now. **New Issue…** makes one along with the stance, and ⌘Z takes back both. If an issue has that name already, it uses that one.
   - Log interaction with selected
+  - Write Email… and Open in Maps, only when one record is selected and it has an address (see the detail column)
   - Set Follow-up…, and Follow-up Done
   - Archive
 - **Status and dates** are also in the Records menu (Set Status…, Set Dates…), because macOS skips those controls in the detail column when Tab is pressed, unless Keyboard Navigation is on in System Settings.
@@ -430,6 +431,7 @@ This column is the spreadsheet.
   - last contact, or "Never contacted" for people and orgs
 - **Follow-up.** Its date, its note and **Done**. Without one, **Set Follow-up…**.
 - **Fields.** Built-in fields, and then all of Drew's columns for the kind, edited in place. Space ticks a checkbox.
+- **Email and address.** An envelope next to Email starts an email in the email app, and a map next to Address opens Apple Maps. They're there only if there's one email address, or any address. The link holds that and nothing else. Neither is logged, because Drew may not send it or go.
 - **Links.**
   - Grouped by label as read from this record, for example "member of: Tenants United (co-chair)".
   - Current links come first, and past ones are collapsed.

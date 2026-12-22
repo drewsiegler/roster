@@ -145,6 +145,11 @@ struct RosterCommands: Commands {
             Button("Follow-up Done") { model.records?.finishFollowUps() }
                 .disabled(!canAct || model.records?.canFinishFollowUp != true)
             Divider()
+            Button("Write Email…") { model.records?.writeEmail() }
+                .disabled(!canAct || model.records?.canWriteEmail != true)
+            Button("Open in Maps") { model.records?.openMap() }
+                .disabled(!canAct || model.records?.canOpenMap != true)
+            Divider()
             Button("Add Tags…") { model.records?.askForTags() }
                 .disabled(!canAct || model.records?.targets.isEmpty != false)
             Button("Link to…") { model.records?.askToLink() }

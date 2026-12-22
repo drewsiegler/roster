@@ -147,9 +147,23 @@ private struct RecordDetailView: View {
                 .fixedSize()
                 .accessibilityLabel("Suggested categories")
             }
+        case .email:
+            HStack {
+                textField(field)
+                if records.canWriteEmail { button("Write Email", "envelope", records.writeEmail) }
+            }
+        case .address:
+            HStack {
+                textField(field)
+                if records.canOpenMap { button("Open in Maps", "map", records.openMap) }
+            }
         default:
             textField(field)
         }
+    }
+
+    private func button(_ title: String, _ symbol: String, _ action: @escaping () -> Void) -> some View {
+        Button(title, systemImage: symbol, action: action).labelStyle(.iconOnly).buttonStyle(.borderless).help(title)
     }
 
     private func textField(_ field: RecordField) -> some View {

@@ -35,6 +35,26 @@ struct RecordMenuTests {
     private func choose(_ title: String, in menu: NSMenu) { menu.performActionForItem(at: menu.indexOfItem(withTitle: title)) }
     private var selected: [String] { records.rows.filter { records.selection.contains($0.id) }.map(\.name) }
 
+    @Test func rightClickingSomeoneWithAnAddressOffersToUseIt() async throws {
+        var opened: [String] = []
+        records.openURL = { opened.append($0.absoluteString); return true }
+        let ids = records.rows.map(\.id)
+        try vault.records.setText("b@example.org", of: .email, for: [ids[1]])
+        try vault.records.setText("1 Example Way", of: .address, for: [ids[1]])
+        #expect(try await eventually { records.rows[1].email != nil && records.rows[1].address != nil })
+        #expect(!titles(menu(clicking: 0)).contains("Write Email…"))
+        let second = menu(clicking: 1)
+        #expect(titles(second).contains("Write Email…") && titles(second).contains("Open in Maps"))
+        #expect(opened.isEmpty)
+        choose("Write Email…", in: second)
+        choose("Open in Maps", in: second)
+        #expect(opened == ["mailto:b@example.org", "maps://?q=1%20Example%20Way"])
+        // Not for several at once.
+        records.selection = Set(ids)
+        #expect(try await eventually { controller.table.selectedRowIndexes.count == 3 })
+        #expect(!titles(menu(clicking: 1)).contains("Write Email…") && !titles(menu(clicking: 1)).contains("Open in Maps"))
+    }
+
     @Test func rightClickingOffersWhatFits() async throws {
         #expect(controller.table.menu?.delegate === controller)
         #expect(titles(menu(clicking: -1)) == [])
