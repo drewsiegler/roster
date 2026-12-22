@@ -269,21 +269,31 @@ struct ExportSheetTests {
     }
 
     /// The whole app, with the real save panel, which would otherwise stay open over the lock screen.
-    @Test(.timeLimit(.minutes(1)), arguments: [true, false])
-    func lockingClosesTheRealSavePanelAndWritesNothing(isList: Bool) async throws {
+    @Test(.timeLimit(.minutes(1)), arguments: [ExportModel.Content.list, .cards, .everything])
+    func lockingClosesTheRealSavePanelAndWritesNothing(content: ExportModel.Content) async throws {
         let test = try TestApp()
         let records = try #require(test.model.records)
         _ = try records.records.create(.person, name: "Ada Placeholder")
         records.section = .kind(.person)
         #expect(try await eventually { records.rowsQuery == records.query && records.rows.count == 1 })
-        if isList { records.askToExportList() } else { records.askToExportEverything() }
+        switch content {
+        case .list: records.askToExportList()
+        case .cards: records.askToExportCards()
+        case .everything: records.askToExportEverything()
+        }
         guard case .exporting(let model) = records.sheet else { Issue.record("The sheet didn’t open."); return }
+        #expect(model.content == content)
         records.runExport(model)
         #expect(try await eventually { test.model.panels.panel?.isVisible == true })
         let panel = try #require(test.model.panels.panel)
         panel.directoryURL = folder
         #expect(test.keyStore.reasons == [ExportModel.reason])
-        #expect(panel.nameFieldStringValue.hasPrefix(isList ? "Roster List 2" : "Roster 2"))
+        let name = switch content {
+        case .list: "Roster List 2"
+        case .cards: "Roster Contacts 2"
+        case .everything: "Roster 2"
+        }
+        #expect(panel.nameFieldStringValue.hasPrefix(name))
         #expect(panel.message == "This file isn’t encrypted. Anyone who can open it can read it.")
         test.model.lock(.menu)
         await model.work?.value
