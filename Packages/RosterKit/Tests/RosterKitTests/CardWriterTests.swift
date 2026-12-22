@@ -103,7 +103,13 @@ struct CardWriterTests {
         ("Placeholder Kim", "Placeholder, Kim", "N:Placeholder;Kim;;;"),
         ("Ana de la Cruz", nil, "N:Cruz;Ana de la;;;"),
         ("Jordan", nil, "N:;Jordan;;;"),
-        // Not this name in another order, so it's not for anyone else to see.
+        // The sort name can have the long form, or other capitals.
+        ("Rob de la Example", "de la Example, Roberto", "N:de la Example;Rob;;;"),
+        ("Ana de la Example", "De La Example, Ana", "N:de la Example;Ana;;;"),
+        // As long as the name, or longer.
+        ("Sam Example", "Sam Example, Dr.", "N:Example;Sam;;;"),
+        ("Sam", "Sam Example, Dr.", "N:;Sam;;;"),
+        // Not part of this name, so it's not for anyone else to see.
         ("Jordan Example", "aaa donor", "N:Example;Jordan;;;"),
         ("Jordan Example", "Donor, Big", "N:Example;Jordan;;;"),
         ("Sam; Example, Jr.", nil, "N:Example\\,;Sam\\;;;;Jr."),

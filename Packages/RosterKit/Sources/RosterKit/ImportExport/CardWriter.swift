@@ -44,8 +44,8 @@ enum CardWriter {
 
     /// Contacts and phones show a name from its parts, so together they're always the whole name.
     ///
-    /// The sort name says where the family name is, if it's this name in another order. If not, it's the last word that
-    /// reads like a name, and what Drew typed as the sort name stays out of the card.
+    /// The sort name only says which of its words are the family name. If it doesn't, that's the last word that reads like
+    /// one. What Drew typed as the sort name never goes in the card.
     private static func nameParts(_ person: Person) -> (family: String, given: String, suffix: String) {
         let words = words(person.name[...])
         let family = familyName(in: words, sortName: person.sortName)
@@ -58,10 +58,10 @@ enum CardWriter {
 
     private static func familyName(in words: [String], sortName: String?) -> Range<Int>? {
         if let sortName, let comma = sortName.firstIndex(of: ",") {
-            let family = Self.words(sortName[..<comma]), given = Self.words(sortName[sortName.index(after: comma)...])
-            if !family.isEmpty, !given.isEmpty, family.count < words.count, Set(given).isSubset(of: words) {
+            let family = Self.words(sortName[..<comma]).map { $0.lowercased() }, name = words.map { $0.lowercased() }
+            if !family.isEmpty, family.count < words.count {
                 let starts = (0...(words.count - family.count)).reversed()
-                if let start = starts.first(where: { Array(words[$0..<($0 + family.count)]) == family }) { return start..<(start + family.count) }
+                if let start = starts.first(where: { Array(name[$0..<($0 + family.count)]) == family }) { return start..<(start + family.count) }
             }
         }
         guard let last = words.lastIndex(where: { $0.contains(where: \.isLetter) && !suffixes.contains($0) }), last > 0 else { return nil }
