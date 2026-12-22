@@ -769,10 +769,10 @@ Plan: `docs/plans/2026-12-20-m6-merge-import-obsidian.md`.
 ### M7: Email, maps, contact cards and polish
 Plan: `docs/plans/2026-12-21-m7-email-cards-and-polish.md`. This is the last milestone of v1.
 - [x] The small gaps: a CSV with no heading row, drafts of stances and follow-ups, a new issue from Set Stance, and a check that a folder is an Obsidian vault
-- [ ] Every action available from a menu
+- [x] Every action available from a menu
 - [x] Logging an email from a file, and opening an address in the email app or Apple Maps
 - [x] vCard export of selected people, with the notes checkbox (this was M8)
-- [ ] Empty states, onboarding copy, app icon
+- [x] Empty states, onboarding copy, app icon
 - [ ] VoiceOver pass, performance pass, Settings complete
 - **Accept:**
   - Dropping an email on the window fills in a log entry with its date, its subject and whoever is in Roster. The message is never read, and nobody is added unless Drew adds them.
