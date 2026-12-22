@@ -32,19 +32,22 @@ struct EmptyListTests {
         #expect(try await eventually { !window.shows("No people yet") })
     }
 
-    @Test(arguments: [("Import CSV…", "people.csv", "Name\nSample Person\n"), ("Import vCards…", "people.vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Sample Person\r\nEND:VCARD\r\n")])
-    func theImportButtonsOpenTheImportSheet(button: String, name: String, contents: String) async throws {
+    @Test(arguments: [("Import CSV…", false), ("Import vCards…", true)])
+    func eachImportButtonAsksForItsOwnKindOfFile(button: String, isCards: Bool) async throws {
         let app = try TestApp()
         let records = try #require(app.model.records)
-        let file = app.folder.appending(path: name)
-        try Data(contents.utf8).write(to: file)
-        app.model.panels.chooseSpreadsheet = { file }
-        app.model.panels.chooseCards = { [file] }
+        let spreadsheet = app.folder.appending(path: "people.csv"), cards = app.folder.appending(path: "people.vcf")
+        try Data("Name\nSample Person\n".utf8).write(to: spreadsheet)
+        try Data("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Sample Person\r\nEND:VCARD\r\n".utf8).write(to: cards)
+        app.model.panels.chooseSpreadsheet = { spreadsheet }
+        app.model.panels.chooseCards = { [cards] }
         let window = TestWindow(RecordListView(records: records).environment(app.model).frame(width: 800, height: 500))
         defer { window.close() }
         #expect(try await eventually { window.isEnabled(button) })
         try window.click(button)
-        #expect(try await eventually { if case .importing = records.sheet { true } else { false } })
+        #expect(try await eventually { records.sheet != nil })
+        guard case .importing(let model) = records.sheet else { return #expect(Bool(false), "The Import sheet didn’t open") }
+        #expect(model.isCards == isCards)
     }
 
     @Test(arguments: [
