@@ -28,7 +28,6 @@ import Testing
         ("Jordan Example.md", "Jordan%20Example.md"),
         ("People/Jordan.md", "People%2FJordan.md"),
         ("Rent & Repairs.md", "Rent%20%26%20Repairs.md"),
-        ("Local #5.md", "Local%20%235.md"),
         ("Why now?.md", "Why%20now%3F.md"),
         ("50% + 1 = win.md", "50%25%20%2B%201%20%3D%20win.md"),
         ("José.md", "Jos%C3%A9.md"),
@@ -39,6 +38,13 @@ import Testing
         #expect(url.absoluteString == "obsidian://open?vault=My%20Wiki%20%26%20Notes&file=\(encoded)")
         let items = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
         #expect(items.map(\.value) == ["My Wiki & Notes", path.precomposedStringWithCanonicalMapping])
+    }
+
+    /// Obsidian cuts the name at the #, even an encoded one. It would open nothing, or "Local" instead of "Local #5".
+    @Test func aNoteWithANumberSignHasNoAddress() {
+        #expect(WikiNote("Local #5.md").url(inVault: "Wiki") == nil)
+        #expect(WikiNote("Local #5/Jordan.md").url(inVault: "Wiki") == nil)
+        #expect(WikiNote("Jordan.md").url(inVault: "Wiki #5")?.absoluteString == "obsidian://open?vault=Wiki%20%235&file=Jordan.md")
     }
 
     /// Only its name is looked for. What Obsidian keeps in it is never read.

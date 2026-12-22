@@ -157,6 +157,22 @@ struct WikiSectionTests {
         #expect(records.problem?.contains("Zoning") == false)
     }
 
+    /// Obsidian would open nothing, or a note with a shorter name.
+    @Test func aNoteObsidianCantOpenSaysWhy() async throws {
+        try rename("Zoning.md", to: "Zoning #5.md")
+        let note = try link("Zoning #5.md")
+        await records.open(note)
+        #expect(opened.urls.isEmpty)
+        #expect(records.problem?.contains("#") == true && records.problem?.contains("Zoning") == false)
+        // It's there, so it isn't called missing.
+        #expect(try await eventually { records.missingNotes == [] })
+        // Once it's gone or renamed, that's what matters.
+        try rename("Zoning #5.md", to: "Zoning 5.md")
+        records.problem = nil
+        await records.open(note)
+        #expect(records.problem == nil && records.missingNotes == [note.note])
+    }
+
     /// Obsidian would only say it can't find it.
     @Test func aRenamedNoteIsMarkedAndNotOpened() async throws {
         let note = try link("Zoning.md")

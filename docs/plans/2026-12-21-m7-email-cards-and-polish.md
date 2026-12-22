@@ -130,7 +130,7 @@ What this plan makes likeliest to go wrong. Each has a test in the task that own
 **Produces:** `WikiFolder.isVault(_ folder: URL) -> Bool`, which only checks that `.obsidian` is there and reads nothing in it.
 
 - [ ] Failing tests: `aFolderThatIsntAVaultAsksFirst`, `drewCanUseItAnyway`, `aVaultAsksNothing`.
-- [ ] A test that `#`, `?`, `&` and `%` in a note's name are all encoded in the `obsidian://` link. Drew's steps open one with a `#`, since only Obsidian can show whether it copes.
+- [ ] A test that `#`, `?`, `&` and `%` in a note's name are all encoded in the `obsidian://` link. Drew's steps open one with a `#`, since only Obsidian can show whether it copes. (It doesn't: it cuts the name at the `#`, in every kind of link. Roster now says so instead of opening it.)
 - [ ] Tests pass. Commit.
 
 **End of Part 1:** all the tests, both builds, then Drew tries it. Ask before pushing.

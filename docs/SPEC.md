@@ -559,6 +559,7 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
 - Type-ahead over the `.md` file names in the vault, searched recursively, skipping `.obsidian/` and `.trash/`.
 - Results show the title (the file name without `.md`) and its folder. Titles that match come before notes that only match with their folder. Notes the record already has aren't offered.
 - Clicking a linked note opens `obsidian://open?vault=‹vault›&file=‹relative path›`, URL-encoded.
+- Obsidian can't open a note from a link if there's a `#` in its name or its folder's name: it cuts the name there, even when the `#` is encoded. Roster says so and opens nothing, because Obsidian could open a different note.
 - If the file has moved or been renamed, the link shows as broken and offers "Relink…", which starts with the old name typed in. Roster looks when the record opens, when Drew comes back to Roster, and again before opening a note.
 - If the vault itself can't be found, or none is chosen, Roster says that and calls no note broken.
 - Links are matched to the vault by path, so renaming the vault's folder breaks nothing.
@@ -753,7 +754,7 @@ Plan: `docs/plans/2026-12-20-m6-merge-import-obsidian.md`.
 
 ### M7: Email, maps, contact cards and polish
 Plan: `docs/plans/2026-12-21-m7-email-cards-and-polish.md`. This is the last milestone of v1.
-- [ ] The small gaps: a CSV with no heading row, drafts of stances and follow-ups, a new issue from Set Stance, and a check that a folder is an Obsidian vault
+- [x] The small gaps: a CSV with no heading row, drafts of stances and follow-ups, a new issue from Set Stance, and a check that a folder is an Obsidian vault
 - [ ] Every action available from a menu
 - [ ] Logging an email from a file, and opening an address in the email app or Apple Maps
 - [ ] vCard export of selected people, with the notes checkbox (this was M8)

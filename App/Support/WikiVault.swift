@@ -12,6 +12,8 @@ final class WikiVault {
         case url(URL)
         /// The vault is there and the note isn't.
         case missing
+        /// It's there, and no link can open it. See ``WikiNote/url(inVault:)``.
+        case unopenable
         /// No vault is chosen, or it can't be found now.
         case unavailable
     }
@@ -60,7 +62,7 @@ final class WikiVault {
     func address(of note: WikiNote) async -> Address {
         await visit { folder in
             guard WikiFolder.has(note, in: folder) else { return .missing }
-            return note.url(inVault: folder.lastPathComponent).map(Address.url) ?? .missing
+            return note.url(inVault: folder.lastPathComponent).map(Address.url) ?? .unopenable
         } ?? .unavailable
     }
 

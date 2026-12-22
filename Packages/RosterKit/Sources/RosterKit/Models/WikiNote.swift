@@ -19,9 +19,12 @@ public struct WikiNote: Hashable, Sendable {
         relativePath.lastIndex(of: "/").map { String(relativePath[..<$0]) }
     }
 
-    /// Opens the note in Obsidian. Everything but plain letters and digits is encoded, because a bare & or # would cut
-    /// the name short.
+    /// Opens the note in Obsidian. Everything but plain letters and digits is encoded, because a bare & would cut the
+    /// name short.
+    /// - Returns: Nil if there's a # in the note's name or folder. Obsidian takes it for the start of a heading even when
+    ///   it's encoded, in every kind of link it has, so it would look for a note with a shorter name.
     public func url(inVault name: String) -> URL? {
+        guard !relativePath.contains("#") else { return nil }
         func encoded(_ text: String) -> String? {
             text.precomposedStringWithCanonicalMapping.addingPercentEncoding(withAllowedCharacters: Self.plain)
         }
