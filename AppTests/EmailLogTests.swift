@@ -170,6 +170,23 @@ struct EmailLogTests {
         #expect(!window.texts.contains { $0.contains("SECRET") })
     }
 
+    @Test func addingWorksWithTheMouseAndTheKeyboard() async throws {
+        try add("Jordan Example", "jordan@example.org")
+        let window = TestWindow(Host(records: records))
+        let logging = try await drop(Self.zoning)
+        #expect(try await eventually { window.isEnabled("Add Test Sam") && window.focus?.hasPrefix("Like “Coffee") == true }, "\(window.texts)")
+        try window.click("Add Test Sam")
+        #expect(try await eventually { logging.chips.map(\.name) == ["Jordan Example", "Test Sam"] && !window.isEnabled("Add Test Sam") })
+        // Summary, type, when, with, and then the first Add.
+        for _ in 0..<4 {
+            try window.press(.tab)
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        try window.press(.space)
+        #expect(try await eventually { logging.chips.last?.name == "new@example.org" }, "\(window.focus ?? "nil") \(logging.chips.map(\.name))")
+        #expect(logging.search.text.isEmpty && logging.body.isEmpty && logging.summary == "Zoning meeting")
+    }
+
     /// Nothing was written yet, and the file is still there.
     @Test func closingItRightAwayDoesntAsk() async throws {
         try add("Jordan Example", "jordan@example.org")
