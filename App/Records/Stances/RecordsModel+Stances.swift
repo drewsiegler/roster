@@ -39,13 +39,13 @@ extension RecordsModel {
 
     /// - Returns: False if something has to be put right first. The sheet says what.
     func save(_ entry: StanceEntry) -> Bool {
-        guard let issueID = entry.issueID, let level = entry.level else { return false }
-        var complaint: String?, isSaved = false
+        guard let issue = entry.issue, let level = entry.level else { return false }
+        var complaint: String?, issueID: String?
         change(Self.stanceChange) {
             do {
-                let change = try stanceRepository.set(level, on: issueID, for: entry.ids, note: entry.note, day: try entry.recordedOn() ?? today)
-                isSaved = !change.isEmpty
-                if !isSaved { complaint = "That’s their stance already. Add a note to record it again." }
+                let change = try stanceRepository.set(level, on: issue, for: entry.ids, note: entry.note, day: try entry.recordedOn() ?? today)
+                issueID = change.issueIDs.first
+                if change.isEmpty { complaint = "That’s their stance already. Add a note to record it again." }
                 return change
             } catch let error as StanceError {
                 complaint = error.complaint
@@ -53,8 +53,8 @@ extension RecordsModel {
             }
         }
         entry.complaint = complaint
-        if isSaved { lastIssueID = issueID }
-        return isSaved
+        if let issueID { lastIssueID = issueID }
+        return issueID != nil
     }
 
     /// Records a stance dated today.
@@ -96,6 +96,8 @@ extension StanceError {
         case .invalidDate: "Type a date like \(TypedDate.text(.now, isDay: true))."
         case .wrongKind: "Only people and orgs can have a stance."
         case .gone: "That issue was deleted. Choose another one."
+        case .emptyName: "Type a name for the new issue."
+        case .inTheArchive: "An issue with that name is in the Archive. Restore it first, or use another name."
         }
     }
 }

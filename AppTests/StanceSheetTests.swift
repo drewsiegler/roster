@@ -44,6 +44,104 @@ struct StanceSheetTests {
         return (RecordsModel(database: database), database)
     }
 
+    // MARK: A new issue
+
+    @Test func aNewIssueIsMadeWithTheKeyboard() async throws {
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        records.undoManager = undo
+        let entry = try await open(on: nil)
+        let window = TestWindow(Host(records: records))
+        #expect(try await eventually { window.shows("Set Stance") })
+        #expect(entry.choice == .none && !window.shows("Like Rent Stabilization"))
+        try await Task.sleep(for: .milliseconds(80))
+        // N for New Issue….
+        try window.press(letter: "n")
+        #expect(try await eventually { entry.choice == .new })
+        try await Task.sleep(for: .milliseconds(80))
+        try window.press(.tab)
+        try await Task.sleep(for: .milliseconds(80))
+        try window.type("Library Hours")
+        #expect(try await eventually { entry.newIssue == "Library Hours" }, "\(entry.newIssue)")
+        #expect(!window.isEnabled("Set"))
+        try window.press(.tab)
+        try await Task.sleep(for: .milliseconds(80))
+        try window.press(.down)
+        #expect(try await eventually { entry.level == .activeAlly && window.isEnabled("Set") })
+        try await Task.sleep(for: .milliseconds(80))
+        try window.press(.enter)
+        #expect(try await eventually { window.window.attachedSheet == nil && records.issues.count == 3 })
+        let made = try #require(records.issues.first { $0.name == "Library Hours" })
+        #expect(try vault.stances.current(on: made.id) == [ada: .activeAlly])
+        #expect(undo.undoActionName == "Stance")
+        // The next one is probably about the same issue.
+        records.askForStance()
+        #expect(self.entry(in: records)?.issueID == made.id)
+        records.sheet = nil
+        // One undo takes back both.
+        undo.undo()
+        #expect(try await eventually { records.issues.count == 2 })
+        #expect(try vault.stances.history(of: ada).isEmpty)
+        undo.redo()
+        #expect(try vault.stances.current(on: made.id) == [ada: .activeAlly])
+        window.close()
+    }
+
+    @Test func aBlankNameCantBeSet() async throws {
+        let entry = try await open(on: rent)
+        entry.choice = .new
+        #expect(entry.issueID == nil && entry.level == nil && entry.now == nil)
+        entry.level = .ally
+        #expect(!entry.canSet)
+        entry.newIssue = "  "
+        #expect(!entry.canSet && !records.save(entry))
+        entry.newIssue = "Library Hours"
+        #expect(entry.canSet)
+        // Choosing one that's there goes back to where everyone stands on it.
+        entry.choice = .issue(rent)
+        #expect(entry.issueID == rent && entry.level == nil && entry.now == "Now: Unknown" && !entry.canSet)
+    }
+
+    @Test func anIssueInTheArchiveIsntMadeAgain() async throws {
+        try vault.records.archive([transit])
+        let entry = try await open(on: rent)
+        entry.choice = .new
+        entry.newIssue = "transit"
+        entry.level = .ally
+        #expect(!records.save(entry))
+        #expect(entry.complaint == "An issue with that name is in the Archive. Restore it first, or use another name.")
+        entry.newIssue = "Transit Fares"
+        #expect(entry.complaint == nil && records.save(entry))
+    }
+
+    @Test func withNoIssuesItStartsOnNewIssue() async throws {
+        try vault.records.archive([rent, transit])
+        try vault.records.deleteForever([rent])
+        records.section = .kind(.person)
+        #expect(try await eventually { records.rows.count == 1 && records.issues.map(\.id) == [transit] })
+        records.selection = [ada]
+        records.askForStance()
+        let entry = try #require(entry(in: records)), window = TestWindow(Host(records: records))
+        #expect(entry.issues.isEmpty && entry.choice == .new)
+        #expect(try await eventually { window.shows("Set Stance") })
+        // The cursor is in the name already.
+        try await Task.sleep(for: .milliseconds(80))
+        try window.type("Library Hours")
+        #expect(try await eventually { entry.newIssue == "Library Hours" })
+        window.close()
+    }
+
+    @Test func lockingKeepsANewIssuesName() async throws {
+        let entry = try await open(on: rent)
+        entry.choice = .new
+        entry.newIssue = "Library Ho"
+        entry.level = .ally
+        let (later, _) = try locked()
+        #expect(entry.newIssue.isEmpty && entry.choice == .none)
+        let back = try #require(self.entry(in: later))
+        #expect(back.choice == .new && back.newIssue == "Library Ho" && back.level == .ally)
+    }
+
     // MARK: Locking
 
     @Test func lockingKeepsWhatWasTyped() async throws {

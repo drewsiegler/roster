@@ -47,6 +47,12 @@ public struct StanceRepository: Sendable {
     /// - Parameter day: Like `2026-12-19`. Nil for today.
     @discardableResult
     public func set(_ level: StanceLevel, on issueID: String, for ids: [String], note: String? = nil, day: String? = nil) throws -> StanceChange {
+        try set(level, on: .existing(issueID), for: ids, note: note, day: day)
+    }
+
+    /// - Parameter issue: A new one is made only if none has its name. Undoing takes it back along with the stances.
+    @discardableResult
+    public func set(_ level: StanceLevel, on issue: IssueChoice, for ids: [String], note: String? = nil, day: String? = nil) throws -> StanceChange {
         let today = Timestamp.day(from: now(), in: zone), day = day ?? today
         guard Timestamp.isDay(day) else { throw StanceError.invalidDate }
         guard day <= today else { throw StanceError.inTheFuture }
@@ -54,15 +60,15 @@ public struct StanceRepository: Sendable {
         let note = trimmed.isEmpty ? nil : trimmed
 
         return try database.pool.write { db in
-            guard let kind = try RecordKind.fetchOne(db, sql: "SELECT kind FROM record WHERE id = ?", arguments: [issueID]) else { throw StanceError.gone }
+            let (issueID, issues) = try find(issue, db)
             let kinds = try Self.kinds(of: ids, db)
-            guard kind == .issue, kinds.values.allSatisfy(\.hasStances) else { throw StanceError.wrongKind }
+            guard kinds.values.allSatisfy(\.hasStances) else { throw StanceError.wrongKind }
             let current = note == nil ? try CurrentStance.all(db, on: issueID, asOf: day, of: ids) : [:]
             let createdAt = Timestamp.string(from: now())
             let added = kinds.keys.filter { current[$0] != level }.map {
                 StanceChange.Entry(id: UUID().uuidString, recordID: $0, issueID: issueID, level: level, note: note, recordedOn: day, createdAt: createdAt)
             }
-            return try apply(StanceChange(added: added), db)
+            return try apply(StanceChange(added: added, issues: issues), db)
         }
     }
 
@@ -85,6 +91,8 @@ public struct StanceRepository: Sendable {
             try db.cachedStatement(sql: "DELETE FROM stance WHERE id = ?").execute(arguments: [entry.id])
             if db.changesCount > 0 { undo.added.append(entry) }
         }
+        // An issue goes in before its stances, and comes out after them.
+        undo.issues = try change.issues.apply(db)
         let insert = try db.cachedStatement(sql: """
             INSERT OR IGNORE INTO stance (id, recordId, issueId, level, note, recordedOn, createdAt)
             SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM record WHERE id = ?) AND EXISTS (SELECT 1 FROM record WHERE id = ?)
@@ -105,6 +113,27 @@ public struct StanceRepository: Sendable {
     }
 
     // MARK: Helpers
+
+    /// - Returns: The issue's ID, and what makes it if it isn't there yet.
+    private func find(_ issue: IssueChoice, _ db: Database) throws -> (id: String, making: RowsChange) {
+        switch issue {
+        case .existing(let id):
+            guard let kind = try RecordKind.fetchOne(db, sql: "SELECT kind FROM record WHERE id = ?", arguments: [id]) else { throw StanceError.gone }
+            guard kind == .issue else { throw StanceError.wrongKind }
+            return (id, .none)
+        case .new(let name):
+            guard let name = RecordRepository.cleaned(name) else { throw StanceError.emptyName }
+            let same = try Self.fetchIssues(db).filter { $0.name.readsAs == name.readsAs }
+            if let match = same.first(where: { !$0.isArchived }) { return (match.id, .none) }
+            guard same.isEmpty else { throw StanceError.inTheArchive }
+            let id = UUID().uuidString, timestamp = Timestamp.string(from: now()).databaseValue
+            var making = RowsChange()
+            making.adding[.init(.record, id)] = [
+                "id": id.databaseValue, "kind": RecordKind.issue.databaseValue, "name": name.databaseValue, "createdAt": timestamp, "updatedAt": timestamp,
+            ]
+            return (id, making)
+        }
+    }
 
     private static let byName = "ifnull(record.sortName, record.name) COLLATE \(DatabaseCollation.localizedStandardCompare.name), record.id"
 

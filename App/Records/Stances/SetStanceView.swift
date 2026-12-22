@@ -8,7 +8,7 @@ struct SetStanceView: View {
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focus: Field?
 
-    private enum Field { case issue, level }
+    private enum Field { case issue, name, level }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -18,32 +18,38 @@ struct SetStanceView: View {
                     Text("Roster locked before this was set.").font(.callout).foregroundStyle(.secondary)
                 }
             }
-            if entry.issues.isEmpty {
-                Text("There are no issues yet. Choose Issues from the View menu, then press ⌘N to add one.")
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                fields
-            }
+            fields
             if let complaint = entry.complaint { Text(complaint).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Set", action: set).keyboardShortcut(.defaultAction).disabled(entry.issueID == nil || entry.level == nil)
+                Button("Set", action: set).keyboardShortcut(.defaultAction).disabled(!entry.canSet)
             }
         }
         .padding(20)
         .frame(width: 400)
         .autocorrectionDisabled()
         .writingToolsBehavior(.disabled)
-        .onAppear { focus = entry.issueID == nil ? .issue : .level }
+        .onAppear {
+            focus = switch entry.choice {
+            case .none: .issue
+            case .new: .name
+            case .issue: .level
+            }
+        }
     }
 
     private var fields: some View {
         Grid(alignment: .leadingFirstTextBaseline, verticalSpacing: 8) {
             GridRow {
                 Text("Issue")
-                KeyboardPicker(title: "Issue", selection: $entry.issueID, choices: issues).focused($focus, equals: .issue)
+                KeyboardPicker(title: "Issue", selection: $entry.choice, choices: issues).focused($focus, equals: .issue)
+            }
+            if entry.isNewIssue {
+                GridRow {
+                    Text("Name")
+                    field("Name", $entry.newIssue, "Like Rent Stabilization").focused($focus, equals: .name)
+                }
             }
             GridRow(alignment: .top) {
                 Text("Stance").padding(.top, 5)
@@ -73,8 +79,8 @@ struct SetStanceView: View {
         }
     }
 
-    private var issues: [(value: String?, name: String)] {
-        (entry.issueID == nil ? [(nil, "Choose…")] : []) + entry.issues.map { ($0.id, $0.name) }
+    private var issues: [(value: StanceEntry.Choice, name: String)] {
+        (entry.choice == .none ? [(.none, "Choose…")] : []) + entry.issues.map { (.issue($0.id), $0.name) } + [(.new, "New Issue…")]
     }
 
     private func field(_ title: String, _ text: Binding<String>, _ prompt: String) -> some View {

@@ -14,6 +14,12 @@ final class StanceEntry {
     var issueID: String? {
         didSet { if issueID != oldValue { load() } }
     }
+    /// True if it's on an issue that isn't in Roster yet.
+    private(set) var isNewIssue = false
+    /// What the new issue is called.
+    var newIssue = "" {
+        didSet { if newIssue != oldValue { complaint = nil } }
+    }
     var level: StanceLevel? {
         didSet { if level != oldValue { complaint = nil } }
     }
@@ -26,6 +32,27 @@ final class StanceEntry {
     }
     /// Where they stand now, like "Now: 2 allies". Nil until there's an issue.
     private(set) var now: String?
+    /// What the Issue pop-up can say.
+    enum Choice: Hashable {
+        case none, issue(String), new
+    }
+
+    var choice: Choice {
+        get { isNewIssue ? .new : issueID.map(Choice.issue) ?? .none }
+        set {
+            isNewIssue = newValue == .new
+            if case .issue(let id) = newValue { issueID = id } else { issueID = nil }
+        }
+    }
+
+    /// Nil until one is chosen, or until the new one has a name.
+    var issue: IssueChoice? {
+        guard isNewIssue else { return issueID.map(IssueChoice.existing) }
+        return newIssue.contains { !$0.isWhitespace } ? .new(name: newIssue) : nil
+    }
+
+    var canSet: Bool { issue != nil && level != nil }
+
     /// What has to be put right, until something changes.
     var complaint: String?
     @ObservationIgnored private let lookUp: (String) -> [String: StanceLevel]
@@ -39,6 +66,8 @@ final class StanceEntry {
         self.issueID = issueID
         self.lookUp = lookUp
         wasInterrupted = false
+        // With none to choose from, there's only one thing to do.
+        isNewIssue = issues.isEmpty
         day = LinkDetails.typed(today)
         load()
         start = draft
@@ -51,13 +80,15 @@ final class StanceEntry {
         issueID = draft.issueID
         self.lookUp = lookUp
         wasInterrupted = true
+        isNewIssue = draft.newIssue != nil || issues.isEmpty
+        newIssue = draft.newIssue ?? ""
         day = draft.day
         load()
         level = draft.level
         note = draft.note
     }
 
-    var draft: StanceDraft { StanceDraft(ids: ids, issueID: issueID, level: level, day: day, note: note) }
+    var draft: StanceDraft { StanceDraft(ids: ids, issueID: issueID, newIssue: isNewIssue ? newIssue : nil, level: level, day: day, note: note) }
 
     /// Whether locking keeps it.
     var isWorthKeeping: Bool { wasInterrupted || draft != start }
@@ -82,7 +113,8 @@ final class StanceEntry {
     }
 
     func forget() {
-        issueID = nil
+        choice = .none
+        newIssue = ""
         issues = []
         day = ""
         note = ""

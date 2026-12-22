@@ -26,6 +26,10 @@ public enum StanceError: Error, Equatable {
     case wrongKind
     /// The issue isn't there any more.
     case gone
+    /// A new issue needs a name.
+    case emptyName
+    /// An issue that would be new is in the Archive already.
+    case inTheArchive
 }
 
 /// Leaves out records by where they stand on one issue now.

@@ -415,7 +415,7 @@ This column is the spreadsheet.
   - Add tag
   - Link to… If some are already linked that way, they stay as they are and the rest are linked.
   - Set engagement (for orgs, the menu lists both ladders)
-  - Set Stance…: an issue, a level, a day and a note. It starts on the issue that was used last, and says where everyone stands now.
+  - Set Stance…: an issue, a level, a day and a note. It starts on the issue that was used last, and says where everyone stands now. **New Issue…** makes one along with the stance, and ⌘Z takes back both. If an issue has that name already, it uses that one.
   - Log interaction with selected
   - Set Follow-up…, and Follow-up Done
   - Archive

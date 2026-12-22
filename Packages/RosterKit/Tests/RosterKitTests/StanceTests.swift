@@ -113,6 +113,52 @@ struct StanceTests {
         #expect(again == change)
     }
 
+    // MARK: A new issue
+
+    private func issues() throws -> [String] { try stances.issues().map(\.name) }
+
+    @Test func aNewIssueIsMadeWithTheStance() throws {
+        let change = try stances.set(.ally, on: .new(name: "  Library Hours\n "), for: [ada, org], note: "Asked for Sundays")
+        let made = try #require(stances.issues().first { $0.name == "Library Hours" })
+        #expect(made.kind == .issue && change.issueIDs == [made.id] && change.recordIDs == [ada, org])
+        #expect(try stances.current(on: made.id) == [ada: .ally, org: .ally])
+        #expect(try stances.history(of: ada).map(\.note) == ["Asked for Sundays"])
+        // It can be found like any other.
+        #expect(try test.records.rows(RecordQuery(kind: .issue, searchText: "library")).map(\.id) == [made.id])
+    }
+
+    @Test func undoTakesBackBoth() throws {
+        let undo = try stances.set(.ally, on: .new(name: "Library Hours"), for: [ada])
+        let id = try #require(undo.issueIDs.first)
+        let redo = try undo.applied(to: test.database)
+        #expect(try issues() == ["Rent", "Transit"] && stances.history(of: ada).isEmpty)
+        let again = try redo.applied(to: test.database)
+        #expect(try issues() == ["Library Hours", "Rent", "Transit"] && stances.current(on: id) == [ada: .ally])
+        _ = try again.applied(to: test.database)
+        #expect(try issues() == ["Rent", "Transit"])
+    }
+
+    @Test func aNameThatsTakenUsesThatIssue() throws {
+        let change = try stances.set(.ally, on: .new(name: " RENT "), for: [ada])
+        #expect(change.issueIDs == [rent])
+        #expect(try issues() == ["Rent", "Transit"] && current(ada) == .ally)
+        // Undoing it leaves the issue that was there before.
+        _ = try change.applied(to: test.database)
+        #expect(try issues() == ["Rent", "Transit"] && current(ada) == nil)
+    }
+
+    @Test func aNewIssueCanBeRefused() throws {
+        #expect(throws: StanceError.emptyName) { try stances.set(.ally, on: .new(name: " \n "), for: [ada]) }
+        // It would be a second one with that name, or a stance nobody sees.
+        try test.records.archive([rent])
+        #expect(throws: StanceError.inTheArchive) { try stances.set(.ally, on: .new(name: "rent"), for: [ada]) }
+        // A place can't have a stance, and then there's no issue either.
+        let hall = try test.records.create(.place, name: "Hall").id
+        #expect(throws: StanceError.wrongKind) { try stances.set(.ally, on: .new(name: "Library Hours"), for: [ada, hall]) }
+        #expect(throws: StanceError.inTheFuture) { try stances.set(.ally, on: .new(name: "Library Hours"), for: [ada], day: "2027-02-01") }
+        #expect(try issues() == ["Rent", "Transit"])
+    }
+
     @Test func oneCanBeDeletedFromTheHistory() throws {
         try stances.set(.neutral, on: rent, for: [ada])
         test.advanceClock()

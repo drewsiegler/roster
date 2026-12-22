@@ -99,6 +99,12 @@ struct DraftTests {
         #expect(try test.drafts.loadStance() == nil && test.drafts.loadFollowUp() == nil)
     }
 
+    @Test func aNewIssuesNameIsKept() throws {
+        let draft = StanceDraft(ids: [person], newIssue: "Library Ho", level: .ally)
+        try test.drafts.save(draft)
+        #expect(try test.drafts.loadStance() == draft)
+    }
+
     @Test func aDraftForADeletedIssueAsksForOne() throws {
         let issue = try test.records.create(.issue, name: "Sample Issue").id
         try test.drafts.save(StanceDraft(ids: [person], issueID: issue, level: .ally, day: "12/1", note: "Half"))

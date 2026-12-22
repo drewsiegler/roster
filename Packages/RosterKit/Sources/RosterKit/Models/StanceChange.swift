@@ -15,12 +15,18 @@ public struct StanceChange: UndoableChange {
     /// What applying this deletes.
     var removed: [Entry] = []
 
+    /// An issue that was made along with them.
+    var issues = RowsChange()
+
     /// Changes nothing.
     public static let none = StanceChange()
 
-    public var isEmpty: Bool { added.isEmpty && removed.isEmpty }
+    public var isEmpty: Bool { added.isEmpty && removed.isEmpty && issues.isEmpty }
     /// Whose stances they are.
     public var recordIDs: Set<String> { Set((added + removed).map(\.recordID)) }
+
+    /// The issues they're on.
+    public var issueIDs: Set<String> { Set((added + removed).map(\.issueID)) }
 
     public func applied(to database: AppDatabase) throws -> StanceChange { try StanceRepository(database).apply(self) }
 }

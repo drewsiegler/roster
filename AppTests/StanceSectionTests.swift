@@ -185,17 +185,6 @@ struct StanceSectionTests {
         #expect(records.selection == [ada, ben])
     }
 
-    @Test func thereHasToBeAnIssue() async throws {
-        try vault.records.archive([rent, transit])
-        try vault.records.deleteForever([rent])
-        let window = try await window(showing: ada)
-        #expect(try await eventually { records.issues.map(\.id) == [transit] })
-        records.askForStance()
-        #expect(try await eventually { window.shows("There are no issues yet.") && !window.isEnabled("Set") })
-        #expect(entry?.issues.isEmpty == true)
-        window.close()
-    }
-
     // MARK: The history
 
     @Test func aMistakeIsDeletedWithTheKeyboard() async throws {
