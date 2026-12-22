@@ -110,7 +110,7 @@ struct WikiSectionTests {
         records.chooseWiki = { people }
         let window = TestWindow(Host(records: records))
         await records.chooseVault(for: linking)
-        #expect(linking.step == .notAVault && !wiki.isChosen)
+        #expect(linking.step == .notAVault && linking.doubtful == people && !wiki.isChosen)
         #expect(try await eventually { window.shows("isn’t an Obsidian vault") && window.shows("Use It Anyway") })
         // Choosing the right one asks nothing.
         records.chooseWiki = { folder }
@@ -128,8 +128,11 @@ struct WikiSectionTests {
         records.useAnyway(for: linking)
         #expect(try await eventually { linking.step == .ready })
         #expect(wiki.name == "People" && linking.matches.map(\.title) == ["Jordan Example", "Sam Sample"])
-        // It isn't asked about again.
+        // Closing the sheet lets go of the folder, once it's out of sight.
+        linking.ask(about: people)
         records.sheet = nil
+        #expect(try await eventually { linking.doubtful == nil })
+        // It isn't asked about again.
         #expect(try await ask().step == .ready)
     }
 

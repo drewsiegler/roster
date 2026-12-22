@@ -76,6 +76,11 @@ struct BackupSettingsTests {
         let window = TestWindow(SheetView(sheet: .backedUp(made.madeText), records: records))
         #expect(try await eventually { window.shows("Roster Is Backed Up") && window.shows(made.madeText) })
         window.close()
+
+        // What's open stays open. ⌘ keys reach the menu bar even then.
+        records.sheet = .sort
+        test.model.backUpFromMenu()
+        #expect(records.sheet == .sort)
         records.sheet = nil
 
         // If it can't be made, it says why.
