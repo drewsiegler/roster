@@ -203,8 +203,8 @@ What this plan makes likeliest to go wrong. Each has a test in the task that own
 
 ### Task 11: Checks
 
-- [ ] Drew opens an exported card of a made-up person with the space bar in Finder, which shows it as Contacts would without adding it.
-- [ ] No Contacts permission is asked for, and the entitlements are the same as before.
+- [x] Drew opens an exported card of a made-up person with the space bar in Finder, which shows it as Contacts would without adding it.
+- [x] No Contacts permission is asked for, and the entitlements are the same as before.
 
 **End of Part 3:** all the tests, both builds, then Drew tries it. Ask before pushing.
 
