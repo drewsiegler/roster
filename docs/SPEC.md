@@ -777,7 +777,7 @@ Plan: `docs/plans/2026-12-21-m7-email-cards-and-polish.md`. This is the last mil
 - [x] Logging an email from a file, and opening an address in the email app or Apple Maps
 - [x] vCard export of selected people, with the notes checkbox (this was M8)
 - [x] Empty states, onboarding copy, app icon
-- [ ] VoiceOver pass, performance pass, Settings complete
+- [x] VoiceOver pass, performance pass, Settings complete
 - **Accept:**
   - Dropping an email on the window fills in a log entry with its date, its subject and whoever is in Roster. The message is never read, and nobody is added unless Drew adds them.
   - An exported `.vcf` opens in Contacts.app with the right name, email, phone, address, org and title. It contains no notes unless the checkbox was ticked.

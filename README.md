@@ -12,7 +12,9 @@ I built it for my own organizing, so it isn't a shared tool, and I'm not taking 
 - **Engagement ladders** for people and orgs, including an adversarial ladder for orgs.
 - **Stances on issues**, with their history, and a Spectrum view that sorts everyone on an issue from active ally to active opponent.
 - **Merging duplicates** when the same person comes in from several lists. Only you start a merge; nothing is ever merged automatically.
-- **Importing** spreadsheets (CSV) and contact cards (vCard).
+- **Importing** spreadsheets (CSV) and contact cards (vCard), and **exporting** both, or everything as JSON.
+- **Logging an email** you saved as a file. Roster fills in the date, the subject and the people it knows, and never reads the message.
+- **Links to your Obsidian notes**, which open in Obsidian. Roster only reads the names of the notes, and never changes them.
 - **Encrypted backups**, made every time it locks if anything changed.
 
 ## Your data stays on your Mac
@@ -30,7 +32,7 @@ The full security model, including what it doesn't protect against, is in [docs/
 
 ## Status
 
-Roster is still being built. The milestone checklist in [docs/SPEC.md](docs/SPEC.md#9-milestones) shows what's done and what's next.
+This is version 1.0, and it does everything I planned for it. The milestone checklist is in [docs/SPEC.md](docs/SPEC.md#9-milestones). There won't be an iPhone app or syncing.
 
 ## Building it
 

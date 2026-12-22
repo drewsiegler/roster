@@ -241,7 +241,7 @@ What this plan makes likeliest to go wrong. Each has a test in the task that own
 - [x] A probe that lists what VoiceOver would say on every screen and sheet, in order.
 - [x] Failing test: `everyControlHasAName`, over every sheet, Settings tab and main screen. Fix what it finds.
 - [x] Table rows, stance dots, engagement levels and badges say in words what they show in color.
-- [ ] **Drew listens for five minutes,** with steps. Only listening shows whether it makes sense. Commit.
+- [x] **Drew listens for five minutes,** with steps. Only listening shows whether it makes sense. Commit.
 
 ### Task 16: Other display settings
 
@@ -269,5 +269,5 @@ Timed in the whole window with an optimized build, from the click until the scre
 ### Task 18: A fresh review, then version 1.0
 
 - [x] A reviewer who didn't write it reads all of M7. Fix anything that loses data, leaks, or stops Drew, starting from failing tests. It found no crash, leak or lost record, and 12 smaller things, which are fixed.
-- [ ] Tick the M7 boxes after Drew's tests, set the version to 1.0, and update the README's status.
+- [x] Tick the M7 boxes after Drew's tests, set the version to 1.0, and update the README's status.
 - [ ] Ask before pushing. Then **ask about installing the real app** with `scripts/install.sh`, and give Drew the steps for the first launch and a small first import.
