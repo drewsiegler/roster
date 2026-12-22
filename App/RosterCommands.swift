@@ -52,6 +52,11 @@ struct RosterCommands: Commands {
             }
             .disabled(!canAct)
             Divider()
+            Button("Back Up Now") {
+                openWindow(id: "main")
+                model.backUpFromMenu()
+            }
+            .disabled(!canAct)
             Button("Export Encrypted Backup…") {
                 Task { if case .failed(let problem) = await model.exportByAsking() { model.records?.problem = problem } }
             }
@@ -98,6 +103,12 @@ struct RosterCommands: Commands {
                 .keyboardShortcut("]")
                 .disabled(!canAct || model.records?.history.forward.isEmpty != false)
             Divider()
+            Button("Sort…") {
+                // Settings may be in front.
+                openWindow(id: "main")
+                model.records?.askToSort()
+            }
+            .disabled(!canAct || model.records?.canSort != true)
             Button("Filter…") {
                 // Settings may be in front.
                 openWindow(id: "main")

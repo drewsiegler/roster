@@ -83,6 +83,17 @@ final class AppModel {
         try vault.backUpNow()
     }
 
+    /// File → Back Up Now. It says how that went, because nothing else shows it there.
+    func backUpFromMenu() {
+        guard canAskInMainWindow else { return }
+        do {
+            try backUpNow()
+            if let made = vault.backups.list().first(where: { !$0.isBeforeRestore }) { records?.sheet = .backedUp(made.madeText) }
+        } catch {
+            records?.problem = (vault.lastBackupFailure ?? .other).warning
+        }
+    }
+
     /// File → Import CSV…
     func importByAsking() async {
         guard canAskInMainWindow, let url = await panels.chooseSpreadsheet() else { return }

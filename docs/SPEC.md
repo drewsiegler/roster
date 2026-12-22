@@ -395,7 +395,7 @@ This column is the spreadsheet.
   - every column Drew has made. A new one shows at the end right away. The list shows first, and Drew's columns fill in right after.
   - optional stance columns for people and orgs, one for each issue. They're picked from the header menu (Stance on an Issue) or in Edit Columns…, and they sort from Active opponent to Active ally or the other way, with Unknown last both ways.
 - **Making columns.** **New Column…** and **Edit Columns…** are in the Records menu and in the menu from right-clicking the header. That header menu also shows and hides columns. View → Columns has only Roster's own, because the menu bar can't be hidden from a screen share.
-- **Sorting and layout.** Any column can be sorted. For orgs, Engagement sorts from Lead adversary to Core partner, with orgs that have no level between the two sides. Which columns show, their order and their widths are remembered per kind, in the encrypted database. The Archive and each smart list have a layout of their own, and all tags share one. In Last Contact, never contacted sorts as the longest ago.
+- **Sorting and layout.** Any column can be sorted, by clicking its heading or with View → Sort…. For orgs, Engagement sorts from Lead adversary to Core partner, with orgs that have no level between the two sides. Which columns show, their order and their widths are remembered per kind, in the encrypted database. The Archive and each smart list have a layout of their own, and all tags share one. In Last Contact, never contacted sorts as the longest ago.
 - **Editing in place.**
   - Return or a double-click edits a text cell.
   - Tab moves to the next cell, and Esc cancels.
@@ -543,7 +543,7 @@ The app icon, an "Unlock with Touch ID" button that prompts automatically when t
 - **Link Types:** add, rename or hide, and delete the ones Drew added that no link uses.
 - **Columns:** every column Drew has made, for each kind: add, rename, reorder, show or hide, and delete. Their order here is their order in the detail column. Records → Edit Columns… opens the same list.
 - **Obsidian:** the vault folder: choose it, choose another, or stop using it.
-- **Backups:** when the last one was made, how many days to keep, Back Up Now, Show in Finder, Export Encrypted Backup…, Restore from Backup….
+- **Backups:** when the last one was made, how many days to keep, Back Up Now (also in the File menu), Show in Finder, Export Encrypted Backup…, Restore from Backup….
 
 ### Look and feel
 - Standard macOS 26 controls and materials, with no custom window chrome.

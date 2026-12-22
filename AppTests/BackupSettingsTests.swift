@@ -65,6 +65,29 @@ struct BackupSettingsTests {
         test.model.lock(.menu)
     }
 
+    @Test func backUpNowMakesABackup() async throws {
+        let test = try TestApp()
+        let records = try #require(test.model.records)
+        #expect(test.model.vault.backups.list().isEmpty)
+        try test.add("Sample Person")
+        test.model.backUpFromMenu()
+        let made = try #require(test.model.vault.backups.list().first)
+        #expect(records.sheet == .backedUp(made.madeText) && records.problem == nil)
+        let window = TestWindow(SheetView(sheet: .backedUp(made.madeText), records: records))
+        #expect(try await eventually { window.shows("Roster Is Backed Up") && window.shows(made.madeText) })
+        window.close()
+        records.sheet = nil
+
+        // If it can't be made, it says why.
+        let folder = test.backupFolder.path(percentEncoded: false)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder) }
+        try test.add("Sample Two")
+        test.model.backUpFromMenu()
+        #expect(records.sheet == nil)
+        #expect(records.problem == "Roster’s last backup didn’t work. Check that your Mac has free space, then choose File → Back Up Now.")
+    }
+
     @Test func exportingAsksWhereAndSaysHowItWent() async throws {
         let test = try TestApp()
         let url = test.folder.appending(path: "chosen.rosterbackup")

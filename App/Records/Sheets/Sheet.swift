@@ -34,6 +34,9 @@ extension RecordsModel {
         case duplicates(DuplicatesList)
         case importing(ImportModel)
         case exporting(ExportModel)
+        case sort
+        /// - Parameter: When the backup was made.
+        case backedUp(String)
 
         var id: String {
             switch self {
@@ -65,6 +68,8 @@ extension RecordsModel {
             case .duplicates: "duplicates"
             case .importing: "import"
             case .exporting: "export"
+            case .sort: "sort"
+            case .backedUp: "backed up"
             }
         }
     }
@@ -151,6 +156,8 @@ struct SheetView: View {
         case .duplicates(let list): DuplicatesView(records: records, list: list)
         case .importing(let model): ImportView(records: records, model: model)
         case .exporting(let model): ExportView(records: records, model: model)
+        case .sort: SortView(records: records)
+        case .backedUp(let made): BackedUpView(made: made)
         }
     }
 }

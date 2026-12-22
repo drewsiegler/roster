@@ -54,6 +54,39 @@ struct RecordMenuTests {
         window.close()
     }
 
+    /// Whatever a right-click does can be done without a mouse.
+    @Test func everyRightClickActionIsInAMenu() async throws {
+        #expect(try await eventually { NSApp.mainMenu?.item(withTitle: "Records")?.submenu?.items.isEmpty == false })
+        let bar = ["View", "Records"].flatMap { title -> [String] in
+            guard let menu = NSApp.mainMenu?.item(withTitle: title)?.submenu else { return [] }
+            menu.delegate?.menuNeedsUpdate?(menu)
+            menu.update()
+            return titles(menu)
+        }
+        // A menu that can show in a screen share says a little less.
+        let inTheBar = ["Log Interaction with Selected…": "Log Interaction…", "Set Engagement": "Set Engagement…", "Open Spectrum": "Spectrum"]
+        _ = try vault.records.create(.issue, name: "Rent")
+        for id in records.rows.map(\.id) { _ = try vault.records.setFollowUp(FollowUp(on: "2027-01-01"), for: [id]) }
+        #expect(try await eventually { controller.content.rows.allSatisfy { $0.followUpOn != nil } })
+        records.selection = Set(records.rows.map(\.id))
+        #expect(try await eventually { controller.table.selectedRowIndexes.count == 3 && records.canMerge })
+        var seen = Set(titles(menu(clicking: 0)))
+        #expect(seen.isSuperset(of: ["Log Interaction with Selected…", "Follow-up Done", "Merge…", "Archive"]))
+        try vault.records.archive([records.rows[0].id])
+        for section in [RecordsModel.Section.archive, .kind(.issue)] {
+            records.section = section
+            #expect(try await eventually { controller.content.section == section && controller.content.rows.count == 1 })
+            seen.formUnion(titles(menu(clicking: 0)))
+        }
+        #expect(seen.isSuperset(of: ["Restore", "Delete Forever…", "Open Spectrum"]))
+        for title in seen { #expect(bar.contains(inTheBar[title] ?? title), "\(title)") }
+        // Of the headings' menu, the rest is columns to show or hide, which Edit Columns… does too.
+        let header = NSMenu()
+        controller.fillHeaderMenu(header)
+        for title in ["New Column…", "Edit Columns…"] { #expect(titles(header).contains(title) && bar.contains(title)) }
+        window.close()
+    }
+
     @Test func rightClickingAnIssueOpensItsSpectrum() async throws {
         let rent = try vault.records.create(.issue, name: "Rent").id
         records.section = .kind(.issue)

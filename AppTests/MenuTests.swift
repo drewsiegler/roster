@@ -30,13 +30,14 @@ struct MenuTests {
         #expect(file.contains { $0.title == "Export Everything as JSON…" && !$0.isEnabled })
         #expect(file.contains { $0.title == "Export Encrypted Backup…" && !$0.isEnabled })
         #expect(file.contains { $0.title == "Restore from Backup…" && !$0.isEnabled })
+        #expect(file.contains { $0.title == "Back Up Now" && !$0.isEnabled })
         let view = try await items("View")
         let kinds = ["People", "Orgs", "Campaigns", "Events", "Places", "Issues"]
         #expect(kinds.map { shortcut($0, in: view) } == ["⌘1", "⌘2", "⌘3", "⌘4", "⌘5", "⌘6"])
         for list in ["Follow-ups", "Going Cold", "Recently Touched", "Archive", "Spectrum"] { #expect(view.contains { $0.title == list }, "\(list)") }
         #expect(shortcut("Back", in: view) == "⌘[" && shortcut("Forward", in: view) == "⌘]")
         #expect(shortcut("Jump to Record…", in: view) == "⌘K")
-        for filter in ["Filter…", "Overdue Follow-up", "Include Archived"] { #expect(view.contains { $0.title == filter }, "\(filter)") }
+        for filter in ["Sort…", "Filter…", "Overdue Follow-up", "Include Archived"] { #expect(view.contains { $0.title == filter }, "\(filter)") }
         #expect(view.contains { $0.title == "Columns" && $0.submenu != nil })
         let edit = try await items("Edit")
         #expect(shortcut("Find Records", in: edit) == "⌘F")

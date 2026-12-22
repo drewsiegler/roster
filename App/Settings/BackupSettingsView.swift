@@ -95,7 +95,7 @@ extension BackupFailure {
     var warning: String {
         switch self {
         case .damaged: "Roster’s data file is damaged, so new backups don’t work. Restore a backup in Roster → Settings → Backups."
-        case .other: "Roster’s last backup didn’t work. Check that your Mac has free space, then choose Back Up Now in Roster → Settings → Backups."
+        case .other: "Roster’s last backup didn’t work. Check that your Mac has free space, then choose File → Back Up Now."
         }
     }
 
